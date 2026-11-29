@@ -84,8 +84,8 @@ import com.ugocalc.app.domain.model.AiEffort
 import kotlin.math.roundToInt
 
 /**
- * Shell editoriale stile Claude: cornice esterna calda (`background`) con top bar flottante,
- * e foglio interno pulito (`surface`) con grandi angoli arrotondati superiori.
+ * Shell principale stile Apple Health: canvas unificato (`background` #F2F2F7 chiaro / #000000 OLED
+ * scuro) con top bar pulita e contenuto a card elevate senza cornici superflue.
  */
 @Composable
 fun EditorialCanvasShell(
@@ -95,9 +95,6 @@ fun EditorialCanvasShell(
     overlayContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isDarkSurfaceTheme()
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -106,24 +103,12 @@ fun EditorialCanvasShell(
         Column(modifier = Modifier.fillMaxSize()) {
             topBar()
 
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = sheetShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.70f),
-                ),
-                shadowElevation = if (isDark) 0.dp else 1.dp,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    content = content,
-                )
-            }
+                content = content,
+            )
         }
 
         Box(
@@ -139,9 +124,9 @@ fun EditorialCanvasShell(
 }
 
 /**
- * Shell editoriale stile Claude per schermate secondarie e flussi guidati:
- * cornice calda con pulsante indietro circolare + titolo pulito + azioni a destra,
- * foglio interno arrotondato bianco/scuro elevato e bottom bar opzionale.
+ * Shell secondaria stile Apple Health per dettagli e flussi guidati:
+ * canvas raggruppato pulito con pulsante indietro circolare + titolo centrato + azioni a destra
+ * e bottom bar opzionale.
  */
 @Composable
 fun EditorialDetailScaffold(
@@ -153,9 +138,6 @@ fun EditorialDetailScaffold(
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isDarkSurfaceTheme()
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -178,7 +160,7 @@ fun EditorialDetailScaffold(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -188,29 +170,18 @@ fun EditorialDetailScaffold(
                 trailing = trailing,
             )
 
-            Surface(
+            HorizontalDivider(
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+            )
+
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = sheetShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.70f),
-                ),
-                shadowElevation = if (isDark) 0.dp else 1.dp,
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        content = content,
-                    )
-                    bottomBar()
-                }
-            }
+                content = content,
+            )
+            bottomBar()
         }
 
         Box(
@@ -224,7 +195,7 @@ fun EditorialDetailScaffold(
 }
 
 /**
- * Header compatto sulla fascia calda esterna con slot sinistro, centrale (es. indicatore modalità) e destro.
+ * Header compatto sulla fascia superiore stile Apple Health con slot sinistro, centrale e destro.
  */
 @Composable
 fun EditorialTopBar(
@@ -485,7 +456,7 @@ fun FloatingSplitPillActions(
 }
 
 /**
- * Titolo sezione discreto in stile editoriale (`In evidenza`, `Recenti`, `Oggi`).
+ * Titolo sezione stile Apple Health (`Oggi`, `Preferiti rapidi`, `Ultimi pasti`) con azione a destra.
  */
 @Composable
 fun EditorialSectionLabel(
@@ -501,16 +472,16 @@ fun EditorialSectionLabel(
     ) {
         Text(
             text = title,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Medium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         if (!actionLabel.isNullOrBlank() && onAction != null) {
             Text(
                 text = actionLabel,
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primary,
                 modifier = Modifier
@@ -523,8 +494,7 @@ fun EditorialSectionLabel(
 }
 
 /**
- * Riga pulita senza card pesanti (stile liste Projects / Code / Search di Claude),
- * con icona opzionale, titolo + sottotitolo/contenuto e metadati a destra.
+ * Riga pulita stile Apple Health grouped list con divisore inset 0.5dp.
  */
 @Composable
 fun FramelessListRow(
@@ -541,7 +511,7 @@ fun FramelessListRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
-                .padding(vertical = 13.dp, horizontal = 4.dp),
+                .padding(vertical = 12.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -564,8 +534,8 @@ fun FramelessListRow(
         if (showDivider) {
             HorizontalDivider(
                 modifier = Modifier.padding(start = dividerStartPadding),
-                thickness = 0.75.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
             )
         }
     }

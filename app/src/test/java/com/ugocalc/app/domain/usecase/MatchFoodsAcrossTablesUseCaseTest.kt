@@ -247,4 +247,128 @@ class MatchFoodsAcrossTablesUseCaseTest {
         val result = useCase(listOf(food("Mela rossa")), model)
         assertTrue(result[0].isExcluded)
     }
+
+    // ── CREA In-Memory Fallback ────────────────────────────────────────────────
+
+    @Test
+    fun `falls back in-memory to CREA starter table when database returns no tables`() = runBlocking {
+        var aiCalls = 0
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { emptyList() },
+            runAiMatching = { _, _, _, _ ->
+                aiCalls++
+                error("AI should not be called for direct/alias CREA hits")
+            },
+            json = json,
+        )
+
+        val result = useCase(
+            recognizedFoods = listOf(food("Mela", 150.0), food("Rigatoni", 160.0)),
+            referenceModel = model,
+        )
+
+        assertEquals(0, aiCalls)
+        assertFalse(result[0].isExcluded)
+        assertEquals("Mela", result[0].tableEntry!!.nome)
+        assertFalse(result[1].isExcluded)
+        assertEquals("Pasta di semola (cruda)", result[1].tableEntry!!.nome)
+    }
+
+    // ── Italian Culinary Aliases (Pasta Shapes & Cuts) ─────────────────────────
+
+    @Test
+    fun `Italian culinary aliases resolve pasta shapes and meat or fish cuts against CREA table locally`() = runBlocking {
+        var aiCalls = 0
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { listOf(com.ugocalc.app.data.local.data.StarterFoodDatabase.ENTRIES) },
+            runAiMatching = { _, _, _, _ ->
+                aiCalls++
+                error("Culinary aliases must resolve locally in Stage 1 without AI")
+            },
+            json = json,
+        )
+
+        val result = useCase(
+            recognizedFoods = listOf(
+                food("Penne rigate", 180.0),
+                food("Mezze maniche", 150.0),
+                food("Fusilli integrali", 120.0),
+                food("Spaghetti alla carbonara", 300.0),
+                food("Tagliatelle", 140.0),
+                food("Agnolotti", 200.0),
+                food("Penne rigate cotte", 250.0),
+                food("Entrecôte", 220.0),
+                food("Sovracoscia di pollo", 180.0),
+                food("Trancio di salmone", 150.0),
+                food("Olio EVO", 15.0),
+            ),
+            referenceModel = model,
+        )
+
+        assertEquals(0, aiCalls)
+        assertEquals("Pasta di semola (cruda)", result[0].tableEntry?.nome)
+        assertEquals("Pasta di semola (cruda)", result[1].tableEntry?.nome)
+        assertEquals("Pasta integrale (cruda)", result[2].tableEntry?.nome)
+        assertEquals("Pasta alla carbonara", result[3].tableEntry?.nome)
+        assertEquals("Pasta all'uovo (cruda)", result[4].tableEntry?.nome)
+        assertEquals("Pasta fresca ripiena (tortellini/ravioli, cotta)", result[5].tableEntry?.nome)
+        assertEquals("Pasta di semola (cotta)", result[6].tableEntry?.nome)
+        assertEquals("Bistecca di manzo (costata, cotta)", result[7].tableEntry?.nome)
+        assertTrue(result[8].tableEntry?.nome?.startsWith("Coscia di pollo") == true)
+        assertEquals("Salmone fresco (cotto)", result[9].tableEntry?.nome)
+        assertEquals("Olio extravergine d'oliva", result[10].tableEntry?.nome)
+    }
+
+    // ── Round-Robin Candidate Selection ────────────────────────────────────────
+
+    @Test
+    fun `round-robin candidate selection prevents one food with many matches from starving another pending food`() {
+        val pastaFlood = (1..75).map { idx ->
+            NormalizedFoodEntry("Pasta variante speciale $idx", 25.0, 4.0)
+        }
+        val noise = (1..30).map { idx ->
+            NormalizedFoodEntry("Alimento neutro $idx", 10.0, 1.0)
+        }
+        val rareTarget = NormalizedFoodEntry("Salsa tahina sesamo mediorientale", 12.0, 53.0)
+        val table = pastaFlood + noise + rareTarget
+
+        val selected = MatchFoodsAcrossTablesUseCase.selectCandidatesForTable(
+            pendingFoods = listOf(
+                food("Pasta variante speciale"),
+                food("Crema tahina"),
+            ),
+            tableEntries = table,
+        )
+
+        assertEquals(MatchFoodsAcrossTablesUseCase.MAX_AI_CANDIDATES, selected.size)
+        assertTrue(
+            "Round-robin selection must include the best candidate for the second food despite 75 matches for the first",
+            selected.any { it.nome == rareTarget.nome },
+        )
+    }
+
+    // ── 1-Tap Local Rematch ────────────────────────────────────────────────────
+
+    @Test
+    fun `matchLocallyOnly resolves foods offline using aliases and CREA fallback`() = runBlocking {
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { emptyList() },
+            runAiMatching = { _, _, _, _ -> error("AI must never be called by matchLocallyOnly") },
+            json = json,
+        )
+
+        val rematched = useCase.matchLocallyOnly(
+            listOf(
+                food("Rigatoni", 160.0),
+                food("Olio EVO", 10.0),
+                food("Cibo inesistente xyz123", 50.0),
+            )
+        )
+
+        assertFalse(rematched[0].isExcluded)
+        assertEquals("Pasta di semola (cruda)", rematched[0].tableEntry?.nome)
+        assertFalse(rematched[1].isExcluded)
+        assertEquals("Olio extravergine d'oliva", rematched[1].tableEntry?.nome)
+        assertTrue(rematched[2].isExcluded)
+    }
 }

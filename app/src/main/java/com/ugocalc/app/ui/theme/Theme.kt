@@ -36,11 +36,11 @@ import com.ugocalc.app.data.local.prefs.AppTheme
 val NunitoFamily = FontFamily.SansSerif
 val EditorialSerifFamily = FontFamily.Serif
 
-val LocalUseEditorialSerif = staticCompositionLocalOf { true }
+val LocalUseEditorialSerif = staticCompositionLocalOf { false }
 
 /**
- * Restituisce lo stile tipografico editoriale (Serif caldo) per i titoli hero e i saluti,
- * rispettando eventuali preferenze di accessibilità se l'utente ha scelto un font personalizzato.
+ * Restituisce lo stile tipografico display pulito stile Apple Health (sans-serif bold con
+ * tracking compatto), rispettando eventuali preferenze di accessibilità.
  */
 @Composable
 @ReadOnlyComposable
@@ -49,7 +49,7 @@ fun editorialDisplayTextStyle(
 ): TextStyle = if (LocalUseEditorialSerif.current) {
     base.copy(fontFamily = EditorialSerifFamily)
 } else {
-    base
+    base.copy(fontWeight = FontWeight.Bold)
 }
 
 /**
@@ -75,25 +75,25 @@ enum class AppFontFamily(val label: String) {
 }
 
 // Token storici mantenuti per compatibilità con i call-site esistenti
-val UgoGreen = Color(0xFF15803D)
-val UgoRed = Color(0xFFDC2626)
-val UgoGrey = Color(0xFF71717A)
+val UgoGreen = Color(0xFF248A3D)
+val UgoRed = Color(0xFFFF3B30)
+val UgoGrey = Color(0xFF8E8E93)
 
-// Palette semantiche di base (Casa & Ristorante)
-val WarmCream = Color(0xFFFAF9F6)
+// Palette Apple Health di base (Casa & Ristorante)
+val WarmCream = Color(0xFFF2F2F7)
 val WarmWhite = Color(0xFFFFFFFF)
-val WarmSand = Color(0xFFECEBE4)
-val WarmTerracotta = Color(0xFFEA580C)
-val WarmAmber = Color(0xFFD97706)
+val WarmSand = Color(0xFFE5E5EA)
+val WarmTerracotta = Color(0xFFFF9500)
+val WarmAmber = Color(0xFFFF9F0A)
 
-val DarkCharcoal = Color(0xFF0E1113)
-val DarkSurface = Color(0xFF0E1113)
-val DarkSurfaceVariant = Color(0xFF1F272C)
-val DarkSecondaryVibrant = Color(0xFFFB923C)
+val DarkCharcoal = Color(0xFF000000)
+val DarkSurface = Color(0xFF1C1C1E)
+val DarkSurfaceVariant = Color(0xFF2C2C2E)
+val DarkSecondaryVibrant = Color(0xFFFF9F0A)
 
-val RistoranteGold = Color(0xFFB45309)
-val RistoranteWine = Color(0xFF9F1239)
-val RistoranteCream = Color(0xFFFBF8F5)
+val RistoranteGold = Color(0xFFFF9500)
+val RistoranteWine = Color(0xFFFF2D55)
+val RistoranteCream = Color(0xFFF5F2F4)
 
 // Spacing tokens
 val SpaceXS = 4.dp
@@ -103,158 +103,158 @@ val SpaceL = 24.dp
 val SpaceXL = 32.dp
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF15803D),
+    primary = Color(0xFF007AFF),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDCFCE7),
-    onPrimaryContainer = Color(0xFF052E16),
-    secondary = Color(0xFFEA580C),
+    primaryContainer = Color(0xFFE5F1FF),
+    onPrimaryContainer = Color(0xFF003A7A),
+    secondary = Color(0xFFFF9500),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFFEDD5),
-    onSecondaryContainer = Color(0xFF431407),
-    tertiary = Color(0xFFD97706),
+    secondaryContainer = Color(0xFFFFF3E0),
+    onSecondaryContainer = Color(0xFF663800),
+    tertiary = Color(0xFFFF2D55),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFEF3C7),
-    onTertiaryContainer = Color(0xFF451A03),
-    background = Color(0xFFF3F2EE),
-    onBackground = Color(0xFF18181B),
+    tertiaryContainer = Color(0xFFFFE5EA),
+    onTertiaryContainer = Color(0xFF7A0019),
+    background = Color(0xFFF2F2F7),
+    onBackground = Color(0xFF000000),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF18181B),
-    surfaceVariant = Color(0xFFEFEEEA),
-    onSurfaceVariant = Color(0xFF6B6A66),
+    onSurface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFFE5E5EA),
+    onSurfaceVariant = Color(0xFF636366),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F6F3),
-    surfaceContainer = Color(0xFFEFEEEA),
-    surfaceContainerHigh = Color(0xFFE7E5DF),
-    surfaceContainerHighest = Color(0xFFDDDBD4),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFF2F2F7),
+    surfaceContainerHigh = Color(0xFFE5E5EA),
+    surfaceContainerHighest = Color(0xFFD1D1D6),
     surfaceBright = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFE7E5DF),
-    surfaceTint = Color(0xFF15803D),
-    outline = Color(0xFF8A8882),
-    outlineVariant = Color(0xFFE8E6E0),
-    error = Color(0xFFDC2626),
+    surfaceDim = Color(0xFFE5E5EA),
+    surfaceTint = Color(0xFF007AFF),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFFD1D1D6),
+    error = Color(0xFFFF3B30),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEE2E2),
+    errorContainer = Color(0xFFFFE5E4),
     onErrorContainer = Color(0xFF7F1D1D),
-    inverseSurface = Color(0xFF18181B),
-    inverseOnSurface = Color(0xFFFAF9F6),
-    inversePrimary = Color(0xFF34D399),
-    scrim = Color(0xFF090B0C),
+    inverseSurface = Color(0xFF1C1C1E),
+    inverseOnSurface = Color(0xFFF2F2F7),
+    inversePrimary = Color(0xFF0A84FF),
+    scrim = Color(0xFF000000),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF34D399),
-    onPrimary = Color(0xFF022C22),
-    primaryContainer = Color(0xFF064E3B),
-    onPrimaryContainer = Color(0xFFA7F3D0),
-    secondary = Color(0xFFFB923C),
-    onSecondary = Color(0xFF431407),
-    secondaryContainer = Color(0xFF7C2D12),
-    onSecondaryContainer = Color(0xFFFFEDD5),
-    tertiary = Color(0xFFFBBF24),
-    onTertiary = Color(0xFF451A03),
-    tertiaryContainer = Color(0xFF78350F),
-    onTertiaryContainer = Color(0xFFFEF3C7),
-    background = Color(0xFF0B0E10),
-    onBackground = Color(0xFFF4F5F6),
-    surface = Color(0xFF14181B),
-    onSurface = Color(0xFFF4F5F6),
-    surfaceVariant = Color(0xFF1E2428),
-    onSurfaceVariant = Color(0xFF9AA4AF),
-    surfaceContainerLowest = Color(0xFF14181B),
-    surfaceContainerLow = Color(0xFF1B2024),
-    surfaceContainer = Color(0xFF22282D),
-    surfaceContainerHigh = Color(0xFF2B3238),
-    surfaceContainerHighest = Color(0xFF343C43),
-    surfaceBright = Color(0xFF343C43),
-    surfaceDim = Color(0xFF0B0E10),
-    surfaceTint = Color(0xFF34D399),
-    outline = Color(0xFF64748B),
-    outlineVariant = Color(0xFF273036),
-    error = Color(0xFFF87171),
-    onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF7F1D1D),
-    onErrorContainer = Color(0xFFFECACA),
-    inverseSurface = Color(0xFFF4F5F6),
-    inverseOnSurface = Color(0xFF14181B),
-    inversePrimary = Color(0xFF15803D),
+    primary = Color(0xFF0A84FF),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF0B2E59),
+    onPrimaryContainer = Color(0xFFCCE4FF),
+    secondary = Color(0xFFFF9F0A),
+    onSecondary = Color(0xFF3A2000),
+    secondaryContainer = Color(0xFF472D00),
+    onSecondaryContainer = Color(0xFFFFE5B4),
+    tertiary = Color(0xFFFF375F),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFF5A0B1E),
+    onTertiaryContainer = Color(0xFFFFD6DF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFF98989F),
+    surfaceContainerLowest = Color(0xFF1C1C1E),
+    surfaceContainerLow = Color(0xFF1C1C1E),
+    surfaceContainer = Color(0xFF2C2C2E),
+    surfaceContainerHigh = Color(0xFF3A3A3C),
+    surfaceContainerHighest = Color(0xFF48484A),
+    surfaceBright = Color(0xFF3A3A3C),
+    surfaceDim = Color(0xFF000000),
+    surfaceTint = Color(0xFF0A84FF),
+    outline = Color(0xFF636366),
+    outlineVariant = Color(0xFF38383A),
+    error = Color(0xFFFF453A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFF5C1512),
+    onErrorContainer = Color(0xFFFFD4D1),
+    inverseSurface = Color(0xFFF2F2F7),
+    inverseOnSurface = Color(0xFF1C1C1E),
+    inversePrimary = Color(0xFF007AFF),
     scrim = Color(0xFF000000),
 )
 
 private val RistoranteLightColors = lightColorScheme(
-    primary = Color(0xFF9F1239),
+    primary = Color(0xFFE0245E),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFFFE4E6),
-    onPrimaryContainer = Color(0xFF4C0519),
-    secondary = Color(0xFFB45309),
+    primaryContainer = Color(0xFFFFE4EC),
+    onPrimaryContainer = Color(0xFF6B0B2A),
+    secondary = Color(0xFFFF9500),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFFEF3C7),
-    onSecondaryContainer = Color(0xFF451A03),
-    tertiary = Color(0xFF78350F),
+    secondaryContainer = Color(0xFFFFF3E0),
+    onSecondaryContainer = Color(0xFF663800),
+    tertiary = Color(0xFF5856D6),
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFF5EBE0),
-    onTertiaryContainer = Color(0xFF2E1505),
-    background = Color(0xFFF5F0EB),
-    onBackground = Color(0xFF1C1917),
+    tertiaryContainer = Color(0xFFEEEEFC),
+    onTertiaryContainer = Color(0xFF24226E),
+    background = Color(0xFFF5F2F4),
+    onBackground = Color(0xFF000000),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF1C1917),
-    surfaceVariant = Color(0xFFF0EAE3),
-    onSurfaceVariant = Color(0xFF6B6560),
+    onSurface = Color(0xFF1C1C1E),
+    surfaceVariant = Color(0xFFEAE5E8),
+    onSurfaceVariant = Color(0xFF636366),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF9F6F2),
-    surfaceContainer = Color(0xFFF0EAE3),
-    surfaceContainerHigh = Color(0xFFE7DFD6),
-    surfaceContainerHighest = Color(0xFFDFD4C8),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFF5F2F4),
+    surfaceContainerHigh = Color(0xFFEAE5E8),
+    surfaceContainerHighest = Color(0xFFDAD3D7),
     surfaceBright = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFE7DFD6),
-    surfaceTint = Color(0xFF9F1239),
-    outline = Color(0xFF8C847E),
-    outlineVariant = Color(0xFFE9E2DA),
-    error = Color(0xFFDC2626),
+    surfaceDim = Color(0xFFEAE5E8),
+    surfaceTint = Color(0xFFE0245E),
+    outline = Color(0xFF8E8E93),
+    outlineVariant = Color(0xFFD8D0D5),
+    error = Color(0xFFFF3B30),
     onError = Color(0xFFFFFFFF),
-    errorContainer = Color(0xFFFEE2E2),
+    errorContainer = Color(0xFFFFE5E4),
     onErrorContainer = Color(0xFF7F1D1D),
-    inverseSurface = Color(0xFF1C1917),
-    inverseOnSurface = Color(0xFFFBF8F5),
-    inversePrimary = Color(0xFFFB7185),
-    scrim = Color(0xFF130E10),
+    inverseSurface = Color(0xFF1C1C1E),
+    inverseOnSurface = Color(0xFFF5F2F4),
+    inversePrimary = Color(0xFFFF375F),
+    scrim = Color(0xFF000000),
 )
 
 private val RistoranteDarkColors = darkColorScheme(
-    primary = Color(0xFFFB7185),
-    onPrimary = Color(0xFF4C0519),
-    primaryContainer = Color(0xFF881337),
-    onPrimaryContainer = Color(0xFFFFE4E6),
-    secondary = Color(0xFFFBBF24),
-    onSecondary = Color(0xFF451A03),
-    secondaryContainer = Color(0xFF78350F),
-    onSecondaryContainer = Color(0xFFFEF3C7),
-    tertiary = Color(0xFFF59E0B),
-    onTertiary = Color(0xFF451A03),
-    tertiaryContainer = Color(0xFF5C280A),
-    onTertiaryContainer = Color(0xFFFEF3C7),
-    background = Color(0xFF0F0A0C),
-    onBackground = Color(0xFFFAF5F6),
-    surface = Color(0xFF181114),
-    onSurface = Color(0xFFFAF5F6),
-    surfaceVariant = Color(0xFF231A1E),
-    onSurfaceVariant = Color(0xFFBBAFB4),
-    surfaceContainerLowest = Color(0xFF181114),
-    surfaceContainerLow = Color(0xFF21181C),
-    surfaceContainer = Color(0xFF2A1F24),
-    surfaceContainerHigh = Color(0xFF34272D),
-    surfaceContainerHighest = Color(0xFF3F3037),
-    surfaceBright = Color(0xFF3F3037),
-    surfaceDim = Color(0xFF0F0A0C),
-    surfaceTint = Color(0xFFFB7185),
-    outline = Color(0xFF6E5E65),
-    outlineVariant = Color(0xFF372A30),
-    error = Color(0xFFF87171),
-    onError = Color(0xFF450A0A),
-    errorContainer = Color(0xFF7F1D1D),
-    onErrorContainer = Color(0xFFFECACA),
-    inverseSurface = Color(0xFFFAF5F6),
-    inverseOnSurface = Color(0xFF1C1917),
-    inversePrimary = Color(0xFF9F1239),
+    primary = Color(0xFFFF375F),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFF5E0F24),
+    onPrimaryContainer = Color(0xFFFFD6E0),
+    secondary = Color(0xFFFF9F0A),
+    onSecondary = Color(0xFF3A2000),
+    secondaryContainer = Color(0xFF472D00),
+    onSecondaryContainer = Color(0xFFFFE5B4),
+    tertiary = Color(0xFF5E5CE6),
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = Color(0xFF25245C),
+    onTertiaryContainer = Color(0xFFE0DFFF),
+    background = Color(0xFF000000),
+    onBackground = Color(0xFFFFFFFF),
+    surface = Color(0xFF1C1C1E),
+    onSurface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFF2C2C2E),
+    onSurfaceVariant = Color(0xFF98989F),
+    surfaceContainerLowest = Color(0xFF1C1C1E),
+    surfaceContainerLow = Color(0xFF1C1C1E),
+    surfaceContainer = Color(0xFF2C2C2E),
+    surfaceContainerHigh = Color(0xFF3A3A3C),
+    surfaceContainerHighest = Color(0xFF48484A),
+    surfaceBright = Color(0xFF3A3A3C),
+    surfaceDim = Color(0xFF000000),
+    surfaceTint = Color(0xFFFF375F),
+    outline = Color(0xFF636366),
+    outlineVariant = Color(0xFF38383A),
+    error = Color(0xFFFF453A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFF5C1512),
+    onErrorContainer = Color(0xFFFFD4D1),
+    inverseSurface = Color(0xFFF5F2F4),
+    inverseOnSurface = Color(0xFF1C1C1E),
+    inversePrimary = Color(0xFFE0245E),
     scrim = Color(0xFF000000),
 )
 
@@ -283,55 +283,55 @@ data class UgoSemanticPalette(
 )
 
 private val DefaultLightSemanticColors = UgoSemanticPalette(
-    cho = Color(0xFF15803D),
+    cho = Color(0xFF248A3D),
     onCho = Color(0xFFFFFFFF),
-    choContainer = Color(0xFFDCFCE7),
-    onChoContainer = Color(0xFF052E16),
-    fat = Color(0xFFEA580C),
+    choContainer = Color(0xFFE6F7EB),
+    onChoContainer = Color(0xFF0E4D1F),
+    fat = Color(0xFFD97700),
     onFat = Color(0xFFFFFFFF),
-    fatContainer = Color(0xFFFFEDD5),
-    onFatContainer = Color(0xFF431407),
-    protein = Color(0xFF2563EB),
+    fatContainer = Color(0xFFFFF3E0),
+    onFatContainer = Color(0xFF663800),
+    protein = Color(0xFF007AFF),
     onProtein = Color(0xFFFFFFFF),
-    proteinContainer = Color(0xFFDBEAFE),
-    onProteinContainer = Color(0xFF1E3A8A),
-    success = Color(0xFF16A34A),
+    proteinContainer = Color(0xFFE5F1FF),
+    onProteinContainer = Color(0xFF003A7A),
+    success = Color(0xFF248A3D),
     onSuccess = Color(0xFFFFFFFF),
-    successContainer = Color(0xFFDCFCE7),
-    onSuccessContainer = Color(0xFF052E16),
-    warning = Color(0xFFD97706),
+    successContainer = Color(0xFFE6F7EB),
+    onSuccessContainer = Color(0xFF0E4D1F),
+    warning = Color(0xFFD97700),
     onWarning = Color(0xFFFFFFFF),
-    warningContainer = Color(0xFFFEF3C7),
-    onWarningContainer = Color(0xFF451A03),
+    warningContainer = Color(0xFFFFF3E0),
+    onWarningContainer = Color(0xFF663800),
 )
 
 private val DefaultDarkSemanticColors = UgoSemanticPalette(
-    cho = Color(0xFF34D399),
-    onCho = Color(0xFF022C22),
-    choContainer = Color(0xFF064E3B),
-    onChoContainer = Color(0xFFA7F3D0),
-    fat = Color(0xFFFB923C),
-    onFat = Color(0xFF431407),
-    fatContainer = Color(0xFF7C2D12),
-    onFatContainer = Color(0xFFFFEDD5),
-    protein = Color(0xFF60A5FA),
-    onProtein = Color(0xFF0F172A),
-    proteinContainer = Color(0xFF1E3A8A),
-    onProteinContainer = Color(0xFFDBEAFE),
-    success = Color(0xFF4ADE80),
-    onSuccess = Color(0xFF052E16),
-    successContainer = Color(0xFF064E3B),
-    onSuccessContainer = Color(0xFFA7F3D0),
-    warning = Color(0xFFFBBF24),
-    onWarning = Color(0xFF451A03),
-    warningContainer = Color(0xFF78350F),
-    onWarningContainer = Color(0xFFFEF3C7),
+    cho = Color(0xFF30D158),
+    onCho = Color(0xFF003914),
+    choContainer = Color(0xFF0D3319),
+    onChoContainer = Color(0xFFA7F3BC),
+    fat = Color(0xFFFF9F0A),
+    onFat = Color(0xFF3A2000),
+    fatContainer = Color(0xFF3D2400),
+    onFatContainer = Color(0xFFFFE5B4),
+    protein = Color(0xFF0A84FF),
+    onProtein = Color(0xFFFFFFFF),
+    proteinContainer = Color(0xFF0A294B),
+    onProteinContainer = Color(0xFFCCE4FF),
+    success = Color(0xFF30D158),
+    onSuccess = Color(0xFF003914),
+    successContainer = Color(0xFF0D3319),
+    onSuccessContainer = Color(0xFFA7F3BC),
+    warning = Color(0xFFFF9F0A),
+    onWarning = Color(0xFF3A2000),
+    warningContainer = Color(0xFF3D2400),
+    onWarningContainer = Color(0xFFFFE5B4),
 )
 
 val LocalUgoSemanticColors = staticCompositionLocalOf { DefaultLightSemanticColors }
 
 /**
- * Palette semantica dedicata ai macronutrienti e agli stati di feedback.
+ * Palette semantica dedicata ai macronutrienti e agli stati di feedback (stile Apple Health).
  */
 object UgoSemanticColors {
     val current: UgoSemanticPalette
@@ -371,105 +371,105 @@ val UgoTypography = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 40.sp,
         lineHeight = 46.sp,
-        letterSpacing = (-0.5).sp,
+        letterSpacing = (-0.8).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 34.sp,
         lineHeight = 40.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.6).sp,
     ),
     displaySmall = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Bold,
         fontSize = 28.sp,
         lineHeight = 34.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineLarge = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 26.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.2).sp,
+        fontSize = 28.sp,
+        lineHeight = 34.sp,
+        letterSpacing = (-0.5).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = NunitoFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 24.sp,
+        lineHeight = 30.sp,
+        letterSpacing = (-0.4).sp,
     ),
     headlineSmall = TextStyle(
         fontFamily = NunitoFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 20.sp,
         lineHeight = 26.sp,
-        letterSpacing = 0.sp,
+        letterSpacing = (-0.3).sp,
     ),
     titleLarge = TextStyle(
         fontFamily = NunitoFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 19.sp,
-        lineHeight = 25.sp,
-        letterSpacing = 0.sp,
+        lineHeight = 24.sp,
+        letterSpacing = (-0.25).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 16.sp,
         lineHeight = 22.sp,
-        letterSpacing = 0.1.sp,
+        letterSpacing = (-0.1).sp,
     ),
     titleSmall = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.sp,
     ),
     bodyLarge = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp,
+        lineHeight = 22.sp,
+        letterSpacing = (-0.1).sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp,
-        letterSpacing = 0.2.sp,
+        letterSpacing = 0.sp,
     ),
     bodySmall = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.3.sp,
+        letterSpacing = 0.1.sp,
     ),
     labelLarge = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp,
+        lineHeight = 19.sp,
+        letterSpacing = 0.sp,
     ),
     labelMedium = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.15.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = NunitoFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        letterSpacing = 0.4.sp,
+        letterSpacing = 0.2.sp,
     ),
 )
 
@@ -477,8 +477,8 @@ val UgoShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(24.dp),
 )
 
 /** Colori del tema *senza* personalizzazione, per seminare i cursori e per il reset. */
@@ -642,30 +642,9 @@ private fun buildSemanticPalette(
     useDark: Boolean,
     isRistorante: Boolean,
 ): UgoSemanticPalette {
-    val base = if (useDark) DefaultDarkSemanticColors else DefaultLightSemanticColors
-    return if (isRistorante) {
-        base.copy(
-            cho = if (useDark) Color(0xFF2DD4BF) else Color(0xFF0F766E),
-            onCho = if (useDark) Color(0xFF042F2E) else Color(0xFFFFFFFF),
-            choContainer = if (useDark) Color(0xFF115E59) else Color(0xFFCCFBF1),
-            onChoContainer = if (useDark) Color(0xFFCCFBF1) else Color(0xFF134E4A),
-            fat = colors.secondary,
-            onFat = colors.onSecondary,
-            fatContainer = colors.secondaryContainer,
-            onFatContainer = colors.onSecondaryContainer,
-        )
-    } else {
-        base.copy(
-            cho = colors.primary,
-            onCho = colors.onPrimary,
-            choContainer = colors.primaryContainer,
-            onChoContainer = colors.onPrimaryContainer,
-            fat = colors.secondary,
-            onFat = colors.onSecondary,
-            fatContainer = colors.secondaryContainer,
-            onFatContainer = colors.onSecondaryContainer,
-        )
-    }
+    // Mantiene la triade Apple Health sempre distinta (CHO verde, Proteine blu, Grassi arancio)
+    // sia in modalità Casa che in modalità Ristorante.
+    return if (useDark) DefaultDarkSemanticColors else DefaultLightSemanticColors
 }
 
 @Composable
@@ -771,7 +750,7 @@ fun UgoCalcTheme(
         )
     }
 
-    val useEditorialSerif = fontFamily == null || fontFamily == NunitoFamily
+    val useEditorialSerif = fontFamily == FontFamily.Serif
     CompositionLocalProvider(
         LocalUgoSemanticColors provides semanticColors,
         LocalUseEditorialSerif provides useEditorialSerif,

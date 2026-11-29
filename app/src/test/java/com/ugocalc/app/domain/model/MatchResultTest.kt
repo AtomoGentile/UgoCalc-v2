@@ -85,4 +85,51 @@ class MatchResultTest {
         assertEquals(0.0, emptyTotals.grassiPercentOfMacros, 0.001)
         assertEquals(0.0, emptyTotals.proteinePercentOfMacros, 0.001)
     }
+
+    @Test
+    fun `isRawWeightBasis accurately identifies raw-weight entries vs cooked dishes and fresh foods`() {
+        val rawPasta = CalculatedFoodLine(
+            recognizedFood = recognized("Rigatoni", 160.0),
+            match = match("Pasta di semola (cruda)"),
+            tableEntry = NormalizedFoodEntry("Pasta di semola (cruda)", 79.1, 1.5, 10.9, 49),
+        )
+        val cookedPasta = CalculatedFoodLine(
+            recognizedFood = recognized("Penne cotte", 250.0),
+            match = match("Pasta di semola (cotta)"),
+            tableEntry = NormalizedFoodEntry("Pasta di semola (cotta)", 30.0, 0.5, 4.7, 49),
+        )
+        val carbonara = CalculatedFoodLine(
+            recognizedFood = recognized("Spaghetti alla carbonara", 320.0),
+            match = match("Pasta alla carbonara"),
+            tableEntry = NormalizedFoodEntry("Pasta alla carbonara", 24.5, 10.5, 9.5, 48),
+        )
+        val rawRice = CalculatedFoodLine(
+            recognizedFood = recognized("Riso basmati", 100.0),
+            match = match("Riso Basmati (crudo)"),
+            tableEntry = NormalizedFoodEntry("Riso Basmati (crudo)", 78.0, 0.6, 8.0, 52),
+        )
+        val apple = CalculatedFoodLine(
+            recognizedFood = recognized("Mela", 180.0),
+            match = match("Mela"),
+            tableEntry = NormalizedFoodEntry("Mela", 13.7, 0.1, 0.3, 36),
+        )
+        val unmatchedDryPasta = CalculatedFoodLine(
+            recognizedFood = recognized("Rigatoni", 150.0),
+            match = null,
+            tableEntry = null,
+        )
+        val unmatchedCookedPasta = CalculatedFoodLine(
+            recognizedFood = recognized("Rigatoni cotti", 300.0),
+            match = null,
+            tableEntry = null,
+        )
+
+        assertTrue(rawPasta.isRawWeightBasis)
+        assertFalse(cookedPasta.isRawWeightBasis)
+        assertFalse(carbonara.isRawWeightBasis)
+        assertTrue(rawRice.isRawWeightBasis)
+        assertFalse(apple.isRawWeightBasis)
+        assertTrue(unmatchedDryPasta.isRawWeightBasis)
+        assertFalse(unmatchedCookedPasta.isRawWeightBasis)
+    }
 }

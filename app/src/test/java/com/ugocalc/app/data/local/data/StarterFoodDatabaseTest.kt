@@ -11,12 +11,12 @@ import java.util.Locale
 class StarterFoodDatabaseTest {
 
     @Test
-    fun `starter database exposes expected display name, catalog version, and 600+ curated entries`() {
+    fun `starter database exposes expected display name, catalog version, and 1200+ curated entries`() {
         assertEquals("Tabella Base Italiana (CREA)", StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME)
-        assertTrue("Expected CATALOG_VERSION >= 2", StarterFoodDatabase.CATALOG_VERSION >= 2)
+        assertTrue("Expected CATALOG_VERSION >= 3", StarterFoodDatabase.CATALOG_VERSION >= 3)
         assertTrue(
-            "Expected at least 600 entries, got ${StarterFoodDatabase.ENTRIES.size}",
-            StarterFoodDatabase.ENTRIES.size >= 600,
+            "Expected at least 1200 entries, got ${StarterFoodDatabase.ENTRIES.size}",
+            StarterFoodDatabase.ENTRIES.size >= 1200,
         )
         assertEquals(
             StarterFoodDatabase.CATEGORY_ENTRIES.values.sumOf { it.size },
@@ -123,6 +123,19 @@ class StarterFoodDatabaseTest {
             "panettone",                     // Dolci e Colazione
             "cappuccino",                    // Bevande
             "proteine whey",                 // Bevande
+            // Nuove voci ufficiali CREA (CATALOG_VERSION = 3)
+            "bovino adulto, scamone",        // Carni
+            "fegato bovino",                 // Carni / Frattaglie
+            "faraona, petto senza pelle",    // Carni
+            "salame felino",                 // Salumi
+            "prosciutto crudo san daniele",  // Salumi
+            "scorfano",                      // Pesce e Mare
+            "caviale",                       // Pesce e Mare
+            "cacioricotta di capra",         // Uova e Latticini
+            "mela annurca",                  // Frutta e Semi
+            "noci di macadamia",             // Frutta e Semi
+            "agretti",                       // Verdure
+            "olio di vinacciolo",            // Condimenti e Salse
         )
         for (keyword in expectedKeywords) {
             assertTrue(

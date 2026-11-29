@@ -47,6 +47,26 @@ class HistoryRepository @Inject constructor(
         return historyDao.insert(entity)
     }
 
+    /**
+     * Aggiorna le righe e i totali nutrizionali di un pasto storico (es. dopo riabbinamento
+     * 1-tap o scelta manuale in [HistoryDetailScreen]), preservando data/ora e metadati originali.
+     */
+    suspend fun updateAnalysisLines(
+        entry: AnalysisHistoryEntity,
+        updatedLines: List<com.ugocalc.app.domain.model.CalculatedFoodLine>,
+    ): AnalysisHistoryEntity {
+        val totals = AnalysisTotals(updatedLines)
+        val updated = entry.copy(
+            totalChoG = totals.totalChoG,
+            totalGrassiG = totals.totalGrassiG,
+            totalProteineG = totals.totalProteineG,
+            glycemicLoad = GlycemicCurveCalculator.computeTotalGlycemicLoad(updatedLines),
+            detailsJson = json.encodeToString(updatedLines),
+        )
+        historyDao.insert(updated)
+        return updated
+    }
+
     /** "Pulizia database cronologia" (§2.2, icona cestino). */
     suspend fun clearHistory() = historyDao.clearAll()
 

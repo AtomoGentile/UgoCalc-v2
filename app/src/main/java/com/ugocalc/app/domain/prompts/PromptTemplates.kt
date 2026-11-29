@@ -38,6 +38,16 @@ object PromptTemplates {
         acqua in cottura), esprimi sempre `peso_stimato_g` come peso equivalente A CRUDO
         (come si pesa prima della cottura, perché le tabelle nutrizionali a valle sono
         su base cruda).
+        CALIBRAZIONE VISIVA PASTA (conversione cotto → crudo, resa ~2.1–2.2×):
+        NON comprimere automaticamente le porzioni grandi verso la media standard di 80–100 g:
+        - Porzione moderata/standard (~80–110 g crudi ≈ 170–240 g cotti): occupa ~50–65% del
+          fondo utile del piatto con cumulo basso (~2–3 cm).
+        - Porzione abbondante (~120–150 g crudi ≈ 260–330 g cotti): copre ~70–85% del fondo
+          utile con cumulo ben evidente (~3.5–4.5 cm).
+        - Porzione molto abbondante / sportiva (~150–220 g crudi ≈ 330–480 g cotti): riempie
+          quasi interamente (~85–100%) un piatto fondo o piatto piano grande con cumulo alto e
+          compatto (~4.5–6.5 cm, o fino al bordo). Se il piatto è visivamente colmo, stima
+          liberamente nella fascia 150–220 g crudi (o oltre se stracolmo).
 
         3. COMMENTO: per ciascun alimento, scrivi una breve nota visiva che spieghi
         su cosa si basa la stima (es. "porzione media, confrontata con il diametro

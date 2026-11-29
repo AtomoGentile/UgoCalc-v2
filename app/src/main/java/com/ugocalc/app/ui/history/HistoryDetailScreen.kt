@@ -1,5 +1,11 @@
 package com.ugocalc.app.ui.history
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -12,25 +18,34 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoFixHigh
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Restaurant
 import androidx.compose.material.icons.filled.Science
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,16 +56,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.domain.glycemic.GlycemicIndexResolver
 import com.ugocalc.app.domain.inference.model.SessionMode
 import com.ugocalc.app.domain.model.CalculatedFoodLine
+import com.ugocalc.app.domain.model.NormalizedFoodEntry
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingSplitPillActions
+import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.GlycemicCurveCard
 import com.ugocalc.app.ui.components.MacroMetricTile
 import com.ugocalc.app.ui.components.MacroPill
@@ -69,7 +85,7 @@ import kotlin.math.roundToInt
 
 private val detailDateFormat = SimpleDateFormat("d MMM yyyy · HH:mm", Locale.ITALIAN)
 
-/** Dettaglio espandibile per ciascun alimento (§2.4 punto 6), riaperto da una voce di Cronologia. */
+/** Dettaglio pasto stile Apple Health con riabbinamento 1-tap, picker inline ed etichetta crudo. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun HistoryDetailScreen(
@@ -81,6 +97,7 @@ fun HistoryDetailScreen(
     val uiState by viewModel.uiState.collectAsState()
     val context = LocalContext.current
     var showDeleteConfirm by remember { mutableStateOf(false) }
+    var expandedPickerIndex by remember { mutableStateOf<Int?>(null) }
 
     val macroSum = uiState.totalChoG + uiState.totalProteineG + uiState.totalGrassiG
     val choPercent = if (macroSum > 0) uiState.totalChoG / macroSum * 100.0 else 0.0
@@ -139,13 +156,13 @@ fun HistoryDetailScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "hero_nutrition") {
                 UgoCard(
                     modifier = Modifier.fillMaxWidth(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(18.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -155,7 +172,8 @@ fun HistoryDetailScreen(
                         uiState.analyzedAtEpochMillis?.let { millis ->
                             Text(
                                 text = detailDateFormat.format(Date(millis)),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.Medium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -163,9 +181,9 @@ fun HistoryDetailScreen(
                             Surface(
                                 shape = RoundedCornerShape(50),
                                 color = if (isRistorante) {
-                                    MaterialTheme.colorScheme.secondaryContainer
+                                    MaterialTheme.colorScheme.primaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                    MaterialTheme.colorScheme.surfaceContainer
                                 },
                             ) {
                                 Row(
@@ -176,12 +194,22 @@ fun HistoryDetailScreen(
                                     Icon(
                                         imageVector = if (isRistorante) Icons.Default.Restaurant else Icons.Default.Home,
                                         contentDescription = null,
+                                        tint = if (isRistorante) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
                                         modifier = Modifier.size(14.dp),
                                     )
                                     Text(
                                         text = if (isRistorante) "Ristorante" else "Casa",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isRistorante) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
                                     )
                                 }
                             }
@@ -228,14 +256,29 @@ fun HistoryDetailScreen(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    MacroPill(
-                        label = "Energia stimata",
-                        value = "~$kcalEstimate kcal",
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        MacroPill(
+                            label = "Energia",
+                            value = "~$kcalEstimate kcal",
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        )
+                        val glValue = uiState.glycemicSimulation?.totalGlycemicLoad
+                            ?: uiState.glycemicLoad.takeIf { it > 0.0 }
+                        if (glValue != null && glValue > 0.0) {
+                            MacroPill(
+                                label = "GL",
+                                value = "%.1f".format(Locale.ITALIAN, glValue),
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                contentColor = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
 
                     if (uiState.modelNames.isNotEmpty()) {
                         Spacer(modifier = Modifier.height(12.dp))
@@ -245,8 +288,8 @@ fun HistoryDetailScreen(
                         ) {
                             uiState.modelNames.forEach { modelName ->
                                 Surface(
-                                    shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
                                 ) {
                                     Text(
                                         text = modelName,
@@ -263,7 +306,7 @@ fun HistoryDetailScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = { onOpenV2Details(record.id) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(
@@ -289,16 +332,105 @@ fun HistoryDetailScreen(
                 }
             }
 
+            uiState.rematchFeedback?.let { feedback ->
+                item(key = "rematch_feedback") {
+                    StatusBanner(
+                        icon = Icons.Default.CheckCircle,
+                        title = feedback,
+                        subtitle = "",
+                        tone = BannerTone.SUCCESS,
+                        actionLabel = "OK",
+                        onAction = viewModel::dismissRematchFeedback,
+                    )
+                }
+            }
+
+            if (uiState.excludedCount > 0) {
+                item(key = "rematch_excluded_banner") {
+                    UgoCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        borderColor = UgoSemanticColors.warning.copy(alpha = 0.35f),
+                        contentPadding = PaddingValues(14.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = UgoSemanticColors.warning,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = if (uiState.excludedCount == 1) {
+                                        "1 alimento escluso dal totale"
+                                    } else {
+                                        "${uiState.excludedCount} alimenti esclusi dal totale"
+                                    },
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "Riabbina in 1 tocco con la Tabella CREA e gli alias italiani oppure scegli inline.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Button(
+                            onClick = { viewModel.rematchAllExcluded() },
+                            enabled = !uiState.isRematching,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (uiState.isRematching) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Riabbinamento in corso…")
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Default.AutoFixHigh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Riabbina automaticamente (1-tap)")
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "breakdown_header") {
                 UgoSectionHeader(
                     title = "Dettaglio alimenti",
                     subtitle = "${uiState.lines.size} elementi analizzati",
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                 )
             }
 
-            itemsIndexed(uiState.lines, key = { idx, line -> "${idx}_${line.recognizedFood.nome}" }) { _, line ->
-                HistoryFoodLineCard(line = line)
+            itemsIndexed(uiState.lines, key = { idx, line -> "${idx}_${line.recognizedFood.nome}" }) { index, line ->
+                HistoryFoodLineCard(
+                    line = line,
+                    isRematching = uiState.isRematching,
+                    isPickerExpanded = expandedPickerIndex == index,
+                    onRematchOneTap = { viewModel.rematchSingleLine(index) },
+                    onTogglePicker = {
+                        expandedPickerIndex = if (expandedPickerIndex == index) null else index
+                    },
+                    onSelectEntry = { selected ->
+                        viewModel.applyManualMatch(index, selected)
+                        expandedPickerIndex = null
+                    },
+                )
             }
         }
     }
@@ -320,9 +452,30 @@ fun HistoryDetailScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
+private fun HistoryFoodLineCard(
+    line: CalculatedFoodLine,
+    isRematching: Boolean,
+    isPickerExpanded: Boolean,
+    onRematchOneTap: () -> Unit,
+    onTogglePicker: () -> Unit,
+    onSelectEntry: (NormalizedFoodEntry) -> Unit,
+) {
+    val isRawWeight = line.isRawWeightBasis && !line.recognizedFood.isTrascurabile
+    val weightText = if (line.recognizedFood.isTrascurabile) {
+        "trascurabile"
+    } else if (isRawWeight) {
+        "${line.recognizedFood.pesoStimatoG.roundToInt()} g crudo"
+    } else {
+        "${line.recognizedFood.pesoStimatoG.roundToInt()} g"
+    }
+
     UgoCard(
         modifier = Modifier.fillMaxWidth(),
+        borderColor = if (line.isExcluded) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.40f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+        },
         contentPadding = PaddingValues(14.dp),
     ) {
         Row(
@@ -334,18 +487,27 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
                 text = line.recognizedFood.nome,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                shape = RoundedCornerShape(10.dp),
+                color = if (isRawWeight) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainer
+                },
             ) {
                 Text(
-                    text = "${line.recognizedFood.pesoStimatoG.toInt()} g",
+                    text = weightText,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    color = if (isRawWeight) {
+                        MaterialTheme.colorScheme.onPrimaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurface
+                    },
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
@@ -358,6 +520,39 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
                 subtitle = "Nessuna corrispondenza trovata in tabella",
                 tone = BannerTone.ERROR,
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                FilledTonalButton(
+                    onClick = onRematchOneTap,
+                    enabled = !isRematching,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.AutoFixHigh,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Riabbina", maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = onTogglePicker,
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(if (isPickerExpanded) "Chiudi picker" else "Scegli in tabella", maxLines = 1)
+                }
+            }
         } else {
             line.tableEntry?.nome?.takeIf { !it.equals(line.recognizedFood.nome, ignoreCase = true) }?.let { matchedName ->
                 Text(
@@ -369,7 +564,7 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
             }
             Spacer(modifier = Modifier.height(10.dp))
             FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 MacroPill(
@@ -396,9 +591,87 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
                     MacroPill(
                         label = "GL",
                         value = "%.1f".format(Locale.ITALIAN, lineGl),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainer,
                         contentColor = MaterialTheme.colorScheme.onSurface,
                     )
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(
+                    onClick = onTogglePicker,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.SwapHoriz,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = if (isPickerExpanded) "Chiudi ricerca" else "Cambia abbinamento",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(
+            visible = isPickerExpanded,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp),
+            ) {
+                HorizontalDivider(
+                    thickness = 0.5.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.55f),
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Abbina \"${line.recognizedFood.nome}\"",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = onTogglePicker,
+                                modifier = Modifier.size(28.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Chiudi picker inline",
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(6.dp))
+                        FoodSearchPicker(
+                            onSelect = onSelectEntry,
+                            initialQuery = line.recognizedFood.nome,
+                        )
+                    }
                 }
             }
         }

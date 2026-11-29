@@ -342,10 +342,11 @@ fun FinalResultScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    val isEditingRawWeight = uiState.totals?.lines?.getOrNull(editIndex)?.isRawWeightBasis == true
                     OutlinedTextField(
                         value = editingGramsText,
                         onValueChange = { editingGramsText = it },
-                        label = { Text("Grammi") },
+                        label = { Text(if (isEditingRawWeight) "Grammi (peso a crudo)" else "Grammi") },
                         placeholder = { Text("es. 80 o 80,5") },
                         singleLine = true,
                         isError = isGramsError,
@@ -639,10 +640,13 @@ private fun FoodLineCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    val isRawWeight = line.isRawWeightBasis && !line.recognizedFood.isTrascurabile
                     MacroPill(
                         label = "Porzione",
                         value = if (line.recognizedFood.isTrascurabile) {
                             "trascurabile"
+                        } else if (isRawWeight) {
+                            "${formatEditableGrams(line.recognizedFood.pesoStimatoG)} g crudo"
                         } else {
                             "${formatEditableGrams(line.recognizedFood.pesoStimatoG)} g"
                         },

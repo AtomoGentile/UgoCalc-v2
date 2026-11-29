@@ -124,4 +124,74 @@ class AiModelCatalogTest {
         assertEquals("19,9g", formatCompactGrams(19.9))
         assertEquals("124g", formatCompactGrams(124.4))
     }
+
+    @Test
+    fun `recommendedTier does not match substring mini inside gemini or minimax`() {
+        val geminiPro = AiModel("gemini-2.5-pro", AiProviderType.GEMINI, "Gemini 2.5 Pro")
+        val gemini31Pro = AiModel("gemini-3.1-pro-preview", AiProviderType.GEMINI, "Gemini 3.1 Pro")
+        val geminiFlash = AiModel("gemini-2.5-flash", AiProviderType.GEMINI, "Gemini 2.5 Flash")
+        val geminiLite = AiModel("gemini-2.5-flash-lite", AiProviderType.GEMINI, "Gemini 2.5 Flash Lite")
+        val gpt4oMini = AiModel("gpt-4o-mini", AiProviderType.OPENAI_API, "GPT-4o mini")
+        val gpt5 = AiModel("gpt-5.4", AiProviderType.OPENAI_API, "GPT-5.4")
+        val opus = AiModel("claude-opus-4-6", AiProviderType.ANTHROPIC, "Claude Opus 4.6")
+        val sonnet = AiModel("claude-sonnet-4-5-20250929", AiProviderType.ANTHROPIC, "Claude Sonnet 4.5")
+        val haiku = AiModel("claude-haiku-4-5-20251001", AiProviderType.ANTHROPIC, "Claude Haiku 4.5")
+        val minimax = AiModel("minimax.minimax-m1", AiProviderType.BEDROCK_CLAUDE, "Minimax M1")
+
+        assertEquals(AiModelTier.ACCURATE, geminiPro.recommendedTier())
+        assertEquals(AiModelTier.ACCURATE, gemini31Pro.recommendedTier())
+        assertEquals(AiModelTier.RECOMMENDED, geminiFlash.recommendedTier())
+        assertEquals(AiModelTier.FAST, geminiLite.recommendedTier())
+        assertEquals(AiModelTier.FAST, gpt4oMini.recommendedTier())
+        assertEquals(AiModelTier.ACCURATE, gpt5.recommendedTier())
+        assertEquals(AiModelTier.ACCURATE, opus.recommendedTier())
+        assertEquals(AiModelTier.RECOMMENDED, sonnet.recommendedTier())
+        assertEquals(AiModelTier.FAST, haiku.recommendedTier())
+        assertEquals(AiModelTier.STANDARD, minimax.recommendedTier())
+    }
+
+    @Test
+    fun `flagship priority orders accurate flagship models first and AnalysisSessionStore picks flagship reference`() {
+        val fast = AiModel("gemini-2.5-flash-lite", AiProviderType.GEMINI, "Gemini 2.5 Flash Lite")
+        val flash = AiModel("gemini-2.5-flash", AiProviderType.GEMINI, "Gemini 2.5 Flash")
+        val pro = AiModel("gemini-2.5-pro", AiProviderType.GEMINI, "Gemini 2.5 Pro")
+
+        val ordered = listOf(fast, flash, pro).prioritizedByFlagship()
+        assertEquals(listOf(pro, flash, fast), ordered)
+
+        val store = com.ugocalc.app.ui.AnalysisSessionStore()
+        val dummyVision = VisionAnalysisResult(
+            alimenti = emptyList(),
+            confidenzaGlobale = Confidence.ALTO,
+            fattoriIncertezza = emptyList(),
+            avvertenze = "",
+        )
+        store.setVisionOutcomes(
+            listOf(
+                ModelVisionOutcome.Success(fast, dummyVision),
+                ModelVisionOutcome.Success(flash, dummyVision),
+                ModelVisionOutcome.Success(pro, dummyVision),
+            )
+        )
+        assertEquals(pro.uid, store.session.value.referenceModelId)
+
+        // Respects explicit user override if still valid
+        store.setReferenceModelId(flash.uid)
+        store.setVisionOutcomes(
+            listOf(
+                ModelVisionOutcome.Success(fast, dummyVision),
+                ModelVisionOutcome.Success(flash, dummyVision),
+                ModelVisionOutcome.Success(pro, dummyVision),
+            )
+        )
+        assertEquals(flash.uid, store.session.value.referenceModelId)
+    }
+
+    @Test
+    fun `vision and perception prompts include pasta visual calibration up to 150-220g raw`() {
+        assertTrue(PromptTemplates.VISION_PROMPT.contains("150–220 g crudi"))
+        val perception = PerceptionPrompt.build(SessionMode.CASA)
+        assertTrue(perception.contains("150–220 g crudo"))
+        assertFalse(perception.contains("peso_stimato_g"))
+    }
 }

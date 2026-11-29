@@ -1,12 +1,11 @@
 package com.ugocalc.app.domain.usecase
 
-import com.ugocalc.app.data.local.db.entity.NormalizationStatus
+import com.ugocalc.app.data.local.data.StarterFoodDatabase
 import com.ugocalc.app.data.remote.ai.AiOrchestrator
 import com.ugocalc.app.data.remote.ai.client.AiCallException
 import com.ugocalc.app.data.remote.ai.dto.MatchingInputFoodDto
 import com.ugocalc.app.data.remote.ai.dto.MatchingInputTableEntryDto
 import com.ugocalc.app.data.repository.TableRepository
-import com.ugocalc.app.data.repository.mapEntryToDomain
 import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.CalculatedFoodLine
 import com.ugocalc.app.domain.model.Confidence
@@ -25,20 +24,24 @@ import kotlin.math.min
 /**
  * Passaggio 3 (§5) con matching ibrido in 4 fasi:
  * 1. **Match locale istantaneo**: risolve subito senza chiamate AI le corrispondenze esatte
- *    normalizzate o con forte sovrapposizione lessicale (>= 0.88), rispettando la priorità
- *    tra le tabelle.
- * 2. **Match AI filtrato per candidati**: per gli alimenti residui invia al modello solo i top 60
- *    candidati per tabella (o l'intera tabella se ha <= 80 righe) così le tabelle grandi non
- *    superano mai il contesto né generano JSON troncati.
+ *    normalizzate, alias culinari italiani (formati di pasta, tagli di carne/pesce, condimenti)
+ *    o con forte sovrapposizione lessicale (>= 0.88), rispettando la priorità tra le tabelle.
+ * 2. **Match AI filtrato con selezione round-robin**: per gli alimenti residui invia al modello
+ *    fino a 60 candidati per tabella distribuiti equamente round-robin fra tutti gli alimenti
+ *    pendenti (o l'intera tabella se ha <= 80 righe) così nessun alimento viene oscurato.
  * 3. **Riconciliazione tollerante**: riallinea `nomeRiconosciuto` e `voceTabellaAbbinata`
  *    ignorando accenti/maiuscole/punteggiatura e con fallback fuzzy (>= 0.80).
  * 4. **Fallback locale resiliente**: se una chiamata AI fallisce ([AiCallException]), recupera il
  *    miglior match fuzzy locale fra tutte le tabelle (>= 0.65: `MEDIO` se >= 0.78, altrimenti `BASSO`).
+ *
+ * Se il DB non contiene alcuna tabella pronta, applica automaticamente il fallback in-memory sulla
+ * Tabella Base Italiana (CREA) ([StarterFoodDatabase.ENTRIES]).
  */
 class MatchFoodsAcrossTablesUseCase internal constructor(
     private val loadDoneTablesWithEntries: suspend () -> List<List<NormalizedFoodEntry>>,
     private val runAiMatching: suspend (AiModel, String, String, String?) -> MatchingResult,
     private val json: Json,
+    private val inMemoryFallbackTable: List<NormalizedFoodEntry> = StarterFoodDatabase.ENTRIES,
 ) {
     @Inject
     constructor(
@@ -47,15 +50,13 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         json: Json,
     ) : this(
         loadDoneTablesWithEntries = {
-            tableRepository.getAllTablesByPriority()
-                .filter { it.normalizationStatus == NormalizationStatus.DONE }
-                .map { table -> tableRepository.getEntriesForTable(table.id).map(::mapEntryToDomain) }
-                .filter { it.isNotEmpty() }
+            tableRepository.loadDoneTablesWithFallback()
         },
         runAiMatching = { model, listaJson, tabellaJson, sessionId ->
             aiOrchestrator.runMatching(model, listaJson, tabellaJson, sessionId)
         },
         json = json,
+        inMemoryFallbackTable = StarterFoodDatabase.ENTRIES,
     )
 
     suspend operator fun invoke(
@@ -65,7 +66,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
     ): List<CalculatedFoodLine> {
         if (recognizedFoods.isEmpty()) return emptyList()
 
-        val tables = loadDoneTablesWithEntries().filter { it.isNotEmpty() }
+        val tables = resolveEffectiveTables()
         if (tables.isEmpty()) {
             return recognizedFoods.map { food ->
                 CalculatedFoodLine(
@@ -79,7 +80,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         val resolved = mutableMapOf<Int, Pair<FoodMatch, NormalizedFoodEntry>>()
         val pendingIndices = recognizedFoods.indices.toMutableList()
 
-        // ── Fase 1: Match locale istantaneo in ordine di priorità tabelle ──────
+        // ── Fase 1: Match locale istantaneo (esatto + alias culinari italiani) ──
         val stillPendingAfterLocal = mutableListOf<Int>()
         for (idx in pendingIndices) {
             val food = recognizedFoods[idx]
@@ -98,7 +99,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         pendingIndices.clear()
         pendingIndices += stillPendingAfterLocal
 
-        // ── Fase 2 & 3: Match AI con filtro candidati + riconciliazione tollerante ─
+        // ── Fase 2 & 3: Match AI con candidati round-robin + riconciliazione tollerante ─
         var anyAiCallFailed = false
         for (tableEntries in tables) {
             if (pendingIndices.isEmpty()) break
@@ -175,6 +176,70 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         }
     }
 
+    /**
+     * Riabbinamento 1-tap puramente locale (zero chiamate AI, offline-ready): applica Fase 1
+     * (esatto + alias culinari) e Fase 4 (fallback fuzzy) sulle tabelle normalizzate + fallback
+     * in-memory CREA. Usato dal riabbinamento rapido in `HistoryDetailScreen`.
+     */
+    suspend fun matchLocallyOnly(recognizedFoods: List<RecognizedFood>): List<CalculatedFoodLine> {
+        if (recognizedFoods.isEmpty()) return emptyList()
+        val tables = resolveEffectiveTables()
+        if (tables.isEmpty()) {
+            return recognizedFoods.map { food ->
+                CalculatedFoodLine(
+                    recognizedFood = food,
+                    match = noMatchPlaceholder(food),
+                    tableEntry = null,
+                )
+            }
+        }
+        return recognizedFoods.map { food ->
+            val instant = findInstantLocalMatch(food.nome, tables)
+            if (instant != null) {
+                CalculatedFoodLine(
+                    recognizedFood = food,
+                    match = FoodMatch(
+                        nomeRiconosciuto = food.nome,
+                        voceTabellaAbbinata = instant.nome,
+                        nessunaCorrispondenza = false,
+                        confidenzaAbbinamento = Confidence.ALTO,
+                    ),
+                    tableEntry = instant,
+                )
+            } else {
+                val fallback = findBestFallbackMatch(food.nome, tables)
+                if (fallback != null) {
+                    val (entry, score) = fallback
+                    val confidence = if (score >= FALLBACK_MEDIUM_THRESHOLD) Confidence.MEDIO else Confidence.BASSO
+                    CalculatedFoodLine(
+                        recognizedFood = food,
+                        match = FoodMatch(
+                            nomeRiconosciuto = food.nome,
+                            voceTabellaAbbinata = entry.nome,
+                            nessunaCorrispondenza = false,
+                            confidenzaAbbinamento = confidence,
+                        ),
+                        tableEntry = entry,
+                    )
+                } else {
+                    CalculatedFoodLine(
+                        recognizedFood = food,
+                        match = noMatchPlaceholder(food),
+                        tableEntry = null,
+                    )
+                }
+            }
+        }
+    }
+
+    private suspend fun resolveEffectiveTables(): List<List<NormalizedFoodEntry>> {
+        val loaded = runCatching { loadDoneTablesWithEntries() }
+            .getOrDefault(emptyList())
+            .filter { it.isNotEmpty() }
+        if (loaded.isNotEmpty()) return loaded
+        return if (inMemoryFallbackTable.isNotEmpty()) listOf(inMemoryFallbackTable) else emptyList()
+    }
+
     private fun findInstantLocalMatch(
         foodName: String,
         tables: List<List<NormalizedFoodEntry>>,
@@ -183,7 +248,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
             var bestEntry: NormalizedFoodEntry? = null
             var bestScore = 0.0
             for (entry in tableEntries) {
-                val score = similarity(foodName, entry.nome)
+                val score = effectiveSimilarity(foodName, entry.nome)
                 if (score >= INSTANT_LOCAL_THRESHOLD && score > bestScore) {
                     bestScore = score
                     bestEntry = entry
@@ -229,7 +294,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         var best: NormalizedFoodEntry? = null
         var bestScore = 0.0
         for (entry in tableEntries) {
-            val score = similarity(matchedTableName, entry.nome)
+            val score = effectiveSimilarity(matchedTableName, entry.nome)
             if (score >= RECONCILIATION_THRESHOLD && score > bestScore) {
                 bestScore = score
                 best = entry
@@ -246,7 +311,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         var bestScore = 0.0
         for (tableEntries in tables) {
             for (entry in tableEntries) {
-                val score = similarity(foodName, entry.nome)
+                val score = effectiveSimilarity(foodName, entry.nome)
                 if (score >= FALLBACK_MIN_THRESHOLD && score > bestScore) {
                     bestScore = score
                     bestEntry = entry
@@ -270,6 +335,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         const val RECONCILIATION_THRESHOLD = 0.80
         const val FALLBACK_MEDIUM_THRESHOLD = 0.78
         const val FALLBACK_MIN_THRESHOLD = 0.65
+        private const val ALIAS_SIMILARITY_WEIGHT = 0.96
 
         private val COMBINING_DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
         private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
@@ -279,6 +345,350 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
             "con", "e", "ed", "o", "od", "in", "a", "per", "su", "sul", "sulla",
             "tipo", "il", "lo", "la", "i", "gli", "le", "un", "una", "uno",
         )
+
+        /** Formati italiani di pasta secca di semola (multi-parola prima per sostituzione corretta). */
+        private val SEMOLA_PASTA_SHAPES: List<String> = listOf(
+            "mezze maniche", "gnocchetti sardi", "spaghetti integrali", "penne integrali",
+            "fusilli integrali", "rigatoni integrali",
+            "spaghettoni", "spaghettini", "spaghetti", "pennette", "pennoni", "penne",
+            "rigatoni", "mezzemaniche", "fusilli", "farfalline", "farfalle", "tortiglioni",
+            "maccheroni", "bucatini", "linguine", "bavette", "vermicelli", "capellini",
+            "paccheri", "calamarata", "caserecce", "trofie", "orecchiette", "conchiglioni",
+            "conchiglie", "lumaconi", "lumache", "ditaloni", "ditalini", "sedanini", "sedani",
+            "ziti", "candele", "mafaldine", "mafalde", "reginette", "malloreddus", "cavatelli",
+            "strozzapreti", "pici", "tonnarelli", "scialatielli", "busiate", "gramigna",
+            "garganelli", "tubettini", "tubetti", "stelline", "risoni", "fregola", "radiatori",
+            "gemelli", "ruote", "pipette", "pipe", "chiocciole", "eliche", "elicoidali",
+            "cellentani", "cavatappi", "bigoli", "trenette", "strascinati", "corzetti",
+            "ditali", "anelletti", "bavettine", "gnocchetti",
+        )
+
+        /** Formati tipicamente di pasta all'uovo. */
+        private val EGG_PASTA_SHAPES: List<String> = listOf(
+            "spaghetti alla chitarra", "tagliatelle", "tagliolini", "fettuccine",
+            "pappardelle", "tajarin", "maltagliati", "quadrucci", "passatelli",
+            "strangozzi", "chitarrine",
+        )
+
+        /** Formati di pasta fresca ripiena. */
+        private val FILLED_PASTA_SHAPES: List<String> = listOf(
+            "tortellini", "tortelloni", "ravioloni", "ravioli", "agnolotti",
+            "cappelletti", "cappellacci", "mezzelune", "pansoti", "casoncelli",
+            "culurgiones", "anolini", "fagottini", "sacchettini",
+        )
+
+        /** Aggettivi descrittivi del formato pasta che non cambiano la voce nutrizionale. */
+        private val PASTA_SHAPE_NOISE_TOKENS = setOf(
+            "rigate", "rigati", "lisce", "lisci", "mezze", "mezzi", "piccole", "piccoli",
+            "grandi", "lunghe", "lunghi", "corte", "corti", "trafilate", "bronzo",
+            "artigianali", "artigianale", "al", "dente", "pasta", "grano", "duro",
+        )
+
+        private val COOKED_MODIFIER_TOKENS = setOf(
+            "cotto", "cotta", "cotti", "cotte", "bollito", "bollita", "bolliti", "bollite",
+            "lesso", "lessa", "lessi", "lesse",
+        )
+
+        private val RAW_MODIFIER_TOKENS = setOf(
+            "crudo", "cruda", "crudi", "crude", "secco", "secca", "secchi", "secche",
+        )
+
+        /** Alias culinari italiani per tagli di carne, pesce, latticini, pane e condimenti. */
+        private val CULINARY_CUT_ALIASES: List<Pair<String, List<String>>> = listOf(
+            // Tagli di carne bovina / vitello
+            "entrecote" to listOf("bistecca di manzo costata cotta"),
+            "fiorentina" to listOf("bistecca di manzo costata cotta"),
+            "costata" to listOf("bistecca di manzo costata cotta"),
+            "t bone" to listOf("bistecca di manzo costata cotta"),
+            "tomahawk" to listOf("bistecca di manzo costata cotta"),
+            "bistecca di manzo" to listOf("bistecca di manzo costata cotta"),
+            "tagliata" to listOf("tagliata di manzo cotta"),
+            "scamone" to listOf("tagliata di manzo cotta", "controfiletto di manzo cotto"),
+            "lombata" to listOf("controfiletto di manzo cotto", "bistecca di manzo costata cotta"),
+            "girello" to listOf("roast beef all inglese", "fettina di vitello cotta"),
+            "magatello" to listOf("roast beef all inglese", "fettina di vitello cotta"),
+            "sottofesa" to listOf("fettina di vitello cotta", "tagliata di manzo cotta"),
+            "straccetti di manzo" to listOf("tagliata di manzo cotta"),
+            "chateaubriand" to listOf("filetto di manzo cotto"),
+            "tournedos" to listOf("filetto di manzo cotto"),
+            "filetto di bovino" to listOf("filetto di manzo cotto"),
+            "filetto di manzo" to listOf("filetto di manzo cotto"),
+            "paillard" to listOf("fettina di vitello cotta"),
+            "nodino di vitello" to listOf("fettina di vitello cotta"),
+            "fesa di vitello" to listOf("fettina di vitello cotta"),
+            "fettina di vitello" to listOf("fettina di vitello cotta"),
+            "scaloppina" to listOf("scaloppina di vitello al limone", "fettina di vitello cotta"),
+            "scaloppine" to listOf("scaloppina di vitello al limone", "fettina di vitello cotta"),
+            "tritato di manzo" to listOf("carne macinata di manzo magra cotta"),
+            "macinato di manzo" to listOf("carne macinata di manzo magra cotta"),
+            // Pollame
+            "sovracoscia di pollo" to listOf("coscia di pollo con pelle cotta", "coscia di pollo senza pelle cotta"),
+            "sovracosce di pollo" to listOf("coscia di pollo con pelle cotta", "coscia di pollo senza pelle cotta"),
+            "fuso di pollo" to listOf("coscia di pollo con pelle cotta"),
+            "fusi di pollo" to listOf("coscia di pollo con pelle cotta"),
+            "coscetta di pollo" to listOf("coscia di pollo con pelle cotta"),
+            "straccetti di pollo" to listOf("petto di pollo cotto"),
+            "bocconcini di pollo" to listOf("petto di pollo cotto"),
+            "filetto di pollo" to listOf("petto di pollo cotto"),
+            "petto di pollo" to listOf("petto di pollo cotto"),
+            "fesa di tacchino" to listOf("fesa di tacchino alla piastra", "petto di tacchino cotto"),
+            "fettina di tacchino" to listOf("petto di tacchino cotto"),
+            "filetto di tacchino" to listOf("petto di tacchino cotto"),
+            "petto di tacchino" to listOf("petto di tacchino cotto"),
+            // Suino / ovino
+            "lombo di maiale" to listOf("lonza di maiale cotta"),
+            "carre di maiale" to listOf("lonza di maiale cotta", "arista di maiale arrosto"),
+            "fettine di maiale" to listOf("lonza di maiale cotta"),
+            "fettina di maiale" to listOf("lonza di maiale cotta"),
+            "bistecca di maiale" to listOf("braciola di maiale cotta"),
+            "puntine di maiale" to listOf("costine di maiale cotte"),
+            "rosticciana" to listOf("costine di maiale cotte"),
+            "costicine" to listOf("costine di maiale cotte"),
+            "salamella" to listOf("salsiccia di maiale cotta"),
+            "luganega" to listOf("salsiccia di maiale cotta"),
+            "salsiccetta" to listOf("salsiccia di maiale cotta"),
+            "abbacchio" to listOf("costolette di agnello cotte"),
+            "scottadito" to listOf("costolette di agnello cotte"),
+            // Tagli di pesce e mare
+            "trancio di salmone" to listOf("salmone fresco cotto"),
+            "filetto di salmone" to listOf("salmone fresco cotto"),
+            "salmone alla piastra" to listOf("salmone fresco cotto"),
+            "salmone alla griglia" to listOf("salmone fresco cotto"),
+            "salmone al forno" to listOf("salmone fresco cotto"),
+            "trancio di tonno" to listOf("tonno fresco cotto"),
+            "filetto di tonno" to listOf("tonno fresco cotto"),
+            "tagliata di tonno" to listOf("tonno fresco cotto"),
+            "trancio di pesce spada" to listOf("pesce spada cotto"),
+            "filetto di pesce spada" to listOf("pesce spada cotto"),
+            "filetto di merluzzo" to listOf("merluzzo o nasello cotto"),
+            "cuore di merluzzo" to listOf("merluzzo o nasello cotto"),
+            "filetto di nasello" to listOf("merluzzo o nasello cotto"),
+            "filetto di orata" to listOf("orata cotta"),
+            "filetto di branzino" to listOf("branzino o spigola cotto"),
+            "filetto di spigola" to listOf("branzino o spigola cotto"),
+            "gamberoni" to listOf("gamberi o mazzancolle cotti"),
+            "gamberetti" to listOf("gamberi o mazzancolle cotti"),
+            "code di gambero" to listOf("gamberi o mazzancolle cotti"),
+            "anelli di calamaro" to listOf("calamari o totani cotti"),
+            // Condimenti, latticini, pane, contorni, riso
+            "olio evo" to listOf("olio extravergine d oliva"),
+            "olio extravergine" to listOf("olio extravergine d oliva"),
+            "olio d oliva" to listOf("olio extravergine d oliva"),
+            "olio di oliva" to listOf("olio extravergine d oliva"),
+            "parmigiano" to listOf("parmigiano reggiano o grana padano"),
+            "grana" to listOf("parmigiano reggiano o grana padano"),
+            "pecorino" to listOf("pecorino romano dop"),
+            "fiordilatte" to listOf("mozzarella vaccina fior di latte"),
+            "fior di latte" to listOf("mozzarella vaccina fior di latte"),
+            "bocconcini di mozzarella" to listOf("mozzarella vaccina fior di latte"),
+            "pachino" to listOf("pomodorini ciliegino o datterino"),
+            "datterini" to listOf("pomodorini ciliegino o datterino"),
+            "ciliegini" to listOf("pomodorini ciliegino o datterino"),
+            "pane casereccio" to listOf("pane comune tipo 0"),
+            "pane rustico" to listOf("pane comune tipo 0"),
+            "filone" to listOf("pane comune tipo 0"),
+            "pagnotta" to listOf("pane comune tipo 0"),
+            "sfilatino" to listOf("pane comune tipo 0"),
+            "patatine fritte" to listOf("patate fritte"),
+            "french fries" to listOf("patate fritte"),
+            "patate arrosto" to listOf("patate al forno"),
+            "patate al rosmarino" to listOf("patate al forno"),
+            "insalata mista" to listOf("lattuga o insalata verde"),
+            "misticanza" to listOf("lattuga o insalata verde"),
+            "lattughino" to listOf("lattuga o insalata verde"),
+            "insalata iceberg" to listOf("lattuga o insalata verde"),
+            "riso bianco" to listOf("riso brillato crudo", "riso brillato cotto"),
+            "riso in bianco" to listOf("riso brillato crudo", "riso brillato cotto"),
+            "bresaola" to listOf("bresaola della valtellina"),
+            "mortadella" to listOf("mortadella di bologna"),
+            "guanciale" to listOf("guanciale stagionato"),
+            "sugo di pomodoro" to listOf("sugo di pomodoro semplice", "passata di pomodoro"),
+            "sugo al pomodoro" to listOf("sugo di pomodoro semplice", "passata di pomodoro"),
+            "salsa di pomodoro" to listOf("sugo di pomodoro semplice", "passata di pomodoro"),
+        )
+
+        private val COOKING_METHOD_SUFFIXES: List<String> = listOf(
+            "alla griglia", "ai ferri", "alla piastra", "al vapore", "in padella",
+            "al forno", "saltati in padella", "saltate in padella", "trifolati",
+            "trifolate", "grigliati", "grigliate", "arrosto", "al limone", "al rosmarino",
+        )
+
+        /**
+         * Genera alias culinari italiani canonici per formati di pasta (es. `rigatoni`, `penne
+         * rigate`, `spaghetti alla carbonara`, `tagliatelle`, `agnolotti`) e tagli di carne/pesce
+         * (es. `entrecôte`, `sovracoscia di pollo`, `trancio di salmone`, `olio EVO`).
+         */
+        internal fun expandCulinaryAliases(foodName: String): List<String> {
+            val raw = normalizeRaw(foodName)
+            if (raw.isEmpty()) return emptyList()
+            val tokens = raw.split(' ').filter { it.isNotEmpty() }
+            val aliases = linkedSetOf<String>()
+
+            val hasCookedModifier = tokens.any { it in COOKED_MODIFIER_TOKENS }
+            val hasRawModifier = tokens.any { it in RAW_MODIFIER_TOKENS }
+            val stateWordFem = if (hasCookedModifier && !hasRawModifier) "cotta" else "cruda"
+            val stateWordMasc = if (hasCookedModifier && !hasRawModifier) "cotto" else "crudo"
+
+            // 1. Formati pasta ripiena (tortellini, ravioli, agnolotti, cappelletti...)
+            val matchedFilled = FILLED_PASTA_SHAPES.firstOrNull { containsPhrase(raw, it) }
+            if (matchedFilled != null) {
+                aliases += "pasta fresca ripiena tortellini ravioli cotta"
+                aliases += replacePhrase(raw, matchedFilled, "pasta fresca ripiena")
+            }
+
+            // 2. Formati pasta all'uovo (tagliatelle, fettuccine, pappardelle, tajarin...)
+            val matchedEgg = EGG_PASTA_SHAPES.firstOrNull { containsPhrase(raw, it) }
+            if (matchedEgg != null) {
+                val replacedWithPasta = replacePhrase(raw, matchedEgg, "pasta")
+                val residualContent = residualPastaTokens(replacedWithPasta)
+                if (residualContent.isEmpty()) {
+                    aliases += "pasta all uovo $stateWordFem"
+                    aliases += "pasta di semola $stateWordFem"
+                } else {
+                    aliases += replacedWithPasta
+                    aliases += "pasta all uovo $stateWordFem"
+                }
+            }
+
+            // 3. Formati pasta secca di semola (spaghetti, penne, rigatoni, fusilli, mezze maniche...)
+            val matchedSemola = SEMOLA_PASTA_SHAPES.firstOrNull { containsPhrase(raw, it) }
+            if (matchedSemola != null) {
+                val replacedWithPasta = replacePhrase(raw, matchedSemola, "pasta")
+                val residualContent = residualPastaTokens(replacedWithPasta)
+                when {
+                    "integrale" in tokens || "integrali" in tokens -> {
+                        aliases += "pasta integrale $stateWordFem"
+                    }
+                    "senza" in tokens && "glutine" in tokens -> {
+                        aliases += "pasta senza glutine di mais e riso $stateWordFem"
+                    }
+                    "lenticchie" in tokens -> {
+                        aliases += "pasta di lenticchie rosse $stateWordFem"
+                    }
+                    "ceci" in tokens -> {
+                        aliases += "pasta di ceci $stateWordFem"
+                    }
+                    "farro" in tokens -> {
+                        aliases += "pasta di farro $stateWordFem"
+                    }
+                    "uovo" in tokens -> {
+                        aliases += "pasta all uovo $stateWordFem"
+                    }
+                    residualContent.isEmpty() -> {
+                        aliases += "pasta di semola $stateWordFem"
+                        aliases += "pasta di semola"
+                    }
+                    else -> {
+                        // Es. "spaghetti alla carbonara" -> "pasta alla carbonara"
+                        aliases += replacedWithPasta
+                        // Se il formato aveva "rigate"/"lisce" accanto al condimento, puliscilo
+                        val cleanedDish = replacedWithPasta
+                            .split(' ')
+                            .filter { it !in setOf("rigate", "rigati", "lisce", "lisci", "mezze", "mezzi") }
+                            .joinToString(" ")
+                        if (cleanedDish.isNotBlank() && cleanedDish != replacedWithPasta) {
+                            aliases += cleanedDish
+                        }
+                    }
+                }
+            } else if ("pasta" in tokens && matchedEgg == null && matchedFilled == null) {
+                val residualContent = residualPastaTokens(raw)
+                if (residualContent.isEmpty()) {
+                    when {
+                        "integrale" in tokens || "integrali" in tokens -> aliases += "pasta integrale $stateWordFem"
+                        "uovo" in tokens -> aliases += "pasta all uovo $stateWordFem"
+                        else -> aliases += "pasta di semola $stateWordFem"
+                    }
+                }
+            }
+
+            // 4. Riso senza stato esplicito -> privilegia crudo (o cotto se esplicitamente cotto)
+            if ("riso" in tokens && "insalata" !in tokens && "sushi" !in tokens && "soffiato" !in tokens && "gallette" !in tokens && "farina" !in tokens && "bevanda" !in tokens && "noodles" !in tokens) {
+                when {
+                    "basmati" in tokens -> aliases += "riso basmati $stateWordMasc"
+                    "venere" in tokens || "nero" in tokens -> aliases += "riso venere nero $stateWordMasc"
+                    "integrale" in tokens -> aliases += "riso integrale $stateWordMasc"
+                    "parboiled" in tokens -> aliases += "riso parboiled $stateWordMasc"
+                    "carnaroli" in tokens || "arborio" in tokens || "vialone" in tokens -> aliases += "riso carnaroli o arborio $stateWordMasc"
+                    tokens.size <= 2 -> aliases += "riso brillato $stateWordMasc"
+                }
+            }
+
+            // 5. Tagli di carne/pesce e sinonimi culinari italiani
+            for ((phrase, targets) in CULINARY_CUT_ALIASES) {
+                if (containsPhrase(raw, phrase)) {
+                    for (target in targets) {
+                        val adjusted = if (hasRawModifier && !hasCookedModifier) {
+                            target.replace(" cotta", " cruda").replace(" cotto", " crudo")
+                        } else if (hasCookedModifier && !hasRawModifier) {
+                            target.replace(" cruda", " cotta").replace(" crudo", " cotto")
+                        } else {
+                            target
+                        }
+                        aliases += adjusted
+                    }
+                }
+            }
+
+            // 6. Rimozione del metodo di cottura generico (es. "petto di pollo alla griglia" -> "petto di pollo cotto")
+            for (suffix in COOKING_METHOD_SUFFIXES) {
+                if (containsPhrase(raw, suffix)) {
+                    val stripped = replacePhrase(raw, suffix, "").trim()
+                    if (stripped.isNotBlank() && stripped != raw) {
+                        aliases += "$stripped cotto"
+                        aliases += "$stripped cotta"
+                        aliases += stripped
+                    }
+                }
+            }
+
+            aliases.remove(raw)
+            return aliases.toList()
+        }
+
+        private fun residualPastaTokens(normalizedWithPasta: String): List<String> =
+            normalizedWithPasta
+                .split(' ')
+                .filter {
+                    it.isNotEmpty() &&
+                        it !in ITALIAN_STOPWORDS &&
+                        it !in PASTA_SHAPE_NOISE_TOKENS &&
+                        it !in COOKED_MODIFIER_TOKENS &&
+                        it !in RAW_MODIFIER_TOKENS &&
+                        it !in setOf("semola", "integrale", "integrali", "uovo", "fresca", "fresco")
+                }
+
+        private fun containsPhrase(normalizedText: String, phrase: String): Boolean {
+            if (normalizedText == phrase) return true
+            return " $normalizedText ".contains(" $phrase ")
+        }
+
+        private fun replacePhrase(normalizedText: String, phrase: String, replacement: String): String =
+            " $normalizedText "
+                .replace(" $phrase ", if (replacement.isEmpty()) " " else " $replacement ")
+                .trim()
+                .replace(Regex("\\s+"), " ")
+
+        /**
+         * Similarità effettiva che combina la similarità lessicale diretta con gli alias culinari
+         * italiani (leggermente scontati a partire da `0.96` con decadimento per priorità così una
+         * corrispondenza letterale vince su un alias e l'alias primario vince sui fallback).
+         */
+        internal fun effectiveSimilarity(foodName: String, tableEntryName: String): Double {
+            val direct = similarity(foodName, tableEntryName)
+            if (direct >= 1.0) return 1.0
+            val aliases = expandCulinaryAliases(foodName)
+            if (aliases.isEmpty()) return direct
+            var aliasBest = 0.0
+            aliases.forEachIndexed { index, alias ->
+                val weight = (ALIAS_SIMILARITY_WEIGHT - index * 0.005).coerceAtLeast(0.88)
+                val score = similarity(alias, tableEntryName) * weight
+                if (score > aliasBest) {
+                    aliasBest = score
+                }
+            }
+            return max(direct, aliasBest).coerceIn(0.0, 1.0)
+        }
 
         /**
          * Normalizzazione base: NFD strip di accenti/diacritici, minuscolo, rimozione punteggiatura
@@ -400,22 +810,47 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
 
         /**
          * Seleziona al massimo [MAX_AI_CANDIDATES] (60) candidati per tabella se la tabella ha più
-         * di [FULL_TABLE_THRESHOLD] (80) righe, ordinandoli per miglior similarità lessicale verso
-         * almeno uno degli alimenti ancora in sospeso.
+         * di [FULL_TABLE_THRESHOLD] (80) righe, distribuendo gli slot in **round-robin** fra tutti
+         * gli alimenti ancora in sospeso (ordinati per [effectiveSimilarity] decrescente verso
+         * ciascun alimento) così un alimento con decine di voci affini non oscura gli altri.
          */
         internal fun selectCandidatesForTable(
             pendingFoods: List<RecognizedFood>,
             tableEntries: List<NormalizedFoodEntry>,
         ): List<NormalizedFoodEntry> {
             if (tableEntries.size <= FULL_TABLE_THRESHOLD) return tableEntries
-            return tableEntries
-                .mapIndexed { index, entry ->
-                    val bestScore = pendingFoods.maxOfOrNull { similarity(it.nome, entry.nome) } ?: 0.0
-                    Triple(entry, bestScore, index)
+            if (pendingFoods.isEmpty()) return tableEntries.take(MAX_AI_CANDIDATES)
+
+            val rankedPerFood: List<List<Int>> = pendingFoods.map { food ->
+                tableEntries.indices
+                    .map { idx -> idx to effectiveSimilarity(food.nome, tableEntries[idx].nome) }
+                    .sortedWith(compareByDescending<Pair<Int, Double>> { it.second }.thenBy { it.first })
+                    .map { it.first }
+            }
+
+            val selectedIndices = LinkedHashSet<Int>(MAX_AI_CANDIDATES)
+            val cursors = IntArray(pendingFoods.size)
+            while (selectedIndices.size < MAX_AI_CANDIDATES) {
+                var addedInRound = false
+                for (foodIdx in rankedPerFood.indices) {
+                    if (selectedIndices.size >= MAX_AI_CANDIDATES) break
+                    val ranked = rankedPerFood[foodIdx]
+                    var cursor = cursors[foodIdx]
+                    while (cursor < ranked.size && ranked[cursor] in selectedIndices) {
+                        cursor++
+                    }
+                    if (cursor < ranked.size) {
+                        selectedIndices.add(ranked[cursor])
+                        cursors[foodIdx] = cursor + 1
+                        addedInRound = true
+                    } else {
+                        cursors[foodIdx] = ranked.size
+                    }
                 }
-                .sortedWith(compareByDescending<Triple<NormalizedFoodEntry, Double, Int>> { it.second }.thenBy { it.third })
-                .take(MAX_AI_CANDIDATES)
-                .map { it.first }
+                if (!addedInRound) break
+            }
+
+            return selectedIndices.map { tableEntries[it] }
         }
 
         internal fun levenshteinSimilarity(s1: String, s2: String): Double {
