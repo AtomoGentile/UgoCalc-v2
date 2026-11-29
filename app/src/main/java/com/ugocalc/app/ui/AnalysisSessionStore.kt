@@ -5,6 +5,7 @@ import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.AnalysisTotals
 import com.ugocalc.app.domain.model.ModelVisionOutcome
 import com.ugocalc.app.domain.model.NormalizedFoodEntry
+import com.ugocalc.app.domain.model.flagshipPriorityScore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
@@ -108,7 +109,20 @@ class AnalysisSessionStore @Inject constructor() {
         _session.update { it.copy(userPromptNote = note.trim()) }
 
     fun setVisionOutcomes(outcomes: List<ModelVisionOutcome>) =
-        _session.update { it.copy(visionOutcomes = outcomes, referenceModelId = it.referenceModelId ?: outcomes.firstOrNull { o -> o is ModelVisionOutcome.Success }?.model?.uid) }
+        _session.update { current ->
+            val successful = outcomes.filterIsInstance<ModelVisionOutcome.Success>()
+            val existingValid = current.referenceModelId?.takeIf { ref ->
+                successful.any { it.model.uid == ref || it.model.id == ref }
+            }
+            val flagshipRef = successful
+                .maxByOrNull { it.model.flagshipPriorityScore() }
+                ?.model
+                ?.uid
+            current.copy(
+                visionOutcomes = outcomes,
+                referenceModelId = existingValid ?: flagshipRef,
+            )
+        }
 
     fun setReferenceModelId(modelId: String) = _session.update { current ->
         val updated = current.copy(referenceModelId = modelId)
@@ -137,13 +151,17 @@ class AnalysisSessionStore @Inject constructor() {
      * contemporaneamente (§ richiesta utente "tutto per tutti i modelli").
      */
     fun setV2Results(results: List<V2VisibleResult>) = _session.update { current ->
-        val firstSuccess = results.firstOrNull() ?: return@update current
+        val flagshipSuccess = results.maxByOrNull { it.outcome.model.flagshipPriorityScore() }
+            ?: return@update current
         val outcomes = results.map { it.outcome }
         val resultsMap = results.associateBy { it.outcome.model.uid }
-        val referenceId = current.referenceModelId ?: firstSuccess.outcome.model.uid
+        val existingValid = current.referenceModelId?.takeIf { ref ->
+            resultsMap.containsKey(ref) || results.any { it.outcome.model.id == ref }
+        }
+        val referenceId = existingValid ?: flagshipSuccess.outcome.model.uid
         val activeRes = resultsMap[referenceId]
             ?: results.firstOrNull { it.outcome.model.id == referenceId }
-            ?: firstSuccess
+            ?: flagshipSuccess
 
         current.copy(
             visionOutcomes = outcomes,

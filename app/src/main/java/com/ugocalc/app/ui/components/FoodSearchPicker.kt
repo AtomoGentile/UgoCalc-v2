@@ -101,9 +101,15 @@ fun FoodSearchPicker(
     showChoFilter: Boolean = false,
     selectedEntryIds: Set<Long>? = null,
     onToggleSelect: ((FoodSearchResult) -> Unit)? = null,
+    initialQuery: String? = null,
     viewModel: FoodSearchPickerViewModel = hiltViewModel(),
 ) {
     val selectionMode = selectedEntryIds != null && onToggleSelect != null
+    androidx.compose.runtime.LaunchedEffect(initialQuery) {
+        if (initialQuery != null) {
+            viewModel.setQuery(initialQuery)
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         viewModel.refresh()
     }

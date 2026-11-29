@@ -24,6 +24,8 @@ import com.ugocalc.app.domain.inference.toModelVisionSuccess
 import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.AnalysisTotals
 import com.ugocalc.app.domain.model.ModelVisionOutcome
+import com.ugocalc.app.domain.model.flagshipPriorityScore
+import com.ugocalc.app.domain.model.prioritizedByFlagship
 import com.ugocalc.app.domain.usecase.RunVisionForModelsUseCase
 import com.ugocalc.app.ui.AnalysisSessionStore
 import com.ugocalc.app.util.AnalysisNotificationHelper
@@ -251,9 +253,11 @@ class CameraCaptureViewModel @Inject constructor(
         }
     }
 
-    /** Preferisce i modelli esatti salvati in [AnalysisSessionStore] per evitare collisioni di ID tra provider (es. Gemini vs Vertex AI). */
+    /** Preferisce i modelli esatti salvati in [AnalysisSessionStore] ordinandoli per priorità flagship (es. Opus / Pro / GPT-5 prima dei modelli Fast). */
     private fun resolveEffectiveModels(fallbackModels: List<AiModel>): List<AiModel> =
-        sessionStore.session.value.selectedModels.ifEmpty { fallbackModels }
+        sessionStore.session.value.selectedModels
+            .ifEmpty { fallbackModels }
+            .prioritizedByFlagship()
 
     /** Scatto avvenuto: si aggiunge alla galleria di foto di questa sessione (fino a [MAX_PHOTOS]). */
     fun onPhotoCaptured(
@@ -606,13 +610,16 @@ class CameraCaptureViewModel @Inject constructor(
     private suspend fun recordV1EstimateForBenchmarkIfEnabled(outcomes: List<ModelVisionOutcome>, models: List<AiModel>) {
         val settings = settingsRepository.settings.first()
         if (!settings.v2ShadowModeEnabled && !settings.globalBiasEnabled) return
-        val success = outcomes.filterIsInstance<ModelVisionOutcome.Success>().firstOrNull() ?: return
+        val success = outcomes
+            .filterIsInstance<ModelVisionOutcome.Success>()
+            .maxByOrNull { it.model.flagshipPriorityScore() }
+            ?: return
         val session = sessionStore.session.value
         benchmarkRepository.recordV1Estimate(
             sessionId = session.sessionId,
             capturedAtEpochMillis = System.currentTimeMillis(),
             sessionMode = session.sessionMode,
-            aiModel = models.firstOrNull() ?: success.model,
+            aiModel = success.model,
             pesiPerAlimento = success.result.alimenti.associate { it.nome to it.pesoStimatoG },
         )
     }
@@ -628,12 +635,13 @@ class CameraCaptureViewModel @Inject constructor(
             val settings = settingsRepository.settings.first()
             if (!settings.v2ShadowModeEnabled) return@launch
             val sessionMode = sessionStore.session.value.sessionMode
+            val prioritizedModels = models.prioritizedByFlagship()
             val shadowModelIds = if (settings.shadowModelIds.isNotEmpty()) {
                 settings.shadowModelIds
             } else {
-                setOf(models.firstOrNull()?.uid ?: return@launch)
+                setOf(prioritizedModels.firstOrNull()?.uid ?: return@launch)
             }
-            val shadowModels = models.filter { it.uid in shadowModelIds || it.id in shadowModelIds }
+            val shadowModels = prioritizedModels.filter { it.uid in shadowModelIds || it.id in shadowModelIds }
             if (shadowModels.isEmpty()) return@launch
             for (model in shadowModels) {
                 val outcome = runCatching {

@@ -231,16 +231,17 @@ fun HistoryScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = navBarBottom + 108.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = navBarBottom + 108.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             if (!isSearchActive && searchQuery.isEmpty()) {
                 item(key = "page_title") {
                     Text(
                         text = "Cronologia",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.padding(horizontal = 4.dp),
                     )
                 }
             }
@@ -249,15 +250,19 @@ fun HistoryScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                        .padding(3.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     modeTabs.forEach { (mode, label) ->
                         val isSelected = selectedMode == mode
                         val pillBg by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            targetValue = if (isSelected) {
+                                if (isDark) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface
+                            } else {
+                                Color.Transparent
+                            },
                             animationSpec = tween(150),
                             label = "hist_mode_bg_$label",
                         )
@@ -273,9 +278,9 @@ fun HistoryScreen(
                         Surface(
                             onClick = { viewModel.setSelectedMode(mode) },
                             modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(50),
+                            shape = RoundedCornerShape(9.dp),
                             color = pillBg,
-                            shadowElevation = if (isSelected) 1.dp else 0.dp,
+                            shadowElevation = if (isSelected && !isDark) 1.5.dp else 0.dp,
                         ) {
                             Box(
                                 modifier = Modifier.padding(vertical = 8.dp),
@@ -372,42 +377,52 @@ fun HistoryScreen(
             val hasActiveSearchOrFilters = filters.isActive || searchQuery.isNotBlank()
             if (filteredHistory.isEmpty()) {
                 item(key = "empty_history") {
-                    EmptyStateMessage(
-                        icon = Icons.Default.History,
-                        title = if (hasActiveSearchOrFilters) "Nessun risultato" else "Cronologia vuota",
-                        message = if (hasActiveSearchOrFilters) {
-                            "Nessuna analisi corrisponde alla ricerca o ai filtri impostati."
-                        } else {
-                            "Le analisi completate appariranno qui automaticamente."
-                        },
-                        actionLabel = if (hasActiveSearchOrFilters) "Ripristina filtri" else null,
-                        onAction = if (hasActiveSearchOrFilters) {
-                            { viewModel.clearAllFiltersAndSearch() }
-                        } else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 28.dp),
-                    )
+                    UgoCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 24.dp, horizontal = 16.dp),
+                    ) {
+                        EmptyStateMessage(
+                            icon = Icons.Default.History,
+                            title = if (hasActiveSearchOrFilters) "Nessun risultato" else "Cronologia vuota",
+                            message = if (hasActiveSearchOrFilters) {
+                                "Nessuna analisi corrisponde alla ricerca o ai filtri impostati."
+                            } else {
+                                "Le analisi completate appariranno qui automaticamente."
+                            },
+                            actionLabel = if (hasActiveSearchOrFilters) "Ripristina filtri" else null,
+                            onAction = if (hasActiveSearchOrFilters) {
+                                { viewModel.clearAllFiltersAndSearch() }
+                            } else null,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                 }
             } else {
                 groupedHistory.forEach { (dateLabel, entries) ->
                     item(key = "header_$dateLabel") {
                         EditorialSectionLabel(
                             title = "$dateLabel · ${if (entries.size == 1) "1 pasto" else "${entries.size} pasti"}",
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = 4.dp, start = 4.dp, end = 4.dp),
                         )
                     }
-                    itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                        HistoryEntryRow(
-                            entry = entry,
-                            searchQuery = searchQuery,
-                            isFavorite = entry.id in favoritedIds,
-                            showDivider = index < entries.lastIndex,
-                            onClick = { onOpenEntry(entry.id) },
-                            onToggleFavorite = { viewModel.toggleFavorite(entry) },
-                            onRequestDelete = { pendingDeleteEntry = entry },
-                            modifier = Modifier.animateItem(),
-                        )
+                    item(key = "group_card_$dateLabel") {
+                        UgoCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            entries.forEachIndexed { index, entry ->
+                                HistoryEntryRow(
+                                    entry = entry,
+                                    searchQuery = searchQuery,
+                                    isFavorite = entry.id in favoritedIds,
+                                    showDivider = index < entries.lastIndex,
+                                    onClick = { onOpenEntry(entry.id) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(entry) },
+                                    onRequestDelete = { pendingDeleteEntry = entry },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -472,9 +487,9 @@ private fun HistoryEntryRow(
                     .clip(CircleShape)
                     .background(
                         if (isRistorante) {
-                            MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
+                            MaterialTheme.colorScheme.primaryContainer
                         } else {
-                            MaterialTheme.colorScheme.surfaceContainerLow
+                            MaterialTheme.colorScheme.surfaceContainer
                         },
                     ),
                 contentAlignment = Alignment.Center,
@@ -483,11 +498,7 @@ private fun HistoryEntryRow(
                     imageVector = if (isRistorante) Icons.Default.Restaurant else Icons.Default.Home,
                     contentDescription = if (isRistorante) "Ristorante" else "Casa",
                     modifier = Modifier.size(16.dp),
-                    tint = if (isRistorante) {
-                        MaterialTheme.colorScheme.onSecondaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
+                    tint = MaterialTheme.colorScheme.primary,
                 )
             }
         },

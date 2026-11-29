@@ -53,18 +53,70 @@ enum class AiModelTier(val badge: String, val hint: String) {
     STANDARD("Standard", "Modello generico"),
 }
 
+private val MODEL_ID_TOKEN_SPLIT_REGEX = Regex("[^a-z0-9.]+")
+
 fun AiModel.recommendedTier(): AiModelTier {
     val lower = id.lowercase()
+    val tokens = lower.split(MODEL_ID_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }.toSet()
+    val isFast = "lite" in tokens ||
+        "mini" in tokens ||
+        "nano" in tokens ||
+        "micro" in tokens ||
+        "haiku" in tokens ||
+        "small" in tokens
+    val isAccurate = "pro" in tokens ||
+        "opus" in tokens ||
+        "ultra" in tokens ||
+        "o1" in tokens ||
+        "o3" in tokens ||
+        "o4" in tokens ||
+        "gpt-5" in lower
+    val isRecommended = "flash" in tokens ||
+        "sonnet" in tokens ||
+        "gpt-4o" in lower ||
+        "gpt-4.1" in lower
     return when {
-        "lite" in lower || "mini" in lower || "nano" in lower || "micro" in lower || "haiku" in lower ->
-            AiModelTier.FAST
-        "pro" in lower || "opus" in lower || "o1" in lower || "o3" in lower || "o4" in lower || "gpt-5" in lower ->
-            AiModelTier.ACCURATE
-        "flash" in lower || "sonnet" in lower || "gpt-4o" in lower || "gpt-4.1" in lower ->
-            AiModelTier.RECOMMENDED
+        isFast -> AiModelTier.FAST
+        isAccurate -> AiModelTier.ACCURATE
+        isRecommended -> AiModelTier.RECOMMENDED
         else -> AiModelTier.STANDARD
     }
 }
+
+/**
+ * Punteggio deterministico di priorità flagship (più alto = modello di punta preferito come
+ * riferimento predefinito nei flussi multi-modello, benchmark e shadow V2).
+ */
+fun AiModel.flagshipPriorityScore(): Int {
+    val lower = id.lowercase()
+    val tokens = lower.split(MODEL_ID_TOKEN_SPLIT_REGEX).filter { it.isNotEmpty() }.toSet()
+    val tierBase = when (recommendedTier()) {
+        AiModelTier.ACCURATE -> 400
+        AiModelTier.RECOMMENDED -> 300
+        AiModelTier.STANDARD -> 200
+        AiModelTier.FAST -> 100
+    }
+    val familyBonus = when {
+        "opus" in tokens -> 40
+        "gpt-5" in lower && "mini" !in tokens && "nano" !in tokens -> 38
+        "gemini-4" in lower -> 36
+        "gemini-3" in lower && "pro" in tokens -> 34
+        "pro" in tokens -> 30
+        "o3" in tokens || "o4" in tokens -> 28
+        "o1" in tokens -> 24
+        "sonnet" in tokens -> 22
+        "gemini-3" in lower && "flash" in tokens -> 20
+        "gpt-4.1" in lower && "mini" !in tokens && "nano" !in tokens -> 18
+        "gpt-4o" in lower && "mini" !in tokens -> 16
+        "flash" in tokens -> 14
+        else -> 0
+    }
+    return tierBase + familyBonus
+}
+
+/** Ordina stabilmente i modelli mettendo per primi i flagship più accurati. */
+fun List<AiModel>.prioritizedByFlagship(): List<AiModel> =
+    sortedByDescending { it.flagshipPriorityScore() }
 
 /**
  * Restituisce i livelli di effort reali supportati dall'API del modello, combinando i metadati

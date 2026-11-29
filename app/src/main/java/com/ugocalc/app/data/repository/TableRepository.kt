@@ -69,30 +69,79 @@ class TableRepository @Inject constructor(
     private val starterSeedMutex = Mutex()
 
     /**
-     * Popola una tantum la tabella nutrizionale italiana base (CREA) se l'utente non ha ancora
-     * alcuna tabella nel database, e sincronizza in modo non distruttivo le nuove voci quando
-     * [StarterFoodDatabase.CATALOG_VERSION] aumenta (es. v4.2 -> v4.3). Non sovrascrive né elimina
-     * mai le personalizzazioni o le righe aggiunte dall'utente.
+     * Popola la tabella nutrizionale italiana base (CREA) se non è ancora presente al primo avvio
+     * oppure se non esiste alcuna tabella normalizzata con voci nel database, e sincronizza in
+     * modo non distruttivo le nuove voci quando [StarterFoodDatabase.CATALOG_VERSION] aumenta.
+     * Non sovrascrive né elimina mai le personalizzazioni o le righe aggiunte dall'utente.
      */
     suspend fun ensureStarterTableSeeded(settingsRepository: SettingsRepository) = starterSeedMutex.withLock {
         val currentSettings = settingsRepository.settings.first()
-        if (!currentSettings.hasSeededStarterTable) {
-            val existingTables = tableDao.getAllOrderedByPriority()
-            if (existingTables.isEmpty()) {
-                insertStarterTable(priorityOrder = 0)
-            }
-            settingsRepository.setHasSeededStarterTable(true)
-            settingsRepository.setStarterCatalogVersion(StarterFoodDatabase.CATALOG_VERSION)
+        val existingTables = tableDao.getAllOrderedByPriority()
+        val existingStarter = existingTables.firstOrNull {
+            it.displayName == StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME
+        }
+        val hasUsableDoneTable = existingTables.any { table ->
+            table.normalizationStatus == NormalizationStatus.DONE && entryDao.getForTable(table.id).isNotEmpty()
+        }
+
+        if (existingStarter == null && (!currentSettings.hasSeededStarterTable || !hasUsableDoneTable)) {
+            val nextPriority = (tableDao.maxPriorityOrder() ?: -1) + 1
+            insertStarterTable(priorityOrder = nextPriority)
             backfillStarterProteinAndGi()
-        } else if (currentSettings.starterCatalogVersion < StarterFoodDatabase.CATALOG_VERSION) {
-            val existing = tableDao.getAllOrderedByPriority()
-                .firstOrNull { it.displayName == StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME }
-            if (existing != null) {
-                insertMissingStarterEntries(existing.id)
-                backfillStarterProteinAndGi(existing.id)
+        } else if (existingStarter != null) {
+            val starterIsEmpty = entryDao.getForTable(existingStarter.id).isEmpty()
+            if (starterIsEmpty || currentSettings.starterCatalogVersion < StarterFoodDatabase.CATALOG_VERSION) {
+                insertMissingStarterEntries(existingStarter.id)
+                backfillStarterProteinAndGi(existingStarter.id)
             }
+        }
+
+        if (!currentSettings.hasSeededStarterTable) {
+            settingsRepository.setHasSeededStarterTable(true)
+        }
+        if (currentSettings.starterCatalogVersion < StarterFoodDatabase.CATALOG_VERSION) {
             settingsRepository.setStarterCatalogVersion(StarterFoodDatabase.CATALOG_VERSION)
         }
+    }
+
+    /**
+     * Auto-seed difensivo senza dipendere da DataStore: se nel database non esiste alcuna tabella
+     * [NormalizationStatus.DONE] popolata (es. DB svuotato, backup parziale o race all'avvio),
+     * crea o ripopola subito la Tabella Base Italiana (CREA).
+     */
+    suspend fun ensureStarterTableAutoSeededIfEmpty() = starterSeedMutex.withLock {
+        val existingTables = tableDao.getAllOrderedByPriority()
+        val hasUsableDoneTable = existingTables.any { table ->
+            table.normalizationStatus == NormalizationStatus.DONE && entryDao.getForTable(table.id).isNotEmpty()
+        }
+        if (hasUsableDoneTable) return@withLock
+
+        val existingStarter = existingTables.firstOrNull {
+            it.displayName == StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME
+        }
+        if (existingStarter == null) {
+            val nextPriority = (tableDao.maxPriorityOrder() ?: -1) + 1
+            insertStarterTable(priorityOrder = nextPriority)
+        } else {
+            insertMissingStarterEntries(existingStarter.id)
+            backfillStarterProteinAndGi(existingStarter.id)
+        }
+    }
+
+    /**
+     * Carica tutte le tabelle normalizzate pronte in ordine di priorità, tentando prima l'auto-seed
+     * della Tabella CREA se assente e ripiegando sul catalogo CREA in-memory se il DB è ancora
+     * vuoto o non accessibile.
+     */
+    suspend fun loadDoneTablesWithFallback(): List<List<NormalizedFoodEntry>> {
+        runCatching { ensureStarterTableAutoSeededIfEmpty() }
+        val dbTables = runCatching {
+            tableDao.getAllOrderedByPriority()
+                .filter { it.normalizationStatus == NormalizationStatus.DONE }
+                .map { table -> entryDao.getForTable(table.id).map(::mapEntryToDomain) }
+                .filter { it.isNotEmpty() }
+        }.getOrDefault(emptyList())
+        return dbTables.ifEmpty { listOf(StarterFoodDatabase.ENTRIES) }
     }
 
     /**
@@ -191,12 +240,15 @@ class TableRepository @Inject constructor(
     /**
      * Restituisce fino a [limit] voci sfogliabili dalle tabelle normalizzate, in ordine di priorità,
      * così la ricerca mostra subito alimenti consultabili anche a campo di ricerca vuoto.
+     * Garantisce auto-seed e fallback in-memory sulla Tabella CREA se il DB risulta vuoto.
      */
     suspend fun getBrowseEntries(limit: Int = 800): List<FoodSearchResult> {
         if (limit <= 0) return emptyList()
-        val tables = tableDao.getAllOrderedByPriority()
-            .filter { it.normalizationStatus == NormalizationStatus.DONE }
-        if (tables.isEmpty()) return emptyList()
+        runCatching { ensureStarterTableAutoSeededIfEmpty() }
+        val tables = runCatching {
+            tableDao.getAllOrderedByPriority()
+                .filter { it.normalizationStatus == NormalizationStatus.DONE }
+        }.getOrDefault(emptyList())
         val results = ArrayList<FoodSearchResult>(limit)
         for (table in tables) {
             if (results.size >= limit) break
@@ -207,6 +259,15 @@ class TableRepository @Inject constructor(
                     entryId = entry.id,
                     entry = mapEntryToDomain(entry),
                     tableDisplayName = table.displayName,
+                )
+            }
+        }
+        if (results.isEmpty()) {
+            return StarterFoodDatabase.ENTRIES.take(limit).mapIndexed { index, entry ->
+                FoodSearchResult(
+                    entryId = -(index + 1L),
+                    entry = entry,
+                    tableDisplayName = StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME,
                 )
             }
         }
@@ -230,14 +291,15 @@ class TableRepository @Inject constructor(
      * multi-parola in qualsiasi ordine (es. `"ragu"` -> `"Ragù alla bolognese"`, `"pasta carbonara"`
      * -> `"Pasta alla carbonara"`, `"pollo petto"` -> `"Petto di pollo (cotto)"`) e ordina per
      * rilevanza (esatta > prefisso > frase > tutti i token), poi per priorità tabella e nome più corto.
+     * Include auto-seed e fallback in-memory CREA se nessuna voce è presente su DB.
      */
     suspend fun searchEntries(query: String): List<FoodSearchResult> {
         if (query.isBlank()) return emptyList()
         val normalizedQuery = normalizeSearchText(query)
         if (normalizedQuery.isEmpty()) return emptyList()
 
-        val tables = tableDao.getAllOrderedByPriority()
-        if (tables.isEmpty()) return emptyList()
+        runCatching { ensureStarterTableAutoSeededIfEmpty() }
+        val tables = runCatching { tableDao.getAllOrderedByPriority() }.getOrDefault(emptyList())
 
         val candidates = ArrayList<RankedFoodCandidate>()
         for (table in tables) {
@@ -250,6 +312,18 @@ class TableRepository @Inject constructor(
                         tableDisplayName = table.displayName,
                     ),
                     tablePriority = table.priorityOrder,
+                )
+            }
+        }
+        if (candidates.isEmpty()) {
+            StarterFoodDatabase.ENTRIES.forEachIndexed { index, entry ->
+                candidates += RankedFoodCandidate(
+                    result = FoodSearchResult(
+                        entryId = -(index + 1L),
+                        entry = entry,
+                        tableDisplayName = StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME,
+                    ),
+                    tablePriority = Int.MAX_VALUE,
                 )
             }
         }
@@ -276,6 +350,7 @@ class TableRepository @Inject constructor(
     }
 
     suspend fun recordSearchSelection(entryId: Long) {
+        if (entryId <= 0L) return
         val existing = searchFrequencyDao.getByEntryId(entryId)
         searchFrequencyDao.upsert(
             SearchFrequencyEntity(
@@ -289,6 +364,7 @@ class TableRepository @Inject constructor(
 
     /** "Possibilità di fissare una voce" (§ richiesta utente) tra le più ricercate. */
     suspend fun toggleSearchPin(entryId: Long) {
+        if (entryId <= 0L) return
         val existing = searchFrequencyDao.getByEntryId(entryId) ?: SearchFrequencyEntity(entryId = entryId)
         searchFrequencyDao.upsert(existing.copy(pinned = !existing.pinned))
     }

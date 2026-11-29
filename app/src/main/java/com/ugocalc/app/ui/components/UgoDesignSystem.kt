@@ -74,18 +74,16 @@ fun isDarkSurfaceTheme(): Boolean = MaterialTheme.colorScheme.background.luminan
 fun UgoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = MaterialTheme.shapes.large,
-    containerColor: Color = if (isDarkSurfaceTheme()) {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    },
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f),
-    elevation: Dp = 0.dp,
+    shape: Shape = RoundedCornerShape(20.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surface,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(
+        alpha = if (isDarkSurfaceTheme()) 0.42f else 0.30f,
+    ),
+    elevation: Dp = if (isDarkSurfaceTheme()) 0.dp else 1.5.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val border = BorderStroke(1.dp, borderColor)
+    val border = BorderStroke(0.5.dp, borderColor)
     if (onClick != null) {
         Surface(
             onClick = onClick,
@@ -128,7 +126,7 @@ fun UgoSectionHeader(
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground,
             )
@@ -146,6 +144,8 @@ fun UgoSectionHeader(
                 Text(
                     text = actionLabel,
                     style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
                     maxLines = 1,
                 )
             }
@@ -190,20 +190,21 @@ fun MacroPill(
         modifier = modifier,
         color = containerColor,
         contentColor = contentColor,
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(if (compact) 8.dp else 10.dp),
     ) {
         Row(
             modifier = Modifier.padding(
                 horizontal = if (compact) 7.dp else 10.dp,
-                vertical = if (compact) 3.dp else 4.dp,
+                vertical = if (compact) 3.dp else 5.dp,
             ),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 3.dp else 5.dp),
         ) {
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
-                color = contentColor.copy(alpha = 0.85f),
+                fontWeight = FontWeight.Medium,
+                color = contentColor.copy(alpha = 0.80f),
                 maxLines = 1,
                 softWrap = false,
             )
@@ -227,27 +228,33 @@ fun MacroMetricTile(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isDarkSurfaceTheme()
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = accentColor.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        color = if (isDark) {
+            accentColor.copy(alpha = 0.14f)
+        } else {
+            accentColor.copy(alpha = 0.09f)
+        },
+        border = BorderStroke(0.5.dp, accentColor.copy(alpha = if (isDark) 0.30f else 0.20f)),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(accentColor),
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -255,13 +262,13 @@ fun MacroMetricTile(
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Text(
                     text = value,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = accentColor,
+                    color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -269,6 +276,7 @@ fun MacroMetricTile(
                     Text(
                         text = unit,
                         style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 3.dp),
                         maxLines = 1,
@@ -655,27 +663,33 @@ fun AnimatedMacroMetricTile(
     modifier: Modifier = Modifier,
     decimals: Int = 1,
 ) {
+    val isDark = isDarkSurfaceTheme()
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = accentColor.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.28f)),
+        color = if (isDark) {
+            accentColor.copy(alpha = 0.14f)
+        } else {
+            accentColor.copy(alpha = 0.09f)
+        },
+        border = BorderStroke(0.5.dp, accentColor.copy(alpha = if (isDark) 0.30f else 0.20f)),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Box(
                     modifier = Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .clip(CircleShape)
                         .background(accentColor),
                 )
                 Text(
                     text = label,
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentColor,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -683,19 +697,20 @@ fun AnimatedMacroMetricTile(
             Spacer(modifier = Modifier.height(6.dp))
             Row(
                 verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 AnimatedMetricValue(
                     targetValue = targetValue,
                     decimals = decimals,
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
-                    color = accentColor,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
                 if (unit.isNotBlank()) {
                     Text(
                         text = unit,
                         style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(bottom = 3.dp),
                         maxLines = 1,

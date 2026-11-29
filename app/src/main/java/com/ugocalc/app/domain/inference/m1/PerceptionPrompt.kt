@@ -153,9 +153,15 @@ object PerceptionPrompt {
         suggerisce una porzione fuori standard o molto abbondante, lascia che i limiti lo
         riflettano invece di forzare valori medi.
         IMPORTANTE: esprimi i limiti sempre in grammi A CRUDO (come si pesa l'ingrediente prima
-        della cottura). Per la pasta: una porzione tipica è 70–120 g crudo; per il riso 70–100 g
-        crudo. Per alimenti che non si cuociono (frutta, pane, formaggi) grammi crudi e cotti
-        coincidono.
+        della cottura). Calibrazione visiva per la pasta (resa cottura ~2.1–2.2×):
+        - porzione standard (~80–110 g crudo): ~50–65% del fondo utile, cumulo basso (~2–3 cm);
+        - porzione abbondante (~120–150 g crudo): ~70–85% del fondo utile, cumulo evidente (~3.5–4.5 cm);
+        - porzione molto abbondante / sportiva (~150–220 g crudo): piatto fondo o grande pieno
+          (~85–100% della superficie utile) con cumulo alto e compatto (~4.5–6.5 cm).
+        NON comprimere i limiti massimi verso 100–120 g quando il piatto è visivamente colmo:
+        consenti limiti fino a 150–220 g crudo (e oltre se stracolmo). Per il riso: porzione
+        standard 70–100 g crudo, abbondante 110–160 g crudo. Per alimenti che non si cuociono
+        (frutta, pane, formaggi) grammi crudi e cotti coincidono.
 
         Segnala infine, se presenti, le SOVRAPPOSIZIONI tra alimenti (es. "sugo sopra la pasta"):
         utili a valutare le porzioni occluse.

@@ -281,7 +281,7 @@ fun HomeScreen(
     val configuration = LocalConfiguration.current
     val isLandscape = configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
     val navBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val sheetSurfaceColor = MaterialTheme.colorScheme.surface
+    val canvasBackgroundColor = MaterialTheme.colorScheme.background
 
     EditorialCanvasShell(
         topBar = {
@@ -332,17 +332,16 @@ fun HomeScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth(),
             ) {
-                // Scrim sfumato continuo dal bordo del composer fino alla pillola di navigazione,
-                // così nessun pasto in scorrimento trapela nello spazio tra card e pillola.
+                // Scrim sfumato continuo sul canvas Apple Health fino alla pillola di navigazione
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
                                 0f to Color.Transparent,
-                                0.16f to sheetSurfaceColor.copy(alpha = 0.88f),
-                                0.42f to sheetSurfaceColor,
-                                1f to sheetSurfaceColor,
+                                0.16f to canvasBackgroundColor.copy(alpha = 0.88f),
+                                0.42f to canvasBackgroundColor,
+                                1f to canvasBackgroundColor,
                             ),
                         )
                         .imePadding()
@@ -1306,7 +1305,7 @@ private fun TodayNutritionCard(
             .fillMaxWidth()
             .animateContentSize(spring(stiffness = Spring.StiffnessMediumLow)),
         shape = RoundedCornerShape(22.dp),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = PaddingValues(18.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1318,8 +1317,8 @@ private fun TodayNutritionCard(
                 grassiG = grassiG,
                 proteineG = proteineG,
                 estimatedKcal = estimatedKcal,
-                size = 86.dp,
-                strokeWidth = 9.dp,
+                size = 92.dp,
+                strokeWidth = 10.dp,
             )
 
             Column(
@@ -1333,15 +1332,22 @@ private fun TodayNutritionCard(
                 ) {
                     Text(
                         text = "Oggi",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
-                    Text(
-                        text = if (mealsCount == 1) "1 pasto" else "$mealsCount pasti",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                    ) {
+                        Text(
+                            text = if (mealsCount == 1) "1 pasto" else "$mealsCount pasti",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
                 }
 
                 FlowRow(
@@ -1379,7 +1385,7 @@ private fun TodayNutritionCard(
                         GlycemicLoadLevel.ALTO -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
                     }
                     Surface(
-                        shape = RoundedCornerShape(50),
+                        shape = RoundedCornerShape(8.dp),
                         color = glBg,
                     ) {
                         Text(
@@ -1442,48 +1448,55 @@ private fun FavoritesSection(
             title = "Preferiti rapidi",
             actionLabel = "+ Aggiungi",
             onAction = onAddClick,
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
 
         if (favorites.isEmpty()) {
-            FramelessListRow(
-                onClick = onAddClick,
-                showDivider = false,
-                leading = {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.StarOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.tertiary,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                },
-                trailing = {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Aggiungi preferito",
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                },
+            UgoCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
             ) {
-                Text(
-                    text = "Salva i tuoi piatti ricorrenti",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "Un tocco per calcolare subito le porzioni abituali.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                FramelessListRow(
+                    onClick = onAddClick,
+                    showDivider = false,
+                    leading = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.tertiaryContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.StarOutline,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.tertiary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                    trailing = {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Aggiungi preferito",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                ) {
+                    Text(
+                        text = "Salva i tuoi piatti ricorrenti",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "Un tocco per calcolare subito le porzioni abituali.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         } else {
             LazyRow(
@@ -1509,22 +1522,24 @@ private fun FavoriteQuickCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val isDark = isDarkSurfaceTheme()
     val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
         interactionSource = interaction,
         modifier = modifier
-            .widthIn(min = 166.dp, max = 224.dp)
+            .widthIn(min = 168.dp, max = 224.dp)
             .animatedPressScale(interaction, pressedScale = 0.96f),
         shape = RoundedCornerShape(18.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.42f else 0.30f)),
+        shadowElevation = if (isDark) 0.dp else 1.5.dp,
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Text(
                 text = favorite.label,
                 style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
@@ -1581,56 +1596,62 @@ private fun RecentMealsSection(
     onMealClick: (Long) -> Unit,
     onRepeatClick: (Long) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         EditorialSectionLabel(
             title = "Ultimi pasti",
             actionLabel = if (recentMeals.isNotEmpty()) "Vedi tutti" else null,
             onAction = if (recentMeals.isNotEmpty()) onSeeAllClick else null,
-            modifier = Modifier.padding(bottom = 4.dp),
+            modifier = Modifier.padding(horizontal = 4.dp),
         )
 
-        if (recentMeals.isEmpty()) {
-            FramelessListRow(
-                onClick = {},
-                showDivider = false,
-                leading = {
-                    Box(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(18.dp),
+        UgoCard(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            if (recentMeals.isEmpty()) {
+                FramelessListRow(
+                    onClick = {},
+                    showDivider = false,
+                    leading = {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.surfaceContainer),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    },
+                ) {
+                    Text(
+                        text = "Nessun pasto registrato",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = "I tuoi pasti salvati appariranno qui con CHO e Grassi.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                Column {
+                    recentMeals.forEachIndexed { index, meal ->
+                        RecentMealEditorialRow(
+                            meal = meal,
+                            showDivider = index < recentMeals.lastIndex,
+                            onClick = { onMealClick(meal.id) },
+                            onRepeatClick = { onRepeatClick(meal.id) },
                         )
                     }
-                },
-            ) {
-                Text(
-                    text = "Nessun pasto registrato",
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    text = "I tuoi pasti salvati appariranno qui con CHO e Grassi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else {
-            Column {
-                recentMeals.forEachIndexed { index, meal ->
-                    RecentMealEditorialRow(
-                        meal = meal,
-                        showDivider = index < recentMeals.lastIndex,
-                        onClick = { onMealClick(meal.id) },
-                        onRepeatClick = { onRepeatClick(meal.id) },
-                    )
                 }
             }
         }
@@ -1659,7 +1680,13 @@ private fun RecentMealEditorialRow(
                 modifier = Modifier
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                    .background(
+                        if (isRistorante) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainer
+                        },
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1686,8 +1713,8 @@ private fun RecentMealEditorialRow(
                     interactionSource = repeatInteraction,
                     modifier = Modifier.animatedPressScale(repeatInteraction, pressedScale = 0.92f),
                     shape = RoundedCornerShape(50),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
