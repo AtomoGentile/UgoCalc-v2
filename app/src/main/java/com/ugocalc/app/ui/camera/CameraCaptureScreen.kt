@@ -80,7 +80,6 @@ import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.ui.components.LoadingOverlay
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import com.ugocalc.app.util.OpticalGeometryCalculator
-import com.ugocalc.app.util.OverlayPermissionHelper
 import com.ugocalc.app.util.isCameraPermissionGranted
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -89,11 +88,10 @@ import java.io.ByteArrayInputStream
 import java.io.File
 
 /**
- * Hub di acquisizione foto (§2.4 punto 2, CameraX Pro Studio 4.1.0):
+ * Hub di acquisizione foto (§2.4 punto 2, CameraX Pro Studio):
  * - apre direttamente [CameraXStudioView] (preview integrata con livella 60fps, telemetria Camera2
  *   in tempo reale, tap-to-focus, pinch-to-zoom, flash/torcia e filmstrip);
- * - mantiene la scelta da galleria e un fallback discreto `"App Camera"` verso la fotocamera di
- *   sistema (con eventuale [CameraAngleOverlayService] se abilitato);
+ * - mantiene la scelta da galleria e un fallback discreto verso la fotocamera di sistema;
  * - consente l'ispezione a schermo intero con pinch-to-zoom di qualsiasi foto scattata.
  */
 @Composable
@@ -121,22 +119,16 @@ fun CameraCaptureScreen(
     var cameraPermissionDeniedMessage by remember { mutableStateOf<String?>(null) }
     val coroutineScope = rememberCoroutineScope()
 
-    fun stopAngleOverlay() {
-        context.stopService(Intent(context, CameraAngleOverlayService::class.java))
-    }
-
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                stopAngleOverlay()
                 hasCameraPermission = isCameraPermissionGranted(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-            stopAngleOverlay()
         }
     }
 
@@ -148,8 +140,6 @@ fun CameraCaptureScreen(
     }
 
     val takePictureLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-        val measuredAngle = CameraAngleOverlayService.LastReading.value
-        stopAngleOverlay()
         val file = pendingCapturePath?.let(::File)
         pendingCapturePath = null
         if (success && file != null) {
@@ -165,7 +155,7 @@ fun CameraCaptureScreen(
                         viewModel.onPhotoCaptured(
                             imageBytes = bytes,
                             capturedAtEpochMillis = capturedAtEpochMillis,
-                            measuredAngle = measuredAngle,
+                            measuredAngle = null,
                             liveTelemetry = null,
                             captureSource = OpticalGeometryCalculator.CAPTURE_SOURCE_SYSTEM_CAMERA,
                         )
@@ -196,12 +186,8 @@ fun CameraCaptureScreen(
         }
     }
 
-    fun launchSystemCameraForIndex(index: Int) {
+    fun launchSystemCamera() {
         if (uiState.capturedImages.size >= MAX_PHOTOS || uiState.isAnalyzing) return
-        val target = PHOTO_ANGLE_TARGETS[index.coerceIn(0, PHOTO_ANGLE_TARGETS.lastIndex)]
-        if (uiState.angleOverlayEnabled && OverlayPermissionHelper.hasOverlayPermission(context)) {
-            context.startService(CameraAngleOverlayService.buildStartIntent(context, target))
-        }
         val photosDir = File(context.cacheDir, "photos").apply { mkdirs() }
         val file = File(photosDir, "capture_${System.currentTimeMillis()}.jpg")
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -216,7 +202,7 @@ fun CameraCaptureScreen(
         if (granted) {
             cameraPermissionDeniedMessage = null
             if (launchFallback) {
-                launchSystemCameraForIndex(getNextTargetIndex())
+                launchSystemCamera()
             }
         } else {
             cameraPermissionDeniedMessage = "Permesso fotocamera negato: puoi concederlo dalle impostazioni oppure scegliere le foto dalla galleria."
@@ -230,7 +216,7 @@ fun CameraCaptureScreen(
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
         } else {
             cameraPermissionDeniedMessage = null
-            launchSystemCameraForIndex(getNextTargetIndex())
+            launchSystemCamera()
         }
     }
 

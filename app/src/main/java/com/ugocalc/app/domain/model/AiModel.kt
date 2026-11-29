@@ -126,8 +126,6 @@ fun AiModel.supportedEfforts(): List<AiEffort> {
     }
 }
 
-fun AiModel.supportsEffort(): Boolean = supportedEfforts().isNotEmpty()
-
 /** Etichetta reale del livello di effort così come definita dall'API del modello selezionato. */
 fun AiModel.effortLabel(effort: AiEffort): String {
     val lower = id.lowercase()

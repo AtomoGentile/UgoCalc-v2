@@ -14,8 +14,6 @@ object Routes {
     const val HISTORY = "history"
     const val HISTORY_DETAIL = "history_detail/{historyId}"
     const val BIAS_EVOLUTION = "bias_evolution"
-    const val GROUND_TRUTH_ENTRY = "ground_truth_entry"
-    const val BENCHMARK_GROUND_TRUTH_ENTRY = "benchmark_ground_truth_entry"
     const val UNIFIED_GROUND_TRUTH_ENTRY = "unified_ground_truth_entry"
     const val BENCHMARK_DASHBOARD = "benchmark_dashboard"
     const val V2_RESULT = "v2_result/{recordId}"

@@ -91,17 +91,6 @@ fun AccountSettingsScreen(
     var showNewPassword by remember { mutableStateOf(false) }
     var showConfirmPassword by remember { mutableStateOf(false) }
 
-    LaunchedEffect(uiState.inviteResult) {
-        when (val result = uiState.inviteResult) {
-            is InviteResult.Success ->
-                snackbarHostState.showSnackbar("Invito inviato a ${result.invitedEmail}")
-            is InviteResult.Error ->
-                snackbarHostState.showSnackbar("Errore: ${result.message}")
-            null -> {}
-        }
-        if (uiState.inviteResult != null) viewModel.dismissInviteResult()
-    }
-
     // Share link generato via token
     LaunchedEffect(uiState.pendingLinkToShare) {
         val link = uiState.pendingLinkToShare ?: return@LaunchedEffect

@@ -6,9 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.ugocalc.app.data.remote.github.ApkDownloadState
 import com.ugocalc.app.data.remote.github.ApkInstallLaunchResult
 import com.ugocalc.app.data.remote.github.ApkUpdateDownloader
-import com.ugocalc.app.data.repository.AppUpdateInfo
-import com.ugocalc.app.data.repository.UpdateCheckResult
-import com.ugocalc.app.data.repository.UpdateRepository
+import com.ugocalc.app.data.repository.AppUpdateCheckResult
+import com.ugocalc.app.data.repository.AppUpdateRepository
+import com.ugocalc.app.data.repository.AppUpdateStatus
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,13 +19,13 @@ import javax.inject.Inject
 @androidx.compose.runtime.Immutable
 data class ChangelogUiState(
     val checkingForUpdate: Boolean = false,
-    val updateResult: UpdateCheckResult? = null,
+    val updateResult: AppUpdateCheckResult? = null,
 )
 
 /** Impostazioni > Software e aggiornamenti: controllo aggiornamenti + download e installazione APK in-app. */
 @HiltViewModel
 class ChangelogViewModel @Inject constructor(
-    private val updateRepository: UpdateRepository,
+    private val updateRepository: AppUpdateRepository,
     private val apkUpdateDownloader: ApkUpdateDownloader,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(ChangelogUiState())
@@ -41,12 +41,12 @@ class ChangelogViewModel @Inject constructor(
         }
     }
 
-    fun startApkDownload(info: AppUpdateInfo) {
-        val url = info.apkDownloadUrl ?: return
+    fun startApkDownload(status: AppUpdateStatus) {
+        if (!status.hasDirectApkDownload) return
         apkUpdateDownloader.startDownload(
-            version = info.version,
-            apkUrl = url,
-            expectedSizeBytes = info.apkSizeBytes,
+            version = status.latestVersion,
+            apkUrl = status.apkUrl,
+            expectedSizeBytes = status.apkSizeBytes,
         )
     }
 

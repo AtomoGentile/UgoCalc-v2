@@ -2,6 +2,7 @@ package com.ugocalc.app.data.repository
 
 import com.ugocalc.app.data.remote.github.ApkUpdateDownloader
 import com.ugocalc.app.data.remote.github.GitHubReleaseClient
+import com.ugocalc.app.domain.model.AppVersion
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
@@ -12,8 +13,7 @@ import java.io.File
 
 class UpdateRepositoryTest {
 
-    // isNewerVersion non tocca mai il client: istanze reali ma inerti, sufficienti a costruire il repository.
-    private val repository = UpdateRepository(GitHubReleaseClient(OkHttpClient(), Json))
+    private val repository = AppUpdateRepository(GitHubReleaseClient(OkHttpClient(), Json))
 
     @Test
     fun `a higher minor version is newer`() {
@@ -22,19 +22,14 @@ class UpdateRepositoryTest {
 
     @Test
     fun `numeric comparison beats lexicographic ordering past the tenth minor release`() {
-        // Confronto testuale metterebbe "1.10.0" prima di "1.2.0": qui deve vincere quello numerico.
         assertTrue(repository.isNewerVersion("1.10.0", "1.2.0"))
         assertFalse(repository.isNewerVersion("1.2.0", "1.10.0"))
     }
 
     @Test
     fun `an identical version is not newer`() {
+        assertFalse(repository.isNewerVersion("1.0.0-beta.1", "1.0.0-beta.1"))
         assertFalse(repository.isNewerVersion("1.2.0", "1.2.0"))
-    }
-
-    @Test
-    fun `an older version is not newer`() {
-        assertFalse(repository.isNewerVersion("1.0.0", "1.2.0"))
     }
 
     @Test
@@ -44,19 +39,31 @@ class UpdateRepositoryTest {
     }
 
     @Test
+    fun `beta pre-release ordering follows SemVer 2 rules including multi-digit betas and stable promotion`() {
+        assertTrue(AppVersion.isNewer("1.0.0-beta.2", "1.0.0-beta.1"))
+        assertTrue(AppVersion.isNewer("1.0.0-beta.10", "1.0.0-beta.2"))
+        assertTrue(AppVersion.isNewer("1.0.0-beta2", "1.0.0-beta1"))
+        assertTrue(AppVersion.isNewer("1.0.0-rc.1", "1.0.0-beta.9"))
+        assertTrue(AppVersion.isNewer("1.0.0", "1.0.0-rc.1"))
+        assertTrue(AppVersion.isNewer("1.0.0", "1.0.0-beta.1"))
+        assertFalse(AppVersion.isNewer("1.0.0-beta.1", "1.0.0"))
+        assertTrue(AppVersion.isNewer("1.0.1-beta.1", "1.0.0"))
+    }
+
+    @Test
     fun `AppUpdateStatus detects direct apk download urls vs release pages`() {
         val directApk = AppUpdateStatus(
-            latestVersion = "4.6.2",
+            latestVersion = "1.0.0-beta.2",
             changelog = "Fix",
-            apkUrl = "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v4.6.2/UgoCalc-4.6.2-debug.apk",
+            apkUrl = "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v1.0.0-beta.2/UgoCalc-1.0.0-beta.2.apk",
             mandatory = false,
         )
         assertTrue(directApk.hasDirectApkDownload)
 
         val releasePage = AppUpdateStatus(
-            latestVersion = "4.6.2",
+            latestVersion = "1.0.0-beta.2",
             changelog = "Fix",
-            apkUrl = "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v4.6.2",
+            apkUrl = "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v1.0.0-beta.2",
             mandatory = false,
         )
         assertFalse(releasePage.hasDirectApkDownload)

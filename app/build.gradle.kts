@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -9,6 +10,31 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version "2.0.21"
 }
 
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+val resolvedKeystoreFile: File? = (
+    System.getenv("SIGNING_KEYSTORE_PATH")?.takeIf { it.isNotBlank() }?.let(::File)
+        ?: keystoreProps.getProperty("storeFile")?.takeIf { it.isNotBlank() }?.let(rootProject::file)
+    )?.takeIf { it.isFile }
+val resolvedStorePassword: String? =
+    System.getenv("SIGNING_STORE_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty("storePassword")?.takeIf { it.isNotBlank() }
+val resolvedKeyAlias: String? =
+    System.getenv("SIGNING_KEY_ALIAS")?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty("keyAlias")?.takeIf { it.isNotBlank() }
+val resolvedKeyPassword: String? =
+    System.getenv("SIGNING_KEY_PASSWORD")?.takeIf { it.isNotBlank() }
+        ?: keystoreProps.getProperty("keyPassword")?.takeIf { it.isNotBlank() }
+val hasUnifiedSigning = resolvedKeystoreFile != null &&
+    resolvedStorePassword != null &&
+    resolvedKeyAlias != null &&
+    resolvedKeyPassword != null
+
 android {
     namespace = "com.ugocalc.app"
     compileSdk = 35
@@ -17,20 +43,40 @@ android {
         applicationId = "com.ugocalc.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 17
-        versionName = "4.6.3"
+        versionCode = 1
+        versionName = "1.0.0-beta.1"
+    }
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    signingConfigs {
+        if (hasUnifiedSigning) {
+            create("release") {
+                storeFile = resolvedKeystoreFile
+                storePassword = resolvedStorePassword
+                keyAlias = resolvedKeyAlias
+                keyPassword = resolvedKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
     }
 
     buildTypes {
         debug {
             isMinifyEnabled = false
+            if (hasUnifiedSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = if (hasUnifiedSigning) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
         }
     }
 
@@ -61,8 +107,6 @@ android {
             excludes += "META-INF/NOTICE.txt"
         }
         // Required for 16KB page-size alignment on Android 15+ devices.
-        // Without this, the linker packs .so files with 4KB alignment inside the APK,
-        // causing installation failure on kernels with 16KB pages.
         jniLibs {
             useLegacyPackaging = false
         }
@@ -75,9 +119,6 @@ kotlin {
     }
 }
 
-// Cartella dove Room esporta lo schema del database ad ogni build (utile per verificare le
-// migrazioni manuali in Migrations.kt): senza questo, ksp avvisa che exportSchema non può
-// scrivere da nessuna parte.
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
@@ -111,81 +152,56 @@ dependencies {
     ksp("androidx.room:room-compiler:2.6.1")
 
     // Networking
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-kotlinx-serialization:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
-    // CameraX Pro Studio (pure Kotlin/Java, nessuna .so nativa — 16KB page-size safe):
-    // preview in-app con livella 60fps, telemetria ottica Camera2 (distanza, FoV, AF/OIS, ISO/otturatore)
-    // e fallback opzionale alla fotocamera di sistema.
+    // CameraX Pro Studio (pure Kotlin/Java, 16KB page-size safe)
     val cameraxVersion = "1.4.2"
     implementation("androidx.camera:camera-core:$cameraxVersion")
     implementation("androidx.camera:camera-camera2:$cameraxVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
     implementation("androidx.camera:camera-view:$cameraxVersion")
 
-    // ExifInterface: rete di sicurezza per normalizzare l'orientamento del JPEG restituito e leggere i tag EXIF.
+    // ExifInterface
     implementation("androidx.exifinterface:exifinterface:1.4.2")
 
-    // File parsing: Office formats (doc/docx/xlsx)
+    // File parsing: Office formats (doc/docx/xlsx) & PDF
     implementation("org.apache.poi:poi:5.5.1")
     implementation("org.apache.poi:poi-ooxml:5.5.1") {
         exclude(group = "org.apache.xmlbeans", module = "xmlbeans")
     }
     implementation("org.apache.poi:poi-scratchpad:5.5.1")
     implementation("org.apache.xmlbeans:xmlbeans:5.3.0")
-    // PDF text extraction
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     // Security (encrypted storage for API keys)
     implementation("androidx.security:security-crypto:1.1.0")
 
-    // AppCompat (necessario per BiometricPrompt — FragmentActivity)
+    // AppCompat & Biometric authentication
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
-
-    // Biometric authentication (approvazione inviti)
     implementation("androidx.biometric:biometric:1.1.0")
 
-    // Firma JWT RS256 per il flusso OAuth2 "JWT Bearer" dei service account Google Cloud
-    // (autenticazione Vertex AI per Gemini, vedi VertexAiTokenProvider). Libreria pura Java,
-    // nessuna dipendenza pesante aggiuntiva: usa java.security nativo per la firma RSA.
+    // RS256 JWT signing for Google Cloud Vertex AI service accounts
     implementation("com.nimbusds:nimbus-jose-jwt:10.9.1")
 
-    // DataStore for simple preferences (versione aggiornata: libdatastore_shared_counter.so
-    // nelle build meno recenti non è allineata a 16KB)
+    // DataStore (16KB page-size aligned)
     implementation("androidx.datastore:datastore-preferences:1.2.1")
 
     // Image loading
     implementation("io.coil-kt:coil-compose:2.7.0")
 
-    // Scanner codici a barre (§ richiesta utente): UI di scansione pronta fornita da Google Play
-    // Services, niente CameraX da integrare a mano — coerente con la scelta già fatta per lo
-    // scatto foto di delegare alla fotocamera di sistema invece di una preview custom.
+    // Google Play Services Code Scanner & ML Kit Latin OCR (unbundled, 16KB page-size safe)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-
-    // ML Kit Text Recognition — variante Play Services (unbundled): nessuna .so nell'APK,
-    // risolve la non-compatibilità 16KB di libmlkit_google_ocr_pipeline.so presente nella
-    // variante bundled (com.google.mlkit:text-recognition). Il codice nativo vive in GMS.
     implementation("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition-chinese:16.0.1")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition-devanagari:16.0.1")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition-japanese:16.0.1")
-    implementation("com.google.android.gms:play-services-mlkit-text-recognition-korean:16.0.1")
-
-    // Coroutines integration with Google Play Services Tasks
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.8.1")
 
-    // WorkManager (background notification when app in background)
+    // WorkManager
     implementation("androidx.work:work-runtime-ktx:2.9.1")
     implementation("androidx.hilt:hilt-work:1.2.0")
     ksp("androidx.hilt:hilt-compiler:1.2.0")
 
-
-    // Tests
+    // Unit Tests
     testImplementation("junit:junit:4.13.2")
-    androidTestImplementation("androidx.test.ext:junit:1.2.1")
-    androidTestImplementation("androidx.test.espresso:espresso-core:3.6.1")
 }

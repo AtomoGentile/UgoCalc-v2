@@ -62,7 +62,6 @@ data class FavoriteDisplay(
 )
 
 data class HomeUiState(
-    val greeting: String = greetingForHour(),
     val analyzeButtonState: AnalyzeButtonState = AnalyzeButtonState.DISABLED_NO_TABLE,
     val todayMealsCount: Int = 0,
     val weekMealsCount: Int = 0,
@@ -70,7 +69,6 @@ data class HomeUiState(
     val todayProteineG: Double = 0.0,
     val todayGrassiG: Double = 0.0,
     val todayGlycemicLoad: Double = 0.0,
-    val todayGlycemicTimeline: DailyGlycemicTimeline? = null,
     val recentMeals: List<AnalysisHistoryEntity> = emptyList(),
     val searchableMeals: List<AnalysisHistoryEntity> = emptyList(),
     val hasAnyAiKey: Boolean = false,
@@ -93,14 +91,6 @@ data class HomeUiState(
     /** Modelli effettivamente attivi sulla card Home (preferiti, o il primo consigliato disponibile). */
     val activeModels: List<AiModel>
         get() = preferredModels.ifEmpty { listOfNotNull(availableModels.firstOrNull()) }
-}
-
-internal fun greetingForHour(
-    hourOfDay: Int = Calendar.getInstance().get(Calendar.HOUR_OF_DAY),
-): String = when (hourOfDay) {
-    in 5..12 -> "Buongiorno"
-    in 13..17 -> "Buon pomeriggio"
-    else -> "Buonasera"
 }
 
 @HiltViewModel
@@ -150,50 +140,27 @@ class HomeViewModel @Inject constructor(
             }
             .launchIn(viewModelScope)
 
-        combine(
-            historyRepository.observeHistory(),
-            settingsRepository.settings,
-        ) { history, settings ->
-            val todayStart = startOfTodayMillis()
-            val weekStart = System.currentTimeMillis() - SEVEN_DAYS_MILLIS
-            val todayMeals = history.filter { it.analyzedAtEpochMillis >= todayStart }
-            val weekCount = history.count { it.analyzedAtEpochMillis >= weekStart }
-            val profile = settings.toGlycemicProfile()
-            val todayInputs = todayMeals.map { meal -> buildMealTimelineInput(meal, json) }
-            val timeline = if (settings.showGlycemicCurve && profile.preset != com.ugocalc.app.domain.glycemic.GlycemicProfilePreset.IMPATTO_PIENO) {
-                GlycemicCurveCalculator.simulateDayTimeline(todayInputs, profile)
-            } else {
-                null
-            }
-            val totalGl = timeline?.totalDailyGl ?: todayInputs.sumOf { it.glycemicLoad }
-            TodayHistorySnapshot(
-                todayMealsCount = todayMeals.size,
-                weekMealsCount = weekCount,
-                todayChoG = todayMeals.sumOf { it.totalChoG },
-                todayProteineG = todayMeals.sumOf { it.totalProteineG },
-                todayGrassiG = todayMeals.sumOf { it.totalGrassiG },
-                todayGlycemicLoad = totalGl,
-                todayGlycemicTimeline = timeline,
-                recentMeals = history.take(4),
-                searchableMeals = history.take(60),
-            )
-        }
-            .flowOn(Dispatchers.Default)
-            .onEach { snap ->
+        historyRepository.observeHistory()
+            .onEach { history ->
+                val todayStart = startOfTodayMillis()
+                val weekStart = System.currentTimeMillis() - SEVEN_DAYS_MILLIS
+                val todayMeals = history.filter { it.analyzedAtEpochMillis >= todayStart }
+                val weekCount = history.count { it.analyzedAtEpochMillis >= weekStart }
+                val totalGl = todayMeals.sumOf { meal -> buildMealTimelineInput(meal, json).glycemicLoad }
                 _uiState.update {
                     it.copy(
-                        todayMealsCount = snap.todayMealsCount,
-                        weekMealsCount = snap.weekMealsCount,
-                        todayChoG = snap.todayChoG,
-                        todayProteineG = snap.todayProteineG,
-                        todayGrassiG = snap.todayGrassiG,
-                        todayGlycemicLoad = snap.todayGlycemicLoad,
-                        todayGlycemicTimeline = snap.todayGlycemicTimeline,
-                        recentMeals = snap.recentMeals,
-                        searchableMeals = snap.searchableMeals,
+                        todayMealsCount = todayMeals.size,
+                        weekMealsCount = weekCount,
+                        todayChoG = todayMeals.sumOf { m -> m.totalChoG },
+                        todayProteineG = todayMeals.sumOf { m -> m.totalProteineG },
+                        todayGrassiG = todayMeals.sumOf { m -> m.totalGrassiG },
+                        todayGlycemicLoad = totalGl,
+                        recentMeals = history.take(4),
+                        searchableMeals = history.take(60),
                     )
                 }
             }
+            .flowOn(Dispatchers.Default)
             .launchIn(viewModelScope)
 
         favoritesRepository.observeFavorites()
@@ -315,7 +282,6 @@ class HomeViewModel @Inject constructor(
 
     /** Forza il riallineamento di chiavi API, modelli preferiti e conteggi al ritorno su Home. */
     fun refresh() {
-        _uiState.update { it.copy(greeting = greetingForHour()) }
         refreshTrigger.update { it + 1 }
     }
 
@@ -516,18 +482,6 @@ private data class HomeAiConfigSnapshot(
     val hasKey: Boolean,
     val preferred: List<AiModel>,
     val available: List<AiModel>,
-)
-
-private data class TodayHistorySnapshot(
-    val todayMealsCount: Int,
-    val weekMealsCount: Int,
-    val todayChoG: Double,
-    val todayProteineG: Double,
-    val todayGrassiG: Double,
-    val todayGlycemicLoad: Double,
-    val todayGlycemicTimeline: DailyGlycemicTimeline?,
-    val recentMeals: List<AnalysisHistoryEntity>,
-    val searchableMeals: List<AnalysisHistoryEntity>,
 )
 
 internal fun buildMealTimelineInput(

@@ -181,7 +181,6 @@ data class CameraUiState(
     val qualityWarning: QualityWarningDetails? = null,
     val galleryError: String? = null,
     val analysisError: String? = null,
-    val angleOverlayEnabled: Boolean = false,
     val availableCalibrations: List<ScaleCalibrationEntity> = emptyList(),
     val selectedCalibrationIds: Set<Long> = emptySet(),
     val preMealGlucoseMgDl: Int? = null,
@@ -239,14 +238,6 @@ class CameraCaptureViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collect { note ->
                     _uiState.update { it.copy(userPromptNote = note) }
-                }
-        }
-        viewModelScope.launch {
-            settingsRepository.settings
-                .map { it.angleOverlayEnabled }
-                .distinctUntilChanged()
-                .collect { enabled ->
-                    _uiState.update { it.copy(angleOverlayEnabled = enabled) }
                 }
         }
     }
@@ -368,12 +359,6 @@ class CameraCaptureViewModel @Inject constructor(
 
     fun dismissAnalysisError() {
         _uiState.update { it.copy(analysisError = null) }
-    }
-
-    fun setAngleOverlayEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setAngleOverlayEnabled(enabled)
-        }
     }
 
     /** L'utente scarta una foto già scattata dalla galleria della sessione corrente. */

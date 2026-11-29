@@ -124,7 +124,6 @@ import com.ugocalc.app.domain.model.effortLabel
 import com.ugocalc.app.domain.model.supportedEfforts
 import com.ugocalc.app.ui.components.AddComboFavoriteDialog
 import com.ugocalc.app.ui.components.BannerTone
-import com.ugocalc.app.ui.components.DailyGlycemicTimelineCard
 import com.ugocalc.app.ui.components.EditorialCanvasShell
 import com.ugocalc.app.ui.components.EditorialSearchBarRow
 import com.ugocalc.app.ui.components.EditorialSectionLabel
@@ -144,7 +143,6 @@ import com.ugocalc.app.ui.components.formatCompactGrams
 import com.ugocalc.app.ui.components.formatMealDisplayTitle
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
 import com.ugocalc.app.ui.theme.UgoSemanticColors
-import com.ugocalc.app.ui.theme.editorialDisplayTextStyle
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -168,7 +166,6 @@ fun HomeScreen(
     onFavoriteNeedsQuantity: () -> Unit,
     /** Ripete un pasto recente precaricandolo come bozza nel passo Quantità. */
     onRepeatHistoryMeal: () -> Unit = {},
-    onOpenGlycemicSettings: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()

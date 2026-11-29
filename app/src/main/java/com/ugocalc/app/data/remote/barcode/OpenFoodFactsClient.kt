@@ -35,7 +35,7 @@ class OpenFoodFactsClient @Inject constructor(
     suspend fun lookupBarcode(barcode: String): NormalizedFoodEntry? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://world.openfoodfacts.org/api/v2/product/$barcode.json?fields=product_name,nutriments")
-            .header("User-Agent", "UgoCalc-Android - app personale (github.com/AtomoGentile/UgoCalc)")
+            .header("User-Agent", "UgoCalc-Android - app personale (github.com/AtomoGentile/UgoCalc-v2)")
             .build()
         try {
             okHttpClient.newCall(request).execute().use { response ->
@@ -61,7 +61,7 @@ class OpenFoodFactsClient @Inject constructor(
                 "https://world.openfoodfacts.org/cgi/search.pl?search_terms=$encoded&search_simple=1" +
                     "&action=process&json=1&page_size=$limit&fields=product_name,nutriments"
             )
-            .header("User-Agent", "UgoCalc-Android - app personale (github.com/AtomoGentile/UgoCalc)")
+            .header("User-Agent", "UgoCalc-Android - app personale (github.com/AtomoGentile/UgoCalc-v2)")
             .build()
         try {
             okHttpClient.newCall(request).execute().use { response ->

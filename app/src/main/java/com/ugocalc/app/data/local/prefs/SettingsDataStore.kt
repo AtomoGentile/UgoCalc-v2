@@ -99,7 +99,6 @@ data class UserSettings(
     val hasCompletedOnboarding: Boolean = false,
     val hasSeededStarterTable: Boolean = false,
     val starterCatalogVersion: Int = 0,
-    val angleOverlayEnabled: Boolean = false,
     val glycemicProfilePreset: String = "STANDARD",
     val baselineGlucoseMgDl: Int = 90,
     val carbSensitivityMgDlPer10g: Int = 18,
@@ -156,7 +155,6 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         val HAS_COMPLETED_ONBOARDING = booleanPreferencesKey("has_completed_onboarding")
         val HAS_SEEDED_STARTER_TABLE = booleanPreferencesKey("has_seeded_starter_table")
         val STARTER_CATALOG_VERSION = intPreferencesKey("starter_catalog_version")
-        val ANGLE_OVERLAY_ENABLED = booleanPreferencesKey("angle_overlay_enabled")
         val GLYCEMIC_PROFILE_PRESET = stringPreferencesKey("glycemic_profile_preset")
         val BASELINE_GLUCOSE_MG_DL = intPreferencesKey("baseline_glucose_mg_dl")
         val CARB_SENSITIVITY_MG_DL_PER_10G = intPreferencesKey("carb_sensitivity_mg_dl_per_10g")
@@ -200,7 +198,6 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
             hasCompletedOnboarding = prefs[Keys.HAS_COMPLETED_ONBOARDING] ?: false,
             hasSeededStarterTable = prefs[Keys.HAS_SEEDED_STARTER_TABLE] ?: false,
             starterCatalogVersion = prefs[Keys.STARTER_CATALOG_VERSION] ?: 0,
-            angleOverlayEnabled = prefs[Keys.ANGLE_OVERLAY_ENABLED] ?: false,
             glycemicProfilePreset = prefs[Keys.GLYCEMIC_PROFILE_PRESET] ?: GlycemicProfilePreset.STANDARD.name,
             baselineGlucoseMgDl = prefs[Keys.BASELINE_GLUCOSE_MG_DL] ?: 90,
             carbSensitivityMgDlPer10g = prefs[Keys.CARB_SENSITIVITY_MG_DL_PER_10G] ?: 18,
@@ -292,8 +289,6 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         context.dataStore.edit { it[Keys.HAS_SEEDED_STARTER_TABLE] = seeded }
     suspend fun setStarterCatalogVersion(version: Int) =
         context.dataStore.edit { it[Keys.STARTER_CATALOG_VERSION] = version }
-    suspend fun setAngleOverlayEnabled(enabled: Boolean) =
-        context.dataStore.edit { it[Keys.ANGLE_OVERLAY_ENABLED] = enabled }
     suspend fun setGlycemicProfilePreset(preset: String) =
         context.dataStore.edit { it[Keys.GLYCEMIC_PROFILE_PRESET] = preset }
     suspend fun setBaselineGlucoseMgDl(mgDl: Int) =

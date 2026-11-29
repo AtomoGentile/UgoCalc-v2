@@ -1,9 +1,14 @@
 package com.ugocalc.app.data.remote.github
 
+import com.ugocalc.app.domain.model.AppVersion
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -17,19 +22,20 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
-/** Ultima release pubblicata su GitHub: versione dichiarata, pagina della release e metadati dell'asset APK. */
+/** Release pubblicata su GitHub (stabile o beta/pre-release) con metadati dell'asset APK. */
 data class GitHubRelease(
     val tagName: String,
     val htmlUrl: String,
     val body: String,
+    val isPreRelease: Boolean = false,
     val apkDownloadUrl: String?,
     val apkFileName: String? = null,
     val apkSizeBytes: Long? = null,
 )
 
 /**
- * Legge l'ultima release pubblicata su un repository GitHub tramite l'API pubblica REST
- * senza bisogno di token: il repository è pubblico e supporta il download diretto dell'APK in-app.
+ * Legge le release pubblicate sul repository GitHub tramite l'API pubblica REST (`/releases`),
+ * includendo anche le release **beta / pre-release** (che `/releases/latest` di GitHub ignorerebbe).
  */
 @Singleton
 class GitHubReleaseClient @Inject constructor(
@@ -41,7 +47,7 @@ class GitHubReleaseClient @Inject constructor(
         repo: String = DEFAULT_REPO,
     ): GitHubRelease? = withContext(Dispatchers.IO) {
         val request = Request.Builder()
-            .url("https://api.github.com/repos/$owner/$repo/releases/latest")
+            .url("https://api.github.com/repos/$owner/$repo/releases?per_page=15")
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", "UgoCalc-Android")
             .build()
@@ -61,26 +67,24 @@ class GitHubReleaseClient @Inject constructor(
                         else -> throw IOException("Errore GitHub durante il controllo aggiornamenti (HTTP ${response.code}).")
                     }
                 }
-                val root = json.parseToJsonElement(response.body?.string().orEmpty()).jsonObject
-                val tagName = root["tag_name"]?.jsonPrimitive?.contentOrNull ?: return@use null
-                val htmlUrl = root["html_url"]?.jsonPrimitive?.contentOrNull ?: return@use null
-                val body = root["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
-                val apkAsset = root["assets"]?.jsonArray.orEmpty()
-                    .map { it.jsonObject }
-                    .firstOrNull {
-                        it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk", ignoreCase = true) == true
+                val parsed = json.parseToJsonElement(response.body?.string().orEmpty())
+                val releaseObjects: List<JsonObject> = when (parsed) {
+                    is JsonArray -> parsed.mapNotNull { it as? JsonObject }
+                    is JsonObject -> listOf(parsed)
+                    else -> emptyList()
+                }
+                releaseObjects
+                    .mapNotNull(::parseReleaseObject)
+                    .maxWithOrNull { a, b ->
+                        val va = AppVersion.parseOrNull(a.tagName)
+                        val vb = AppVersion.parseOrNull(b.tagName)
+                        when {
+                            va != null && vb != null -> va.compareTo(vb)
+                            va != null -> 1
+                            vb != null -> -1
+                            else -> 0
+                        }
                     }
-                val apkUrl = apkAsset?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
-                val apkFileName = apkAsset?.get("name")?.jsonPrimitive?.contentOrNull
-                val apkSizeBytes = apkAsset?.get("size")?.jsonPrimitive?.longOrNull
-                GitHubRelease(
-                    tagName = tagName,
-                    htmlUrl = htmlUrl,
-                    body = body,
-                    apkDownloadUrl = apkUrl,
-                    apkFileName = apkFileName,
-                    apkSizeBytes = apkSizeBytes,
-                )
             }
         } catch (e: CancellationException) {
             throw e
@@ -89,6 +93,31 @@ class GitHubReleaseClient @Inject constructor(
         } catch (_: Exception) {
             null
         }
+    }
+
+    private fun parseReleaseObject(root: JsonObject): GitHubRelease? {
+        if (root["draft"]?.jsonPrimitive?.booleanOrNull == true) return null
+        val tagName = root["tag_name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val htmlUrl = root["html_url"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() } ?: return null
+        val body = root["body"]?.jsonPrimitive?.contentOrNull.orEmpty()
+        val isPreRelease = root["prerelease"]?.jsonPrimitive?.booleanOrNull == true
+        val apkAsset = root["assets"]?.let { it as? JsonArray }.orEmpty()
+            .mapNotNull { elem: JsonElement -> elem as? JsonObject }
+            .firstOrNull {
+                it["name"]?.jsonPrimitive?.contentOrNull?.endsWith(".apk", ignoreCase = true) == true
+            }
+        val apkUrl = apkAsset?.get("browser_download_url")?.jsonPrimitive?.contentOrNull
+        val apkFileName = apkAsset?.get("name")?.jsonPrimitive?.contentOrNull
+        val apkSizeBytes = apkAsset?.get("size")?.jsonPrimitive?.longOrNull
+        return GitHubRelease(
+            tagName = tagName,
+            htmlUrl = htmlUrl,
+            body = body,
+            isPreRelease = isPreRelease,
+            apkDownloadUrl = apkUrl,
+            apkFileName = apkFileName,
+            apkSizeBytes = apkSizeBytes,
+        )
     }
 
     companion object {

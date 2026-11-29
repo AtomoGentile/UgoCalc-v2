@@ -60,7 +60,7 @@ INSERT OR IGNORE INTO config (pk, sk, min_benchmark_meals, v2_shadow_enabled, ma
 VALUES ('global', 'v1', 30, 0, '', '');
 
 INSERT OR IGNORE INTO versions (pk, latest_version, min_required_version, changelog, apk_url, mandatory)
-VALUES ('android', '3.0.4', '3.0.4', 'Local-First & Free Backend', '', 0);
+VALUES ('android', '1.0.0-beta.1', '1.0.0-beta.1', 'UgoCalc 1.0.0-beta.1', '', 0);
 
 CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,

@@ -1,13 +1,12 @@
-# File sensibili / credenziali
+# File sensibili / credenziali / chiavi di firma
 *.json
 credentials*
 *.pem
 *.key
 *.jks
 *.keystore
-google-services.json
-# Service account Google Cloud (Vertex AI/Gemini): già coperto da *.json sopra, elencato qui
-# in modo esplicito per qualunque nome/percorso venga usato durante lo sviluppo locale.
+keystore.properties
+keystore/
 *service-account*.json
 *service_account*.json
 sa-key*.json
@@ -19,6 +18,7 @@ vertex-*credentials*.json
 
 # Build (a qualsiasi livello di profondità)
 **/build/
+app/release/
 /local.properties
 *.apk
 *.aab
@@ -31,12 +31,10 @@ gradle-app.setting
 !gradle-wrapper.jar
 !gradle-wrapper.properties
 
-# Log e cache
+# Log, cache e dipendenze Node
 *.log
-
-# Lambda build artifacts
-infra/*.zip
-lambda/node_modules/
+**/node_modules/
+.wrangler/
 
 # Kotlin
 .kotlin/

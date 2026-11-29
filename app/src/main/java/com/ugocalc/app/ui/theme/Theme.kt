@@ -34,23 +34,6 @@ import androidx.compose.ui.unit.sp
 import com.ugocalc.app.data.local.prefs.AppTheme
 
 val NunitoFamily = FontFamily.SansSerif
-val EditorialSerifFamily = FontFamily.Serif
-
-val LocalUseEditorialSerif = staticCompositionLocalOf { true }
-
-/**
- * Restituisce lo stile tipografico editoriale (Serif caldo) per i titoli hero e i saluti,
- * rispettando eventuali preferenze di accessibilità se l'utente ha scelto un font personalizzato.
- */
-@Composable
-@ReadOnlyComposable
-fun editorialDisplayTextStyle(
-    base: TextStyle = MaterialTheme.typography.headlineMedium,
-): TextStyle = if (LocalUseEditorialSerif.current) {
-    base.copy(fontFamily = EditorialSerifFamily)
-} else {
-    base
-}
 
 /**
  * Famiglie di carattere configurabili in Accessibilità.
@@ -73,34 +56,6 @@ enum class AppFontFamily(val label: String) {
     /** Su alcuni dispositivi Monospace risulta simile a Sans serif: un peso marcato lo rende riconoscibile. */
     val fontWeight: FontWeight? get() = if (this == MONOSPACE) FontWeight.Bold else null
 }
-
-// Token storici mantenuti per compatibilità con i call-site esistenti
-val UgoGreen = Color(0xFF15803D)
-val UgoRed = Color(0xFFDC2626)
-val UgoGrey = Color(0xFF71717A)
-
-// Palette semantiche di base (Casa & Ristorante)
-val WarmCream = Color(0xFFFAF9F6)
-val WarmWhite = Color(0xFFFFFFFF)
-val WarmSand = Color(0xFFECEBE4)
-val WarmTerracotta = Color(0xFFEA580C)
-val WarmAmber = Color(0xFFD97706)
-
-val DarkCharcoal = Color(0xFF0E1113)
-val DarkSurface = Color(0xFF0E1113)
-val DarkSurfaceVariant = Color(0xFF1F272C)
-val DarkSecondaryVibrant = Color(0xFFFB923C)
-
-val RistoranteGold = Color(0xFFB45309)
-val RistoranteWine = Color(0xFF9F1239)
-val RistoranteCream = Color(0xFFFBF8F5)
-
-// Spacing tokens
-val SpaceXS = 4.dp
-val SpaceS = 8.dp
-val SpaceM = 16.dp
-val SpaceL = 24.dp
-val SpaceXL = 32.dp
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF15803D),
@@ -771,10 +726,8 @@ fun UgoCalcTheme(
         )
     }
 
-    val useEditorialSerif = fontFamily == null || fontFamily == NunitoFamily
     CompositionLocalProvider(
         LocalUgoSemanticColors provides semanticColors,
-        LocalUseEditorialSerif provides useEditorialSerif,
     ) {
         MaterialTheme(
             colorScheme = colors,

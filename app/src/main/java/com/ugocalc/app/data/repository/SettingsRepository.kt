@@ -51,7 +51,6 @@ class SettingsRepository @Inject constructor(
     suspend fun setHasCompletedOnboarding(completed: Boolean) = dataStore.setHasCompletedOnboarding(completed)
     suspend fun setHasSeededStarterTable(seeded: Boolean) = dataStore.setHasSeededStarterTable(seeded)
     suspend fun setStarterCatalogVersion(version: Int) = dataStore.setStarterCatalogVersion(version)
-    suspend fun setAngleOverlayEnabled(enabled: Boolean) = dataStore.setAngleOverlayEnabled(enabled)
     suspend fun setGlycemicProfilePreset(preset: String) = dataStore.setGlycemicProfilePreset(preset)
     suspend fun setBaselineGlucoseMgDl(mgDl: Int) = dataStore.setBaselineGlucoseMgDl(mgDl)
     suspend fun setCarbSensitivityMgDlPer10g(mgDlPer10g: Int) = dataStore.setCarbSensitivityMgDlPer10g(mgDlPer10g)

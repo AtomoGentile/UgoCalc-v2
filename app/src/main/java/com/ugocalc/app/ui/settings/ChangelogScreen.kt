@@ -60,7 +60,7 @@ import com.ugocalc.app.BuildConfig
 import com.ugocalc.app.data.remote.github.ApkDownloadState
 import com.ugocalc.app.data.remote.github.ApkInstallLaunchResult
 import com.ugocalc.app.data.remote.github.ApkUpdateDownloader
-import com.ugocalc.app.data.repository.UpdateCheckResult
+import com.ugocalc.app.data.repository.AppUpdateCheckResult
 import com.ugocalc.app.domain.model.Changelog
 import com.ugocalc.app.domain.model.ModuleVersions
 import com.ugocalc.app.ui.components.BannerTone
@@ -85,12 +85,12 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
     var installHint by remember { mutableStateOf<String?>(null) }
     var autoLaunchedPath by remember { mutableStateOf<String?>(null) }
 
-    val availableInfo = (uiState.updateResult as? UpdateCheckResult.UpdateAvailable)?.info
-    val matchingDownload = if (availableInfo != null) {
+    val availableStatus = (uiState.updateResult as? AppUpdateCheckResult.UpdateAvailable)?.status
+    val matchingDownload = if (availableStatus != null) {
         when (val st = apkDownloadState) {
-            is ApkDownloadState.Downloading -> st.takeIf { it.version == availableInfo.version }
-            is ApkDownloadState.Ready -> st.takeIf { it.version == availableInfo.version }
-            is ApkDownloadState.Error -> st.takeIf { it.version == availableInfo.version }
+            is ApkDownloadState.Downloading -> st.takeIf { it.version == availableStatus.latestVersion }
+            is ApkDownloadState.Ready -> st.takeIf { it.version == availableStatus.latestVersion }
+            is ApkDownloadState.Error -> st.takeIf { it.version == availableStatus.latestVersion }
             ApkDownloadState.Idle -> null
         }
     } else null
@@ -125,7 +125,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                     StatusBanner(
                         icon = Icons.Default.SystemUpdate,
                         title = "Versione installata: ${BuildConfig.VERSION_NAME}",
-                        subtitle = "Gli aggiornamenti vengono verificati su GitHub Releases e scaricati direttamente in app con installazione guidata.",
+                        subtitle = "Gli aggiornamenti (incluse le beta) vengono verificati su GitHub Releases e installati direttamente in app.",
                         tone = BannerTone.INFO,
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -156,14 +156,14 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                     uiState.updateResult?.let { result ->
                         Spacer(modifier = Modifier.height(10.dp))
                         when (result) {
-                            is UpdateCheckResult.UpToDate -> StatusBanner(
+                            is AppUpdateCheckResult.UpToDate -> StatusBanner(
                                 icon = Icons.Default.CheckCircle,
                                 title = "App aggiornata",
                                 subtitle = "Stai già usando l'ultima versione disponibile.",
                                 tone = BannerTone.SUCCESS,
                             )
-                            is UpdateCheckResult.UpdateAvailable -> {
-                                val info = result.info
+                            is AppUpdateCheckResult.UpdateAvailable -> {
+                                val info = result.status
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = MaterialTheme.colorScheme.surfaceContainer,
@@ -181,7 +181,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                         ) {
                                             Text(
-                                                text = "Nuova versione ${info.version}",
+                                                text = "Nuova versione ${info.latestVersion}",
                                                 style = MaterialTheme.typography.titleSmall,
                                                 fontWeight = FontWeight.Bold,
                                                 color = MaterialTheme.colorScheme.primary,
@@ -195,9 +195,9 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                             }
                                         }
 
-                                        if (info.releaseNotes.isNotBlank()) {
+                                        if (info.changelog.isNotBlank()) {
                                             Text(
-                                                text = info.releaseNotes,
+                                                text = info.changelog,
                                                 style = MaterialTheme.typography.bodySmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
@@ -278,7 +278,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                                 ) {
                                                     Icon(Icons.Default.InstallMobile, contentDescription = null, modifier = Modifier.size(18.dp))
                                                     Spacer(modifier = Modifier.width(8.dp))
-                                                    Text("Installa APK (${info.version})")
+                                                    Text("Installa APK (${info.latestVersion})")
                                                 }
                                             }
                                             is ApkDownloadState.Error -> {
@@ -288,7 +288,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                                     subtitle = matchingDownload.message,
                                                     tone = BannerTone.ERROR,
                                                 )
-                                                if (info.apkDownloadUrl != null) {
+                                                if (info.hasDirectApkDownload) {
                                                     Button(
                                                         onClick = {
                                                             installHint = null
@@ -304,7 +304,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                                 }
                                             }
                                             ApkDownloadState.Idle, null -> {
-                                                if (info.apkDownloadUrl != null) {
+                                                if (info.hasDirectApkDownload) {
                                                     Button(
                                                         onClick = {
                                                             installHint = null
@@ -324,7 +324,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                         TextButton(
                                             onClick = {
                                                 runCatching {
-                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.htmlUrl)))
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(info.releasePageUrl)))
                                                 }
                                             },
                                             modifier = Modifier.align(Alignment.End),
@@ -336,7 +336,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                     }
                                 }
                             }
-                            is UpdateCheckResult.Error -> StatusBanner(
+                            is AppUpdateCheckResult.Error -> StatusBanner(
                                 icon = Icons.Default.ErrorOutline,
                                 title = "Controllo non riuscito",
                                 subtitle = result.message,

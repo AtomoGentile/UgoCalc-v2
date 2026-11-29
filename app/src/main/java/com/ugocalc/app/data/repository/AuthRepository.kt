@@ -75,10 +75,6 @@ class AuthRepository @Inject constructor(
         return result
     }
 
-    /** Con gli account Cloudflare non serve conferma via codice: l'account è subito attivo. */
-    suspend fun confirmSignUp(email: String, code: String): AuthResult =
-        AuthResult.Error("La conferma via codice non è più richiesta: accedi con email e password.")
-
     suspend fun signIn(email: String, password: String): AuthResult {
         val result = authClient.login(email.trim(), password)
         if (result is AuthResult.Success) saveUser(result.user)

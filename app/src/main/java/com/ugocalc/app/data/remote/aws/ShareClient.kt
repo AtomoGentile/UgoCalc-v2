@@ -14,11 +14,6 @@ import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
 
-sealed class ShareResult {
-    data class Success(val accountId: String) : ShareResult()
-    data class Error(val message: String) : ShareResult()
-}
-
 sealed class GenerateInviteResult {
     data class Success(val token: String, val deepLink: String) : GenerateInviteResult()
     data class Error(val message: String) : GenerateInviteResult()
@@ -54,41 +49,6 @@ class ShareClient @Inject constructor(
             .writeTimeout(10, TimeUnit.SECONDS)
             .callTimeout(15, TimeUnit.SECONDS)
             .build()
-    }
-
-    // ─── legacy: invito diretto per email ───────────────────────────────────
-    suspend fun invite(inviteeEmail: String): ShareResult = withContext(Dispatchers.IO) {
-        val normalizedBase = normalizeAwsBaseUrl(baseUrl)
-            ?: return@withContext ShareResult.Error(UNAVAILABLE_MESSAGE)
-
-        val body = JSONObject().apply { put("inviteeEmail", inviteeEmail) }
-            .toString().toRequestBody(json)
-        val request = Request.Builder()
-            .url("$normalizedBase/share")
-            .header("Accept", "application/json")
-            .post(body)
-            .build()
-        try {
-            shareClient.newCall(request).execute().use { response ->
-                if (response.isSuccessful) {
-                    val accountId = runCatching {
-                        JSONObject(response.body?.string() ?: "{}").getString("accountId")
-                    }.getOrDefault("")
-                    ShareResult.Success(accountId)
-                } else {
-                    val msg = runCatching {
-                        JSONObject(response.body?.string() ?: "{}").getString("error")
-                    }.getOrDefault("HTTP ${response.code}")
-                    ShareResult.Error(msg)
-                }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: IOException) {
-            ShareResult.Error("Errore di rete: ${e.message}")
-        } catch (e: Exception) {
-            ShareResult.Error("Errore: ${e.message}")
-        }
     }
 
     // ─── Owner: genera un token + deep link ─────────────────────────────────

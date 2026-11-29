@@ -9,7 +9,6 @@ import com.ugocalc.app.data.remote.aws.GenerateInviteResult
 import com.ugocalc.app.data.remote.aws.InviteStatus
 import com.ugocalc.app.data.remote.aws.InviteStatusResult
 import com.ugocalc.app.data.remote.aws.ShareClient
-import com.ugocalc.app.data.remote.aws.ShareResult
 import com.ugocalc.app.data.repository.AuthRepository
 import com.ugocalc.app.data.repository.SettingsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -22,9 +21,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-// Richiesta di accesso in attesa di approvazione (lato owner)
-data class PendingAccessRequest(val token: String, val guestHint: String = "")
-
 sealed class GenerateLinkResult {
     data class Success(val deepLink: String) : GenerateLinkResult()
     data class Error(val message: String) : GenerateLinkResult()
@@ -33,10 +29,6 @@ sealed class GenerateLinkResult {
 data class AccountUiState(
     val currentUser: AuthUser? = null,
     val globalBiasEnabled: Boolean = false,
-    val inviteEmail: String = "",
-    val inviteResult: InviteResult? = null,
-    val pendingWhatsAppEmail: String? = null,
-    // nuovo flusso token
     val generateLinkResult: GenerateLinkResult? = null,
     val pendingLinkToShare: String? = null,   // deep link pronto per il share sheet
     val pendingApprovalToken: String? = null,  // token che l'owner deve approvare
@@ -57,11 +49,6 @@ sealed class AccountActionResult {
     data object PasswordUpdated : AccountActionResult()
     data object Deleted : AccountActionResult()
     data class Error(val message: String) : AccountActionResult()
-}
-
-sealed class InviteResult {
-    data class Success(val invitedEmail: String) : InviteResult()
-    data class Error(val message: String) : InviteResult()
 }
 
 @HiltViewModel
@@ -102,41 +89,7 @@ class AccountViewModel @Inject constructor(
         }
     }
 
-    fun setInviteEmail(email: String) {
-        _uiState.value = _uiState.value.copy(inviteEmail = email, inviteResult = null)
-    }
-
-    fun sendInvite() {
-        val email = _uiState.value.inviteEmail.trim()
-        if (email.isBlank()) return
-        viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, inviteResult = null)
-            val result = shareClient.invite(email)
-            _uiState.value = _uiState.value.copy(
-                isLoading = false,
-                inviteResult = when (result) {
-                    is ShareResult.Success -> InviteResult.Success(email)
-                    is ShareResult.Error -> InviteResult.Error(result.message)
-                },
-                inviteEmail = if (result is ShareResult.Success) "" else email,
-            )
-        }
-    }
-
-    fun sendInviteViaWhatsApp() {
-        val email = _uiState.value.inviteEmail.trim()
-        if (email.isBlank()) return
-        _uiState.value = _uiState.value.copy(
-            pendingWhatsAppEmail = email,
-            inviteEmail = "",
-        )
-    }
-
-    fun clearPendingWhatsAppEmail() {
-        _uiState.value = _uiState.value.copy(pendingWhatsAppEmail = null)
-    }
-
-    // ─── Nuovo flusso token ──────────────────────────────────────────────────
+    // ─── Flusso invito via token deep-link ───────────────────────────────────
 
     fun generateInviteLink() {
         viewModelScope.launch {
@@ -214,10 +167,6 @@ class AccountViewModel @Inject constructor(
 
     fun dismissGenerateLinkResult() {
         _uiState.value = _uiState.value.copy(generateLinkResult = null)
-    }
-
-    fun dismissInviteResult() {
-        _uiState.value = _uiState.value.copy(inviteResult = null)
     }
 
     fun setNewEmail(value: String) { _uiState.value = _uiState.value.copy(newEmail = value) }

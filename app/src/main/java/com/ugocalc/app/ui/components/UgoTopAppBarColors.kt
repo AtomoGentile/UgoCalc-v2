@@ -18,16 +18,3 @@ fun ugoTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
     titleContentColor = MaterialTheme.colorScheme.onBackground,
     actionIconContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
-
-/**
- * Variante accentata nel colore primario per TopAppBar ad alto risalto.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun ugoAccentTopAppBarColors(): TopAppBarColors = TopAppBarDefaults.topAppBarColors(
-    containerColor = MaterialTheme.colorScheme.primary,
-    scrolledContainerColor = MaterialTheme.colorScheme.primary,
-    navigationIconContentColor = MaterialTheme.colorScheme.onPrimary,
-    titleContentColor = MaterialTheme.colorScheme.onPrimary,
-    actionIconContentColor = MaterialTheme.colorScheme.onPrimary,
-)

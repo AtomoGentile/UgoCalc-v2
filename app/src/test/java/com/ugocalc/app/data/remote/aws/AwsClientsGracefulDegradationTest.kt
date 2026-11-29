@@ -10,7 +10,6 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -23,32 +22,19 @@ class AwsClientsGracefulDegradationTest {
     @Test
     fun `resolveEndpointUrl supports Cloudflare Worker base URLs and static overrides`() {
         assertEquals(
-            "https://ugocalc-api.example.workers.dev/version",
-            resolveEndpointUrl("https://ugocalc-api.example.workers.dev/", "version"),
+            "https://ugocalc-api.example.workers.dev/inference",
+            resolveEndpointUrl("https://ugocalc-api.example.workers.dev/", "inference"),
         )
         assertEquals(
-            "https://raw.githubusercontent.com/user/repo/main/version.json",
+            "https://raw.githubusercontent.com/user/repo/main/manifest.json",
             resolveEndpointUrl(
                 baseUrl = "",
                 path = "version",
-                staticOverrideUrl = "https://raw.githubusercontent.com/user/repo/main/version.json",
+                staticOverrideUrl = "https://raw.githubusercontent.com/user/repo/main/manifest.json",
             ),
         )
-        assertNull(resolveEndpointUrl("", "config"))
-        assertNull(resolveEndpointUrl("ftp://invalid", "config"))
-    }
-
-    @Test
-    fun `AppVersionClient degrades immediately when baseUrl is blank or invalid`() = runBlocking {
-        assertEquals(VersionCheckResult.NetworkError, AppVersionClient(okHttp, json, "").fetchVersion())
-        assertEquals(VersionCheckResult.NetworkError, AppVersionClient(okHttp, json, "   ").fetchVersion())
-        assertEquals(VersionCheckResult.NetworkError, AppVersionClient(okHttp, json, "not-a-url").fetchVersion())
-    }
-
-    @Test
-    fun `RemoteConfigClient degrades immediately when baseUrl is blank or invalid`() = runBlocking {
-        assertEquals(RemoteConfigResult.NetworkError, RemoteConfigClient(okHttp, json, "").fetch())
-        assertEquals(RemoteConfigResult.NetworkError, RemoteConfigClient(okHttp, json, "ftp://invalid").fetch())
+        assertNull(resolveEndpointUrl("", "inference"))
+        assertNull(resolveEndpointUrl("ftp://invalid", "inference"))
     }
 
     @Test
@@ -73,21 +59,42 @@ class AwsClientsGracefulDegradationTest {
     }
 
     @Test
-    fun `AppUpdateRepository uses GitHub Releases as primary source without calling AWS`() = runBlocking {
+    fun `AppUpdateRepository selects highest beta or stable release from GitHub Releases list`() = runBlocking {
         val gitHubClient = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 val body = """
-                    {
-                      "tag_name": "v9.9.0",
-                      "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v9.9.0",
-                      "body": "Release notes",
-                      "assets": [
-                        {
-                          "name": "ugocalc.apk",
-                          "browser_download_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v9.9.0/ugocalc.apk"
-                        }
-                      ]
-                    }
+                    [
+                      {
+                        "tag_name": "v1.0.0-beta.1",
+                        "prerelease": true,
+                        "draft": false,
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v1.0.0-beta.1",
+                        "body": "Beta 1",
+                        "assets": []
+                      },
+                      {
+                        "tag_name": "v1.0.0-beta.2",
+                        "prerelease": true,
+                        "draft": false,
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v1.0.0-beta.2",
+                        "body": "Beta 2 notes",
+                        "assets": [
+                          {
+                            "name": "UgoCalc-1.0.0-beta.2.apk",
+                            "size": 18874368,
+                            "browser_download_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v1.0.0-beta.2/UgoCalc-1.0.0-beta.2.apk"
+                          }
+                        ]
+                      },
+                      {
+                        "tag_name": "v2.0.0-beta.1",
+                        "prerelease": true,
+                        "draft": true,
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v2.0.0-beta.1",
+                        "body": "Draft release ignored",
+                        "assets": []
+                      }
+                    ]
                 """.trimIndent()
                 Response.Builder()
                     .request(chain.request())
@@ -99,37 +106,23 @@ class AwsClientsGracefulDegradationTest {
             }
             .build()
 
-        var fallbackCalled = false
-        val fallbackHttp = OkHttpClient.Builder()
-            .addInterceptor { chain ->
-                fallbackCalled = true
-                Response.Builder()
-                    .request(chain.request())
-                    .protocol(Protocol.HTTP_1_1)
-                    .code(500)
-                    .message("Error")
-                    .body("".toResponseBody())
-                    .build()
-            }
-            .build()
-
         val repo = AppUpdateRepository(
-            versionClient = AppVersionClient(fallbackHttp, json, "https://example.invalid"),
             gitHubReleaseClient = GitHubReleaseClient(gitHubClient, json),
         )
 
         val result = repo.checkForUpdate()
         assertTrue(result is AppUpdateCheckResult.UpdateAvailable)
         val status = (result as AppUpdateCheckResult.UpdateAvailable).status
-        assertEquals("9.9.0", status.latestVersion)
-        assertEquals("https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v9.9.0/ugocalc.apk", status.apkUrl)
-        assertFalse(fallbackCalled)
-        assertTrue(repo.isOlderVersion("3.0.4", "3.0.5"))
-        assertFalse(repo.isOlderVersion("3.10.0", "3.2.0"))
+        assertEquals("1.0.0-beta.2", status.latestVersion)
+        assertEquals(
+            "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v1.0.0-beta.2/UgoCalc-1.0.0-beta.2.apk",
+            status.apkUrl,
+        )
+        assertEquals(18874368L, status.apkSizeBytes)
     }
 
     @Test
-    fun `AppUpdateRepository degrades to Unavailable when GitHub and fallback are offline`() = runBlocking {
+    fun `AppUpdateRepository returns Error when GitHub Releases has no published release`() = runBlocking {
         val offlineGitHub = OkHttpClient.Builder()
             .addInterceptor { chain ->
                 Response.Builder()
@@ -137,16 +130,15 @@ class AwsClientsGracefulDegradationTest {
                     .protocol(Protocol.HTTP_1_1)
                     .code(404)
                     .message("Not Found")
-                    .body("{}".toResponseBody())
+                    .body("[]".toResponseBody())
                     .build()
             }
             .build()
 
         val repo = AppUpdateRepository(
-            versionClient = AppVersionClient(okHttp, json, ""),
             gitHubReleaseClient = GitHubReleaseClient(offlineGitHub, json),
         )
 
-        assertEquals(AppUpdateCheckResult.Unavailable, repo.checkForUpdate())
+        assertTrue(repo.checkForUpdate() is AppUpdateCheckResult.Error)
     }
 }

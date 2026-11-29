@@ -29,3 +29,11 @@ val PHOTO_ANGLE_TARGETS = listOf(
 
 const val PHOTO_ANGLE_PITCH_TOLERANCE_DEG = 3f
 const val PHOTO_ANGLE_TURN_TOLERANCE_DEG = 8f
+
+/** Angolazione realmente misurata dai sensori al momento dello scatto, con il target suggerito. */
+data class MeasuredAngle(
+    val pitchDeg: Float,
+    val turnDeg: Float,
+    val target: PhotoAngleTarget,
+    val motionRadPerSec: Double = 0.0,
+)

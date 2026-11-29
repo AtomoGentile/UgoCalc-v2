@@ -92,9 +92,7 @@ import com.ugocalc.app.ui.auth.InviteRequestScreen
 import com.ugocalc.app.ui.barcode.BarcodeScanScreen
 import com.ugocalc.app.ui.bias.AmbiguityResolutionScreen
 import com.ugocalc.app.ui.bias.BenchmarkDashboardScreen
-import com.ugocalc.app.ui.bias.BenchmarkGroundTruthEntryScreen
 import com.ugocalc.app.ui.bias.BiasEvolutionScreen
-import com.ugocalc.app.ui.bias.GroundTruthEntryScreen
 import com.ugocalc.app.ui.bias.UnifiedGroundTruthEntryScreen
 import com.ugocalc.app.ui.bias.V2ResultScreen
 import com.ugocalc.app.ui.camera.CameraCaptureScreen
@@ -265,7 +263,6 @@ fun UgoCalcNavHost(
                     onFavoriteReadyForResult = { navController.navigate(Routes.FINAL_RESULT) },
                     onFavoriteNeedsQuantity = { navController.navigate(Routes.MANUAL_FOOD_ENTRY) },
                     onRepeatHistoryMeal = { navController.navigate(Routes.MANUAL_FOOD_ENTRY) },
-                    onOpenGlycemicSettings = { navController.navigate(Routes.GLYCEMIC_PROFILE_SETTINGS) },
                 )
             }
 
@@ -390,8 +387,6 @@ fun UgoCalcNavHost(
                     onOpenV2Details = { recordId -> navController.navigate(Routes.v2ResultRoute(recordId)) },
                 )
             }
-            composable(Routes.GROUND_TRUTH_ENTRY) { GroundTruthEntryScreen(onBack = safeBack) }
-            composable(Routes.BENCHMARK_GROUND_TRUTH_ENTRY) { BenchmarkGroundTruthEntryScreen(onBack = safeBack) }
             composable(Routes.UNIFIED_GROUND_TRUTH_ENTRY) { UnifiedGroundTruthEntryScreen(onBack = safeBack) }
             composable(Routes.BENCHMARK_DASHBOARD) { BenchmarkDashboardScreen(onBack = safeBack) }
 
