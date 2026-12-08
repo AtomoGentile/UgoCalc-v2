@@ -208,10 +208,20 @@ fun SettingsScreen(
                     id = "glycemic_profile",
                     icon = Icons.AutoMirrored.Outlined.ShowChart,
                     title = "Curva e profilo glicemico",
-                    subtitle = if (settings.showGlycemicCurve) {
-                        "Attiva · ${settings.toGlycemicProfile().preset.label}"
-                    } else {
-                        "Nascosta nei risultati"
+                    subtitle = run {
+                        val gp = settings.toGlycemicProfile()
+                        if (!settings.showGlycemicCurve) {
+                            "Nascosta nei risultati"
+                        } else if (gp.usesInsulinModel) {
+                            val icrText = if (kotlin.math.abs(gp.icrGramsPerUnit - kotlin.math.round(gp.icrGramsPerUnit)) < 0.05) {
+                                gp.icrGramsPerUnit.toInt().toString()
+                            } else {
+                                "%.1f".format(java.util.Locale.ITALIAN, gp.icrGramsPerUnit)
+                            }
+                            "Attiva · Diabete (ICR 1:$icrText · ISF ${gp.isfMgDlPerUnit.toInt()})"
+                        } else {
+                            "Attiva · ${gp.preset.label}"
+                        }
                     },
                     badgeText = if (settings.showGlycemicCurve) "Attiva" else "Off",
                     badgePositive = settings.showGlycemicCurve,

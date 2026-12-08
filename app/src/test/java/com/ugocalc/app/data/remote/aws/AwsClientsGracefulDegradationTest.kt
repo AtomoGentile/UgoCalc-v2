@@ -65,32 +65,32 @@ class AwsClientsGracefulDegradationTest {
                 val body = """
                     [
                       {
-                        "tag_name": "v1.0.0-beta.1",
+                        "tag_name": "v99.0.0-beta.1",
                         "prerelease": true,
                         "draft": false,
-                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v1.0.0-beta.1",
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v99.0.0-beta.1",
                         "body": "Beta 1",
                         "assets": []
                       },
                       {
-                        "tag_name": "v1.0.0-beta.2",
+                        "tag_name": "v99.0.0-beta.2",
                         "prerelease": true,
                         "draft": false,
-                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v1.0.0-beta.2",
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v99.0.0-beta.2",
                         "body": "Beta 2 notes",
                         "assets": [
                           {
-                            "name": "UgoCalc-1.0.0-beta.2.apk",
+                            "name": "UgoCalc-99.0.0-beta.2.apk",
                             "size": 18874368,
-                            "browser_download_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v1.0.0-beta.2/UgoCalc-1.0.0-beta.2.apk"
+                            "browser_download_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v99.0.0-beta.2/UgoCalc-99.0.0-beta.2.apk"
                           }
                         ]
                       },
                       {
-                        "tag_name": "v2.0.0-beta.1",
+                        "tag_name": "v100.0.0-beta.1",
                         "prerelease": true,
                         "draft": true,
-                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v2.0.0-beta.1",
+                        "html_url": "https://github.com/AtomoGentile/UgoCalc-v2/releases/tag/v100.0.0-beta.1",
                         "body": "Draft release ignored",
                         "assets": []
                       }
@@ -113,9 +113,9 @@ class AwsClientsGracefulDegradationTest {
         val result = repo.checkForUpdate()
         assertTrue(result is AppUpdateCheckResult.UpdateAvailable)
         val status = (result as AppUpdateCheckResult.UpdateAvailable).status
-        assertEquals("1.0.0-beta.2", status.latestVersion)
+        assertEquals("99.0.0-beta.2", status.latestVersion)
         assertEquals(
-            "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v1.0.0-beta.2/UgoCalc-1.0.0-beta.2.apk",
+            "https://github.com/AtomoGentile/UgoCalc-v2/releases/download/v99.0.0-beta.2/UgoCalc-99.0.0-beta.2.apk",
             status.apkUrl,
         )
         assertEquals(18874368L, status.apkSizeBytes)

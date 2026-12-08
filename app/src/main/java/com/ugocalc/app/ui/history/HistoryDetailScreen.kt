@@ -284,6 +284,15 @@ fun HistoryDetailScreen(
                         simulation = simulation,
                         targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
                         onAdjustBaseline = viewModel::adjustBaselineBy,
+                        onSetBaseline = viewModel::setPreMealGlucose,
+                        onAdjustInsulin = viewModel::adjustInsulinBy,
+                        onSetManualInsulin = viewModel::setManualInsulinUnits,
+                        includeCorrectionBolus = uiState.includeCorrectionBolus,
+                        onToggleIncludeCorrection = viewModel::toggleIncludeCorrectionBolus,
+                        includeFpuBolus = uiState.includeFpuBolus,
+                        onToggleIncludeFpu = viewModel::toggleIncludeFpuBolus,
+                        splitFpuBolus = uiState.splitFpuBolus,
+                        onToggleSplitFpu = viewModel::toggleSplitFpuBolus,
                         onOpenGlycemicSettings = onOpenGlycemicSettings,
                     )
                 }

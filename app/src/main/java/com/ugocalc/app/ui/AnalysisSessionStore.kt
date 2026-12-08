@@ -56,6 +56,14 @@ class AnalysisSessionStore @Inject constructor() {
         val photoTelemetrySummary: String? = null,
         /** Glicemia pre-pasto inserita per la sessione corrente (mg/dL, 40..400). */
         val preMealGlucoseMgDl: Int? = null,
+        /** Dose manuale di insulina per questo pasto (U); null = calcolo automatico da ICR. */
+        val mealInsulinUnitsOverride: Double? = null,
+        /** Include la correzione della glicemia pre-pasto nel calcolo automatico del bolo. */
+        val includeCorrectionBolus: Boolean = true,
+        /** Override per-pasto dell'inclusione FPU nel bolo (null = eredita dal profilo). */
+        val includeFpuBolus: Boolean? = null,
+        /** Suddivide la quota FPU in un bolo ritardato/esteso (+2h) sui pasti ricchi di grassi/proteine. */
+        val splitFpuBolus: Boolean = true,
         /** Note aggiuntive scritte dall'utente nella barra chat in Home, iniettate nel prompt Vision V1/V2. */
         val userPromptNote: String = "",
     )
@@ -103,6 +111,18 @@ class AnalysisSessionStore @Inject constructor() {
 
     fun setPreMealGlucoseMgDl(mgDl: Int?) =
         _session.update { it.copy(preMealGlucoseMgDl = mgDl?.coerceIn(40, 400)) }
+
+    fun setMealInsulinUnitsOverride(units: Double?) =
+        _session.update { it.copy(mealInsulinUnitsOverride = units?.coerceIn(0.0, 100.0)) }
+
+    fun setIncludeCorrectionBolus(include: Boolean) =
+        _session.update { it.copy(includeCorrectionBolus = include) }
+
+    fun setIncludeFpuBolus(include: Boolean?) =
+        _session.update { it.copy(includeFpuBolus = include) }
+
+    fun setSplitFpuBolus(split: Boolean) =
+        _session.update { it.copy(splitFpuBolus = split) }
 
     fun setUserPromptNote(note: String) =
         _session.update { it.copy(userPromptNote = note.trim()) }

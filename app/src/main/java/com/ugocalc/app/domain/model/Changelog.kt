@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.2",
+            categories = listOf("Curva Glicemica", "Insulina & FPU", "Tutti i Profili"),
+            highlights = listOf(
+                "Curva glicemica visibile di default per tutti i profili (Standard, Sensibilità moderata e Diabete) in Risultato, Cronologia e Timeline giornaliera.",
+                "Nuovo modello diabetico 0–6h con farmacodinamica insulinica (Ultra-rapida, Rapida, Regolare), calcolo automatico del bolo da rapporto CHO/insulina (ICR) e ISF, o inserimento manuale delle unità (anche 0 U).",
+                "Gestione completa di grassi e proteine (FPU): svuotamento gastrico rallentato, onda tardiva a 2–6 ore, bolo diviso/esteso (+2h) e segnalazione automatica del rischio ipoglicemia (< 70 mg/dL).",
+                "Modello ricalibrato anche per profili non diabetici con risposta insulinica endogena saturabile per picchi post-prandiali realistici.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.4.0",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.2.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.0",
+                matchStep = "1.1.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.1",
             categories = listOf("Ciclo Beta 1.0", "Firma Unificata", "Pulizia & Ottimizzazione"),
             highlights = listOf(

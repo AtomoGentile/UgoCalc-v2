@@ -205,7 +205,22 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setCarbSensitivityMgDlPer10g(mgDlPer10g.coerceIn(10, 60)) }
     }
     fun setTargetPostPrandialMaxMgDl(mgDl: Int) {
-        viewModelScope.launch { settingsRepository.setTargetPostPrandialMaxMgDl(mgDl.coerceIn(120, 200)) }
+        viewModelScope.launch { settingsRepository.setTargetPostPrandialMaxMgDl(mgDl.coerceIn(120, 220)) }
+    }
+    fun setIcrGramsPerUnit(gramsPerUnit: Double) {
+        viewModelScope.launch { settingsRepository.setIcrGramsPerUnit(gramsPerUnit.coerceIn(3.0, 30.0)) }
+    }
+    fun setIsfMgDlPerUnit(mgDlPerUnit: Int) {
+        viewModelScope.launch { settingsRepository.setIsfMgDlPerUnit(mgDlPerUnit.coerceIn(15, 120)) }
+    }
+    fun setTargetPreMealMgDl(mgDl: Int) {
+        viewModelScope.launch { settingsRepository.setTargetPreMealMgDl(mgDl.coerceIn(80, 150)) }
+    }
+    fun setInsulinType(type: com.ugocalc.app.domain.glycemic.InsulinType) {
+        viewModelScope.launch { settingsRepository.setInsulinType(type) }
+    }
+    fun setIncludeFpuInBolus(include: Boolean) {
+        viewModelScope.launch { settingsRepository.setIncludeFpuInBolus(include) }
     }
 
     private fun toggleModelIdOrUid(current: Set<String>, uidOrId: String): Set<String> {

@@ -2,6 +2,16 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.2] - 2026-12-08
+
+### Added & Changed
+- **Curva glicemica visibile per tutti e ricalibrata**: abilitata di default su Risultato, Dettaglio Cronologia e Timeline giornaliera per tutti i profili (incluso Diabete).
+- **Modello insulinico avanzato per Diabete (0–6h)**:
+  - Farmacodinamica esponenziale Loop/OpenAPS per insulina **Ultra-rapida** (Fiasp/Lyumjev), **Rapida** (NovoRapid/Humalog/Apidra) e **Regolare**.
+  - Calcolo automatico del bolo da **rapporto CHO/insulina (ICR)** e **fattore di sensibilità (ISF)** con supporto a correzione pre-pasto, copertura **grassi/proteine (FPU)** e **bolo diviso/esteso (+2h)** per pasti ricchi come la pizza.
+  - Controllo inline sul singolo pasto per modificare o inserire manualmente le unità di insulina (anche `0 U` senza bolo) e rilevazione del **rischio ipoglicemia (< 70 mg/dL)**.
+- **Calibrazione fisiologica per profili non diabetici (`Standard` e `Sensibilità moderata`)**: risposta pancreatica endogena saturabile e coda FPU calibrata per picchi realistici su tutti i pasti.
+
 ## [1.0.0-beta.1] - 2026-11-29
 
 ### Added & Changed

@@ -7,7 +7,7 @@
 - **Vision AI Multi-Provider & Effort Reali**: supporto nativo a Google Gemini (AI Studio & Vertex AI), OpenAI, Anthropic Claude e Amazon Bedrock, con livelli di ragionamento reali per modello (`Minimal`, `Low`, `Medium`, `High`, `XHigh`, `Max`) e note testuali contestuali nel prompt.
 - **Motore Fisico-Geometrico V2 (M0–M8)**: pipeline deterministica con calibrazione scala su stoviglie reali, telemetria ottica live CameraX/Camera2 (distanza, FoV, inclinazione giroscopica a 60 fps) e apprendimento automatico del bias individuale (`docs/InferenceEngineV2_Design.md`).
 - **Database Nutrizionale Italiano CREA (600+ voci)**: catalogo locale precaricato in 14 categorie con ricerca istantanea senza accenti, scanner codici a barre OpenFoodFacts, importazione tabelle personalizzate (PDF/DOCX/XLSX/immagini con OCR) e ricettario.
-- **Profilo & Simulatore Glicemico**: calcolo di Indice e Carico Glicemico (`IG`/`GL`) e simulatore post-prandiale (incluso profilo cumulativo CHO + FPU senza rientro spontaneo per chi gestisce terapia insulinica).
+- **Profilo & Simulatore Glicemico**: calcolo di Indice e Carico Glicemico (`IG`/`GL`), Fat-Protein Units (`FPU`) e simulatore post-prandiale per tutti i profili (incluso modello diabete con calcolo bolo da ICR/ISF o dose manuale, farmacodinamica insulinica e bolo diviso per grassi/proteine).
 - **Local-First + Sync Cloud Opzionale Zero-Cost**: funziona al 100% offline sul dispositivo (Room + DataStore cifrato per le chiavi API), con sincronizzazione e condivisione account opzionale su **Cloudflare Workers + D1** (`infra/cloudflare-free/`).
 - **Aggiornamenti In-App Firmati**: controllo release su GitHub Releases (incluse pre-release `beta`/`rc`), download in-app con verifica integrità e firma digitale unificata.
 

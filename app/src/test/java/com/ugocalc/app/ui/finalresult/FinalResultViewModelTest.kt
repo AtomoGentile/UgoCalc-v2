@@ -107,5 +107,23 @@ class FinalResultViewModelTest {
         val heavierLines = adjustLineWeight(baseTotals.lines, 0, 40f)!!
         val heavierSim = simulateMealWithOverride(AnalysisTotals(heavierLines), GlycemicProfile(), baselineOverrideMgDl = null)
         assertTrue(heavierSim!!.totalGlycemicLoad > simBase.totalGlycemicLoad)
+
+        val diabeticProfile = GlycemicProfile(
+            preset = com.ugocalc.app.domain.glycemic.GlycemicProfilePreset.IMPATTO_PIENO,
+            baselineGlucoseMgDl = 110.0,
+            icrGramsPerUnit = 10.0,
+            isfMgDlPerUnit = 40.0,
+            targetPostPrandialMaxMgDl = 180.0,
+        )
+        val simAutoBolus = simulateMealWithOverride(baseTotals, diabeticProfile, baselineOverrideMgDl = null)
+        val simNoBolus = simulateMealWithOverride(
+            baseTotals,
+            diabeticProfile,
+            baselineOverrideMgDl = null,
+            bolusInput = com.ugocalc.app.domain.glycemic.InsulinBolusInput(manualUnits = 0.0),
+        )
+        assertNotNull(simAutoBolus?.insulinBolus)
+        assertTrue(simAutoBolus!!.insulinBolus!!.totalUnits > 5.0)
+        assertTrue(simNoBolus!!.points.last().glucoseMgDl > simAutoBolus.points.last().glucoseMgDl + 150.0)
     }
 }

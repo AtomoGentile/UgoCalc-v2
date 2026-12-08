@@ -22,14 +22,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
-import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -37,7 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,22 +59,28 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ugocalc.app.domain.glycemic.DailyGlycemicTimeline
 import com.ugocalc.app.domain.glycemic.FoodGlycemicBreakdown
+import com.ugocalc.app.domain.glycemic.GlycemicCurveCalculator
 import com.ugocalc.app.domain.glycemic.GlycemicLoadLevel
 import com.ugocalc.app.domain.glycemic.GlycemicSimulationResult
+import com.ugocalc.app.domain.glycemic.InsulinBolusBreakdown
+import com.ugocalc.app.domain.glycemic.InsulinType
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Scheda interattiva della curva glicemica stimata post-prandiale (0..240 min) e Carico Glicemico.
+ * Scheda interattiva della curva glicemica stimata post-prandiale (0..4h o 0..6h per profilo diabete),
+ * Carico Glicemico, FPU e controllo interattivo del bolo insulinico (ICR automatico o dose manuale).
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -83,6 +89,14 @@ fun GlycemicCurveCard(
     targetMaxMgDl: Double,
     onAdjustBaseline: ((Int) -> Unit)? = null,
     onSetBaseline: ((Int) -> Unit)? = null,
+    onAdjustInsulin: ((Double) -> Unit)? = null,
+    onSetManualInsulin: ((Double?) -> Unit)? = null,
+    includeCorrectionBolus: Boolean = true,
+    onToggleIncludeCorrection: (() -> Unit)? = null,
+    includeFpuBolus: Boolean = true,
+    onToggleIncludeFpu: (() -> Unit)? = null,
+    splitFpuBolus: Boolean = true,
+    onToggleSplitFpu: (() -> Unit)? = null,
     onOpenGlycemicSettings: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
@@ -90,6 +104,7 @@ fun GlycemicCurveCard(
     var scrubbedIndex by remember(simulation.points) { mutableStateOf<Int?>(null) }
     var breakdownExpanded by remember { mutableStateOf(false) }
     var showBaselineDialog by remember { mutableStateOf(false) }
+    var showInsulinDialog by remember { mutableStateOf(false) }
 
     val (glContainer, glContent, glLevelLabel) = when (simulation.glycemicLoadLevel) {
         GlycemicLoadLevel.BASSO -> Triple(
@@ -109,11 +124,16 @@ fun GlycemicCurveCard(
         )
     }
 
-    val curveAccent = when (simulation.glycemicLoadLevel) {
-        GlycemicLoadLevel.BASSO -> UgoSemanticColors.success
-        GlycemicLoadLevel.MEDIO -> UgoSemanticColors.warning
-        GlycemicLoadLevel.ALTO -> MaterialTheme.colorScheme.error
+    // Colore della curva basato sull'esito glicemico reale (ipo / in target / sopra target)
+    val curveAccent = when {
+        simulation.hasHypoRisk -> MaterialTheme.colorScheme.error
+        simulation.peakMgDl <= targetMaxMgDl -> UgoSemanticColors.success
+        simulation.peakMgDl <= targetMaxMgDl + 40.0 -> UgoSemanticColors.warning
+        else -> MaterialTheme.colorScheme.error
     }
+
+    val durationHours = (simulation.durationMinutes / 60).coerceAtLeast(4)
+    val bolus = simulation.insulinBolus
 
     UgoCard(
         modifier = modifier.fillMaxWidth(),
@@ -139,7 +159,7 @@ fun GlycemicCurveCard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.ShowChart,
+                        imageVector = Icons.AutoMirrored.Rounded.ShowChart,
                         contentDescription = null,
                         tint = curveAccent,
                         modifier = Modifier.size(18.dp),
@@ -157,7 +177,7 @@ fun GlycemicCurveCard(
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        // Badges: GL badge, IG medio chip, FPU chip
+        // Badges: GL badge, IG medio chip, FPU chip, Insulin badge, Hypo risk badge
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -188,6 +208,28 @@ fun GlycemicCurveCard(
                     contentColor = UgoSemanticColors.onProteinContainer,
                 )
             }
+            if (bolus != null) {
+                MacroPill(
+                    label = if (bolus.totalUnits <= 0.05) "Insulina" else "Bolo",
+                    value = if (bolus.totalUnits <= 0.05) "0 U" else "${formatInsulinUnits(bolus.totalUnits)} U",
+                    containerColor = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+            }
+            if (simulation.hasHypoRisk) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                ) {
+                    Text(
+                        text = "Rischio ipo · ${simulation.nadirMgDl.roundToInt()} mg/dL",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onErrorContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
@@ -199,15 +241,26 @@ fun GlycemicCurveCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                text = if (activeScrubPoint != null) {
-                    "+${activeScrubPoint.minutesFromMeal} min · ${activeScrubPoint.glucoseMgDl.roundToInt()} mg/dL"
+            val scrubText = if (activeScrubPoint != null) {
+                val base = "+${activeScrubPoint.minutesFromMeal} min · ${activeScrubPoint.glucoseMgDl.roundToInt()} mg/dL"
+                if (bolus != null && (activeScrubPoint.choDeltaMgDl > 0.5 || activeScrubPoint.fatProteinDeltaMgDl > 0.5 || activeScrubPoint.insulinDeltaMgDl < -0.5)) {
+                    val parts = mutableListOf<String>()
+                    if (activeScrubPoint.choDeltaMgDl > 0.5) parts += "CHO +${activeScrubPoint.choDeltaMgDl.roundToInt()}"
+                    if (activeScrubPoint.fatProteinDeltaMgDl > 0.5) parts += "FPU +${activeScrubPoint.fatProteinDeltaMgDl.roundToInt()}"
+                    if (activeScrubPoint.insulinDeltaMgDl < -0.5) parts += "Ins ${activeScrubPoint.insulinDeltaMgDl.roundToInt()}"
+                    "$base (${parts.joinToString(" · ")})"
                 } else {
-                    "Tocca o trascina sul grafico per ispezionare"
-                },
+                    base
+                }
+            } else {
+                "Tocca o trascina sul grafico per ispezionare"
+            }
+            Text(
+                text = scrubText,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (activeScrubPoint != null) FontWeight.Bold else FontWeight.Normal,
                 color = if (activeScrubPoint != null) curveAccent else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
             )
             if (activeScrubPoint != null) {
                 Text(
@@ -225,7 +278,7 @@ fun GlycemicCurveCard(
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Interactive Canvas Curve (0..240 min)
+        // Interactive Canvas Curve (0..240 min or 0..360 min)
         GlycemicMealChartCanvas(
             simulation = simulation,
             targetMaxMgDl = targetMaxMgDl,
@@ -234,73 +287,109 @@ fun GlycemicCurveCard(
             onScrubIndexChange = { idx -> scrubbedIndex = idx },
         )
 
-        // Hour axis labels (0h .. 4h)
+        // Dynamic Hour axis labels (0h .. 4h or 0h .. 6h)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 4.dp, start = 4.dp, end = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            listOf("0h", "1h", "2h", "3h", "4h").forEach { tick ->
+            (0..durationHours).forEach { hour ->
                 Text(
-                    text = tick,
+                    text = "${hour}h",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        // Legend for target & FPU curve if applicable
-        if (simulation.fpuCount >= 0.5) {
+        // Legend for FPU curve & hypo threshold if applicable
+        if (simulation.fpuCount >= 0.5 || simulation.hasHypoRisk) {
             Spacer(modifier = Modifier.height(8.dp))
-            Row(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                LegendSwatch(color = curveAccent, label = "Totale stimato", dashed = false)
-                LegendSwatch(color = UgoSemanticColors.protein, label = "Onda grassi/proteine (FPU)", dashed = true)
+                LegendSwatch(color = curveAccent, label = "Glicemia stimata", dashed = false)
+                if (simulation.fpuCount >= 0.5) {
+                    LegendSwatch(color = UgoSemanticColors.protein, label = "Quota grassi/proteine (FPU)", dashed = true)
+                }
+                if (simulation.hasHypoRisk) {
+                    LegendSwatch(color = MaterialTheme.colorScheme.error, label = "Soglia ipo (70)", dashed = true)
+                }
             }
         }
 
         Spacer(modifier = Modifier.height(12.dp))
 
-        // 4-metric strip: Picco, Tempo picco, A 2 ore, Rientro
+        // 4-metric strip
         val returnLabel = simulation.returnToBaselineMinutes?.let { mins ->
             if (mins == 0) "Stabile" else "$mins min"
-        } ?: "> 4h"
+        } ?: "> ${durationHours}h"
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            GlycemicMiniMetric(
-                label = "Picco",
-                value = "${simulation.peakMgDl.roundToInt()}",
-                unit = "mg/dL",
-                accent = curveAccent,
-                modifier = Modifier.weight(1f),
-            )
-            GlycemicMiniMetric(
-                label = "Tempo picco",
-                value = "${simulation.peakTimeMinutes}",
-                unit = "min",
-                accent = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
-            GlycemicMiniMetric(
-                label = "A 2 ore",
-                value = "${simulation.glucoseAt120MinMgDl.roundToInt()}",
-                unit = "mg/dL",
-                accent = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.weight(1f),
-            )
-            GlycemicMiniMetric(
-                label = "Rientro",
-                value = returnLabel,
-                unit = "",
-                accent = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
+            if (simulation.hasHypoRisk) {
+                GlycemicMiniMetric(
+                    label = "Minimo",
+                    value = "${simulation.nadirMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "Picco",
+                    value = "${simulation.peakMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "A 2 ore",
+                    value = "${simulation.glucoseAt120MinMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "A ${durationHours}h",
+                    value = "${simulation.points.last().glucoseMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            } else {
+                GlycemicMiniMetric(
+                    label = "Picco",
+                    value = "${simulation.peakMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = curveAccent,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "Tempo picco",
+                    value = "${simulation.peakTimeMinutes}",
+                    unit = "min",
+                    accent = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "A 2 ore",
+                    value = "${simulation.glucoseAt120MinMgDl.roundToInt()}",
+                    unit = "mg/dL",
+                    accent = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                GlycemicMiniMetric(
+                    label = "Rientro",
+                    value = returnLabel,
+                    unit = "",
+                    accent = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
 
         // Inline pre-meal glycemia stepper + Profilo link
@@ -382,6 +471,32 @@ fun GlycemicCurveCard(
             }
         }
 
+        // Inline Insulin Bolus Panel (shown for Diabetic / insulin-treated profile)
+        if (bolus != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            InsulinBolusInlinePanel(
+                bolus = bolus,
+                fpuCount = simulation.fpuCount,
+                includeCorrectionBolus = includeCorrectionBolus,
+                includeFpuBolus = includeFpuBolus,
+                splitFpuBolus = splitFpuBolus,
+                onOpenManualDialog = if (onSetManualInsulin != null) {
+                    { showInsulinDialog = true }
+                } else null,
+                onAdjustInsulin = onAdjustInsulin?.let { adjust ->
+                    { delta ->
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        adjust(delta)
+                    }
+                },
+                onResetAuto = onSetManualInsulin?.let { setManual -> { setManual(null) } },
+                onSetZeroBolus = onSetManualInsulin?.let { setManual -> { setManual(0.0) } },
+                onToggleIncludeCorrection = onToggleIncludeCorrection,
+                onToggleIncludeFpu = onToggleIncludeFpu,
+                onToggleSplitFpu = onToggleSplitFpu,
+            )
+        }
+
         // Insight text
         if (simulation.insightText.isNotBlank()) {
             Spacer(modifier = Modifier.height(10.dp))
@@ -428,7 +543,11 @@ fun GlycemicCurveCard(
         // Disclaimer
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = "Curva di assorbimento del pasto senza insulina/bolo (stima educativa — non sostituisce glucometro, CGM o indicazioni mediche).",
+            text = if (bolus != null) {
+                "Simulazione educativa con modello CHO/FPU e azione insulinica — non è un calcolatore di bolo medico e non sostituisce glucometro, CGM o indicazioni del diabetologo."
+            } else {
+                "Stima educativa della risposta glicemica post-prandiale (CHO, IG, grassi e proteine) — non sostituisce glucometro, CGM o indicazioni mediche."
+            },
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
         )
@@ -486,6 +605,263 @@ fun GlycemicCurveCard(
             },
         )
     }
+
+    if (showInsulinDialog && bolus != null && onSetManualInsulin != null) {
+        var inputText by remember(bolus.totalUnits) {
+            mutableStateOf(formatInsulinUnits(bolus.totalUnits))
+        }
+        val parsedUnits = inputText.trim().replace(',', '.').toDoubleOrNull()
+        val isValid = parsedUnits != null && parsedUnits in 0.0..100.0
+        AlertDialog(
+            onDismissRequest = { showInsulinDialog = false },
+            shape = RoundedCornerShape(20.dp),
+            title = { Text("Insulina da fare", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Inserisci le unità di insulina rapida per questo pasto (0–100 U). Inserisci 0 per simulare senza bolo.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = inputText,
+                        onValueChange = { next ->
+                            val filtered = next.filter { it.isDigit() || it == '.' || it == ',' }.take(5)
+                            inputText = filtered
+                        },
+                        label = { Text("Unità (U)") },
+                        placeholder = { Text("es. 6,5 o 0") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                        isError = inputText.isNotEmpty() && !isValid,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (bolus.isManualOverride) {
+                        TextButton(
+                            onClick = {
+                                onSetManualInsulin(null)
+                                showInsulinDialog = false
+                            },
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+                        ) {
+                            Text("Torna al calcolo automatico (ICR 1:${formatCompactNumber(bolus.icrUsed)})")
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        if (parsedUnits != null) {
+                            onSetManualInsulin(parsedUnits.coerceIn(0.0, 100.0))
+                            showInsulinDialog = false
+                        }
+                    },
+                    enabled = isValid,
+                    shape = RoundedCornerShape(12.dp),
+                ) {
+                    Text("Applica")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showInsulinDialog = false }) {
+                    Text("Annulla")
+                }
+            },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun InsulinBolusInlinePanel(
+    bolus: InsulinBolusBreakdown,
+    fpuCount: Double,
+    includeCorrectionBolus: Boolean,
+    includeFpuBolus: Boolean,
+    splitFpuBolus: Boolean,
+    onOpenManualDialog: (() -> Unit)?,
+    onAdjustInsulin: ((Double) -> Unit)?,
+    onResetAuto: (() -> Unit)?,
+    onSetZeroBolus: (() -> Unit)?,
+    onToggleIncludeCorrection: (() -> Unit)?,
+    onToggleIncludeFpu: (() -> Unit)?,
+    onToggleSplitFpu: (() -> Unit)?,
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(enabled = onOpenManualDialog != null) { onOpenManualDialog?.invoke() }
+                        .padding(vertical = 2.dp),
+                ) {
+                    Text(
+                        text = if (bolus.isManualOverride) {
+                            "Insulina pasto · Manuale (tocca per modificare)"
+                        } else {
+                            "Insulina stimata · ICR 1:${formatCompactNumber(bolus.icrUsed)}"
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        text = if (bolus.totalUnits <= 0.05) {
+                            "0 U · Senza bolo"
+                        } else {
+                            "${formatInsulinUnits(bolus.totalUnits)} U"
+                        },
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (onAdjustInsulin != null) {
+                        BaselineStepButton(
+                            label = "-0,5",
+                            enabled = bolus.totalUnits > 0.0,
+                            onClick = { onAdjustInsulin(-0.5) },
+                        )
+                        BaselineStepButton(
+                            label = "+0,5",
+                            enabled = bolus.totalUnits < 100.0,
+                            onClick = { onAdjustInsulin(0.5) },
+                        )
+                    }
+                    if (bolus.isManualOverride && onResetAuto != null) {
+                        TextButton(
+                            onClick = onResetAuto,
+                            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
+                        ) {
+                            Text(
+                                text = "Auto",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                    }
+                }
+            }
+
+            // Breakdown line
+            val breakdownText = buildString {
+                if (bolus.totalUnits <= 0.05) {
+                    append("Nessun bolo attivo · ${bolus.insulinType.shortLabel}")
+                } else if (bolus.isManualOverride) {
+                    if (bolus.extendedUnits >= 0.1) {
+                        append("${formatInsulinUnits(bolus.upfrontUnits)} U subito + ${formatInsulinUnits(bolus.extendedUnits)} U a +${formatDelayHours(bolus.extendedDelayMinutes)}")
+                    } else {
+                        append("Bolo unico al pasto")
+                    }
+                    append(" · ${bolus.insulinType.shortLabel}")
+                } else {
+                    val parts = mutableListOf<String>()
+                    if (bolus.choUnits >= 0.05) parts += "CHO ${formatInsulinUnits(bolus.choUnits)} U"
+                    if (bolus.fpuUnits >= 0.05) {
+                        val splitNote = if (bolus.extendedUnits >= 0.1) " (a +${formatDelayHours(bolus.extendedDelayMinutes)})" else ""
+                        parts += "FPU +${formatInsulinUnits(bolus.fpuUnits)} U$splitNote"
+                    }
+                    if (abs(bolus.correctionUnits) >= 0.1) {
+                        val sign = if (bolus.correctionUnits > 0) "+" else ""
+                        parts += "Corr $sign${formatInsulinUnits(bolus.correctionUnits)} U"
+                    }
+                    parts += bolus.insulinType.shortLabel
+                    append(parts.joinToString(" · "))
+                }
+            }
+            Text(
+                text = breakdownText,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            // Quick toggle chips
+            val showFpuChip = !bolus.isManualOverride && fpuCount >= GlycemicCurveCalculator.FPU_THRESHOLD && onToggleIncludeFpu != null
+            val showSplitChip = fpuCount >= GlycemicCurveCalculator.SPLIT_FPU_THRESHOLD && bolus.totalUnits > 0.05 && onToggleSplitFpu != null
+            val showCorrChip = !bolus.isManualOverride && onToggleIncludeCorrection != null &&
+                (abs(bolus.correctionUnits) >= 0.1 || !includeCorrectionBolus)
+            val showZeroChip = bolus.totalUnits > 0.05 && onSetZeroBolus != null
+
+            if (showFpuChip || showSplitChip || showCorrChip || showZeroChip) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (showFpuChip) {
+                        FilterChip(
+                            selected = includeFpuBolus,
+                            onClick = { onToggleIncludeFpu?.invoke() },
+                            label = {
+                                Text(
+                                    text = "Copri FPU",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                    if (showSplitChip) {
+                        val delayLabel = if (bolus.insulinType == InsulinType.REGOLARE) "+1,5h" else "+2h"
+                        FilterChip(
+                            selected = splitFpuBolus,
+                            onClick = { onToggleSplitFpu?.invoke() },
+                            label = {
+                                Text(
+                                    text = "Bolo diviso ($delayLabel)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                    if (showCorrChip) {
+                        FilterChip(
+                            selected = includeCorrectionBolus,
+                            onClick = { onToggleIncludeCorrection?.invoke() },
+                            label = {
+                                Text(
+                                    text = "Correzione",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                    if (showZeroChip) {
+                        FilterChip(
+                            selected = false,
+                            onClick = { onSetZeroBolus?.invoke() },
+                            label = {
+                                Text(
+                                    text = "Simula 0 U",
+                                    style = MaterialTheme.typography.labelSmall,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -499,17 +875,22 @@ private fun GlycemicMealChartCanvas(
     val points = simulation.points
     if (points.size < 2) return
 
+    val durationMin = simulation.durationMinutes.coerceAtLeast(60).toFloat()
     val targetBandColor = UgoSemanticColors.success.copy(alpha = 0.11f)
     val targetLineColor = UgoSemanticColors.success.copy(alpha = 0.65f)
+    val hypoLineColor = MaterialTheme.colorScheme.error.copy(
+        alpha = if (simulation.hasHypoRisk) 0.85f else 0.35f,
+    )
     val gridColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     val fpCurveColor = UgoSemanticColors.protein
     val surfaceColor = MaterialTheme.colorScheme.surface
     val textColor = MaterialTheme.colorScheme.onSurfaceVariant
 
-    val minY = min(65.0, simulation.baselineMgDl - 10.0)
-    val rawMaxY = max(targetMaxMgDl + 20.0, simulation.peakMgDl + 15.0)
-    val maxY = max(rawMaxY, minY + 60.0)
+    val minY = min(60.0, min(simulation.baselineMgDl, simulation.nadirMgDl) - 12.0).coerceAtLeast(35.0)
+    val rawMaxY = max(targetMaxMgDl + 20.0, simulation.peakMgDl + 18.0)
+    val maxY = max(rawMaxY, minY + 70.0)
     val ySpan = (maxY - minY).coerceAtLeast(1.0)
+    val durationHours = (simulation.durationMinutes / 60).coerceAtLeast(4)
 
     var canvasWidthPx by remember { mutableStateOf(1f) }
 
@@ -522,7 +903,7 @@ private fun GlycemicMealChartCanvas(
         Canvas(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(172.dp)
+                .height(178.dp)
                 .onSizeChanged { canvasWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(points) {
                     detectTapGestures { offset ->
@@ -536,14 +917,14 @@ private fun GlycemicMealChartCanvas(
                     }
                 },
         ) {
-            val padTop = 10.dp.toPx()
-            val padBottom = 8.dp.toPx()
+            val padTop = 12.dp.toPx()
+            val padBottom = 10.dp.toPx()
             val padHoriz = 6.dp.toPx()
             val chartW = (size.width - padHoriz * 2).coerceAtLeast(1f)
             val chartH = (size.height - padTop - padBottom).coerceAtLeast(1f)
 
             fun xForMin(minutes: Int): Float =
-                padHoriz + (minutes.toFloat() / 240f).coerceIn(0f, 1f) * chartW
+                padHoriz + (minutes.toFloat() / durationMin).coerceIn(0f, 1f) * chartW
 
             fun yForGlucose(mgDl: Double): Float {
                 val norm = ((mgDl - minY) / ySpan).toFloat().coerceIn(0f, 1f)
@@ -561,9 +942,9 @@ private fun GlycemicMealChartCanvas(
                 )
             }
 
-            // Hour grid lines (0h, 1h, 2h, 3h, 4h)
-            listOf(0, 60, 120, 180, 240).forEach { minute ->
-                val gx = xForMin(minute)
+            // Hour grid lines (0h .. durationHours)
+            (0..durationHours).forEach { hour ->
+                val gx = xForMin(hour * 60)
                 drawLine(
                     color = gridColor,
                     start = Offset(gx, padTop),
@@ -580,6 +961,17 @@ private fun GlycemicMealChartCanvas(
                 strokeWidth = 1.2.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)),
             )
+
+            // Dashed hypo threshold line (70 mg/dL)
+            if (simulation.hasHypoRisk || simulation.nadirMgDl < 85.0 || simulation.insulinBolus != null) {
+                drawLine(
+                    color = hypoLineColor,
+                    start = Offset(padHoriz, bandBottomY),
+                    end = Offset(padHoriz + chartW, bandBottomY),
+                    strokeWidth = if (simulation.hasHypoRisk) 1.4.dp.toPx() else 1.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                )
+            }
 
             // Secondary dotted FPU curve (baseline + fatProteinDeltaMgDl) when fpuCount >= 0.5
             if (simulation.fpuCount >= 0.5) {
@@ -628,6 +1020,13 @@ private fun GlycemicMealChartCanvas(
             drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = peakOffset)
             drawCircle(color = curveColor, radius = 4.dp.toPx(), center = peakOffset)
 
+            // Nadir hypo marker dot when hypoglycemia risk exists
+            if (simulation.hasHypoRisk) {
+                val nadirOffset = Offset(xForMin(simulation.nadirTimeMinutes), yForGlucose(simulation.nadirMgDl))
+                drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = nadirOffset)
+                drawCircle(color = hypoLineColor.copy(alpha = 1f), radius = 4.dp.toPx(), center = nadirOffset)
+            }
+
             // Interactive scrub indicator line & active dot
             if (scrubbedIndex != null && scrubbedIndex in mainOffsets.indices) {
                 val scrubOffset = mainOffsets[scrubbedIndex]
@@ -644,7 +1043,7 @@ private fun GlycemicMealChartCanvas(
 
         // Subtle target label inside top-right corner of chart
         Text(
-            text = "Target ≤ ${targetMaxMgDl.roundToInt()}",
+            text = "Target 70–${targetMaxMgDl.roundToInt()}",
             style = MaterialTheme.typography.labelSmall,
             color = textColor.copy(alpha = 0.8f),
             modifier = Modifier
@@ -655,7 +1054,7 @@ private fun GlycemicMealChartCanvas(
 }
 
 /**
- * Scheda compatta della timeline glicemica giornaliera multi-pasto per Home e Cronologia.
+ * Scheda compatta della timeline glicemica giornaliera multi-pasto per Cronologia.
  */
 @Composable
 fun DailyGlycemicTimelineCard(
@@ -668,7 +1067,11 @@ fun DailyGlycemicTimelineCard(
     var scrubbedIndex by remember(timeline.points) { mutableStateOf<Int?>(null) }
     val timeFormat = remember { SimpleDateFormat("HH:mm", Locale.ITALIAN) }
     val overTarget = timeline.peakMgDl > timeline.targetMaxMgDl
-    val curveColor = if (overTarget) UgoSemanticColors.warning else UgoSemanticColors.success
+    val curveColor = when {
+        timeline.hasHypoRisk -> MaterialTheme.colorScheme.error
+        overTarget -> UgoSemanticColors.warning
+        else -> UgoSemanticColors.success
+    }
 
     UgoCard(
         modifier = modifier.fillMaxWidth(),
@@ -719,12 +1122,13 @@ fun DailyGlycemicTimelineCard(
         val startMs = points.first().epochMillis
         val endMs = points.last().epochMillis
         val spanMs = (endMs - startMs).coerceAtLeast(1L).toDouble()
-        val minY = min(65.0, points.minOf { it.glucoseMgDl } - 8.0)
+        val minY = min(60.0, points.minOf { it.glucoseMgDl } - 10.0).coerceAtLeast(35.0)
         val maxY = max(timeline.targetMaxMgDl + 20.0, timeline.peakMgDl + 15.0)
         val ySpan = (maxY - minY).coerceAtLeast(1.0)
 
         val targetBandColor = UgoSemanticColors.success.copy(alpha = 0.11f)
         val targetLineColor = UgoSemanticColors.success.copy(alpha = 0.6f)
+        val hypoLineColor = MaterialTheme.colorScheme.error.copy(alpha = 0.65f)
         val markerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
         val surfaceColor = MaterialTheme.colorScheme.surface
         var canvasWidthPx by remember { mutableStateOf(1f) }
@@ -781,6 +1185,15 @@ fun DailyGlycemicTimelineCard(
                 strokeWidth = 1.dp.toPx(),
                 pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 6f)),
             )
+            if (timeline.hasHypoRisk) {
+                drawLine(
+                    color = hypoLineColor,
+                    start = Offset(padHoriz, bandBottomY),
+                    end = Offset(padHoriz + chartW, bandBottomY),
+                    strokeWidth = 1.2.dp.toPx(),
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                )
+            }
 
             // Meal time vertical markers
             timeline.mealMarkers.forEach { (mealEpoch, _) ->
@@ -857,6 +1270,15 @@ fun DailyGlycemicTimelineCard(
         }
     }
 }
+
+private fun formatInsulinUnits(units: Double): String = "%.1f".format(Locale.ITALIAN, units)
+
+private fun formatCompactNumber(value: Double): String =
+    if (abs(value - value.roundToInt()) < 0.05) value.roundToInt().toString()
+    else "%.1f".format(Locale.ITALIAN, value)
+
+private fun formatDelayHours(minutes: Int): String =
+    if (minutes % 60 == 0) "${minutes / 60}h" else "%.1fh".format(Locale.ITALIAN, minutes / 60.0)
 
 private fun buildSmoothCurvePath(points: List<Offset>): Path = Path().apply {
     if (points.isEmpty()) return@apply

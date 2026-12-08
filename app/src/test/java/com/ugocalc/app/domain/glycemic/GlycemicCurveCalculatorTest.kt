@@ -37,6 +37,25 @@ class GlycemicCurveCalculatorTest {
         )
     }
 
+    private fun diabeticProfile(
+        baseline: Double = 110.0,
+        icr: Double = 10.0,
+        isf: Double = 40.0,
+        targetPreMeal: Double = 110.0,
+        insulinType: InsulinType = InsulinType.RAPIDA,
+        includeFpu: Boolean = true,
+    ) = GlycemicProfile(
+        preset = GlycemicProfilePreset.IMPATTO_PIENO,
+        baselineGlucoseMgDl = baseline,
+        carbSensitivityMgDlPer10g = 40.0,
+        targetPostPrandialMaxMgDl = 180.0,
+        icrGramsPerUnit = icr,
+        isfMgDlPerUnit = isf,
+        targetPreMealMgDl = targetPreMeal,
+        insulinType = insulinType,
+        includeFpuInBolus = includeFpu,
+    )
+
     @Test
     fun `classifyGlycemicLoad categorizes low, medium, and high thresholds accurately`() {
         assertEquals(GlycemicLoadLevel.BASSO, GlycemicCurveCalculator.classifyGlycemicLoad(0.0))
@@ -106,11 +125,33 @@ class GlycemicCurveCalculatorTest {
     }
 
     @Test
-    fun `fat and protein delay gastric peak and produce FPU late wave (pizza effect)`() {
+    fun `non-diabetic STANDARD profile keeps realistic physiological peaks for pasta and large pizza`() {
+        val standard = GlycemicProfile() // baseline 90, sens 18, target 140
+        val italianLunch = listOf(
+            line("Pasta di semola", weightG = 80.0, choPer100g = 72.0, grassiPer100g = 1.5, proteinePer100g = 12.5, indiceGlicemico = 49),
+            line("Olio EVO", weightG = 10.0, choPer100g = 0.0, grassiPer100g = 99.9, proteinePer100g = 0.0, indiceGlicemico = 0),
+            line("Petto di pollo", weightG = 100.0, choPer100g = 0.0, grassiPer100g = 1.2, proteinePer100g = 23.0, indiceGlicemico = 0),
+        )
+        val lunchRes = GlycemicCurveCalculator.simulateMeal(italianLunch, standard)
+        assertTrue("Healthy pasta lunch peak (${lunchRes.peakMgDl}) should stay in realistic 115..148 mg/dL", lunchRes.peakMgDl in 115.0..148.0)
+
+        val largePizza = listOf(
+            line("Pizza margherita", weightG = 350.0, choPer100g = 30.0, grassiPer100g = 8.0, proteinePer100g = 10.0, indiceGlicemico = 65)
+        ) // 105g CHO, 28g fat, 35g prot
+        val pizzaRes = GlycemicCurveCalculator.simulateMeal(largePizza, standard)
+        assertTrue(
+            "Healthy person eating a pizza (${pizzaRes.peakMgDl}) should not spike to diabetic levels (> 165 mg/dL)",
+            pizzaRes.peakMgDl in 125.0..165.0,
+        )
+        assertNull(pizzaRes.insulinBolus)
+    }
+
+    @Test
+    fun `fat and protein delay gastric peak and produce FPU late wave (pizza effect) in moderate sensitivity`() {
         val profile = GlycemicProfile(
             preset = GlycemicProfilePreset.SENSIBILITA_MODERATA,
-            baselineGlucoseMgDl = 100.0,
-            carbSensitivityMgDlPer10g = 28.0,
+            baselineGlucoseMgDl = 105.0,
+            carbSensitivityMgDlPer10g = 25.0,
             targetPostPrandialMaxMgDl = 160.0,
         )
         val leanCarbs = listOf(
@@ -118,7 +159,7 @@ class GlycemicCurveCalculatorTest {
         )
         val pizzaEffectMeal = listOf(
             line("Pizza margherita", weightG = 200.0, choPer100g = 30.0, grassiPer100g = 16.0, proteinePer100g = 15.0, indiceGlicemico = 70)
-        ) // same 60g CHO & GI 70, but 32g fat + 30g protein -> FPU = (288 + 120)/100 = 4.08
+        ) // same 60g CHO & GI 70, but 32g fat + 30g protein -> FPU = 4.08
 
         val leanResult = GlycemicCurveCalculator.simulateMeal(leanCarbs, profile)
         val pizzaResult = GlycemicCurveCalculator.simulateMeal(pizzaEffectMeal, profile)
@@ -162,6 +203,151 @@ class GlycemicCurveCalculatorTest {
     }
 
     @Test
+    fun `exponential insulin pharmacodynamics curve is monotonic, bounded 0 to 1, and ordered by speed`() {
+        for (type in InsulinType.entries) {
+            assertEquals(0.0, GlycemicCurveCalculator.insulinCumulativeActionFraction(0.0, type), 1e-6)
+            assertEquals(1.0, GlycemicCurveCalculator.insulinCumulativeActionFraction(type.durationMinutes, type), 1e-6)
+            assertEquals(1.0, GlycemicCurveCalculator.insulinCumulativeActionFraction(type.durationMinutes + 60.0, type), 1e-6)
+            var prev = 0.0
+            for (t in 10..360 step 10) {
+                val cur = GlycemicCurveCalculator.insulinCumulativeActionFraction(t.toDouble(), type)
+                assertTrue("$type must be non-decreasing at $t min ($cur >= $prev)", cur >= prev - 1e-9)
+                prev = cur
+            }
+        }
+        val ultra60 = GlycemicCurveCalculator.insulinCumulativeActionFraction(60.0, InsulinType.ULTRA_RAPIDA)
+        val rapid60 = GlycemicCurveCalculator.insulinCumulativeActionFraction(60.0, InsulinType.RAPIDA)
+        val reg60 = GlycemicCurveCalculator.insulinCumulativeActionFraction(60.0, InsulinType.REGOLARE)
+        assertTrue("Ultra-rapid ($ultra60) > Rapid ($rapid60) > Regular ($reg60) at 60 min", ultra60 > rapid60 && rapid60 > reg60)
+    }
+
+    @Test
+    fun `diabetic with auto ICR bolus on lean high-GI meal peaks transiently and returns to baseline`() {
+        val profile = diabeticProfile(baseline = 110.0, icr = 10.0, isf = 40.0, insulinType = InsulinType.RAPIDA)
+        val whiteRice = listOf(
+            line("Riso bianco", weightG = 200.0, choPer100g = 30.0, grassiPer100g = 0.5, proteinePer100g = 2.5, indiceGlicemico = 75)
+        ) // 60g CHO, negligible FPU -> 6.0 U bolus
+
+        val rapidRes = GlycemicCurveCalculator.simulateMeal(whiteRice, profile)
+        assertNotNull(rapidRes.insulinBolus)
+        assertEquals(6.0, rapidRes.insulinBolus!!.totalUnits, 0.05)
+        assertEquals(360, rapidRes.durationMinutes)
+        assertEquals(37, rapidRes.points.size)
+        assertTrue("Expected transient post-prandial spike > 155 mg/dL, got ${rapidRes.peakMgDl}", rapidRes.peakMgDl > 155.0)
+        assertTrue("Expected peak within 40..100 min, got ${rapidRes.peakTimeMinutes}", rapidRes.peakTimeMinutes in 40..100)
+        assertEquals("Should return close to baseline 110 mg/dL by 6h", 110.0, rapidRes.points.last().glucoseMgDl, 5.0)
+        assertNotNull("With matched ICR bolus, glucose should return to baseline", rapidRes.returnToBaselineMinutes)
+        assertFalse(rapidRes.hasHypoRisk)
+
+        // Ultra-rapid insulin (Fiasp/Lyumjev) should reduce the early peak vs standard rapid insulin
+        val ultraRes = GlycemicCurveCalculator.simulateMeal(
+            whiteRice,
+            profile.copy(insulinType = InsulinType.ULTRA_RAPIDA),
+        )
+        assertTrue(
+            "Ultra-rapid peak (${ultraRes.peakMgDl}) should be lower than rapid peak (${rapidRes.peakMgDl})",
+            ultraRes.peakMgDl < rapidRes.peakMgDl - 10.0,
+        )
+    }
+
+    @Test
+    fun `diabetic pizza meal distinguishes CHO-only late rise, split FPU control, and upfront hypo risk`() {
+        val profile = diabeticProfile(baseline = 110.0, icr = 10.0, isf = 40.0)
+        val pizza = listOf(
+            line("Pizza margherita", weightG = 200.0, choPer100g = 30.0, grassiPer100g = 16.0, proteinePer100g = 15.0, indiceGlicemico = 65)
+        ) // 60g CHO, 32g fat, 30g prot -> 4.08 FPU (~21.5g FPU CHO-eq -> +2.15 U)
+
+        // 1. CHO-only bolus (6.0 U, no FPU coverage): looks calm at 2h, then climbs significantly at 4-6h!
+        val choOnly = GlycemicCurveCalculator.simulateMeal(
+            pizza,
+            profile,
+            InsulinBolusInput(includeFpuBolus = false, splitFpuBolus = false),
+        )
+        assertEquals(6.0, choOnly.insulinBolus!!.totalUnits, 0.05)
+        assertTrue("CHO-only pizza should climb late (6h ${choOnly.points.last().glucoseMgDl} > 2h ${choOnly.glucoseAt120MinMgDl} + 35)",
+            choOnly.points.last().glucoseMgDl > choOnly.glucoseAt120MinMgDl + 35.0)
+        assertNull("Late pizza rebound should not report return to baseline", choOnly.returnToBaselineMinutes)
+
+        // 2. Auto CHO + FPU split bolus (6.0 U upfront + ~2.15 U at +2h): stays well controlled without hypo!
+        val splitFpu = GlycemicCurveCalculator.simulateMeal(
+            pizza,
+            profile,
+            InsulinBolusInput(includeFpuBolus = true, splitFpuBolus = true),
+        )
+        assertTrue("Total bolus with FPU should exceed 7.5 U, got ${splitFpu.insulinBolus!!.totalUnits}", splitFpu.insulinBolus!!.totalUnits > 7.5)
+        assertTrue("Extended FPU portion should be > 1.5 U", splitFpu.insulinBolus!!.extendedUnits > 1.5)
+        assertFalse("Split bolus should avoid hypoglycemia (nadir=${splitFpu.nadirMgDl})", splitFpu.hasHypoRisk)
+        assertTrue("Split bolus 6h glucose (${splitFpu.points.last().glucoseMgDl}) should stay well below CHO-only (${choOnly.points.last().glucoseMgDl})",
+            splitFpu.points.last().glucoseMgDl < choOnly.points.last().glucoseMgDl - 50.0)
+
+        // 3. Same total dose ALL upfront at t=0 (splitFpuBolus = false): causes early hypoglycemia!
+        val allUpfront = GlycemicCurveCalculator.simulateMeal(
+            pizza,
+            profile,
+            InsulinBolusInput(includeFpuBolus = true, splitFpuBolus = false),
+        )
+        assertTrue(
+            "Giving full CHO+FPU dose upfront on fatty pizza should trigger hypo risk (nadir=${allUpfront.nadirMgDl})",
+            allUpfront.hasHypoRisk && allUpfront.nadirMgDl < 70.0,
+        )
+    }
+
+    @Test
+    fun `diabetic zero-bolus rises cumulatively with 100 percent CHO plus FPU without spontaneous return`() {
+        val profile = diabeticProfile(baseline = 110.0, icr = 10.0, isf = 40.0)
+        val meal = listOf(
+            line("Pasta di semola", weightG = 80.0, choPer100g = 72.0, grassiPer100g = 1.5, proteinePer100g = 12.5, indiceGlicemico = 49)
+        ) // 57.6g CHO -> unopposed CHO = 57.6 * 4 = +230.4 mg/dL
+        val result = GlycemicCurveCalculator.simulateMeal(
+            meal,
+            profile,
+            InsulinBolusInput(manualUnits = 0.0),
+        )
+
+        assertEquals(0.0, result.insulinBolus!!.totalUnits, 1e-6)
+        assertTrue(result.insulinBolus!!.isManualOverride)
+        assertNull("Without insulin bolus, diabetic curve should not spontaneously return to baseline", result.returnToBaselineMinutes)
+        assertTrue("Glucose at 180m (${result.glucoseAt180MinMgDl}) should remain >= glucose at 60m (${result.glucoseAt60MinMgDl})",
+            result.glucoseAt180MinMgDl >= result.glucoseAt60MinMgDl)
+        assertTrue(
+            "Final glucose at 360m (${result.points.last().glucoseMgDl}) should reflect full ~+230 mg/dL CHO rise",
+            result.points.last().glucoseMgDl > profile.baselineGlucoseMgDl + 215.0,
+        )
+        assertTrue(result.insightText.contains("Senza bolo", ignoreCase = true))
+    }
+
+    @Test
+    fun `diabetic high pre-meal glucose adds correction bolus and descends smoothly toward target`() {
+        val profile = diabeticProfile(baseline = 230.0, icr = 10.0, isf = 40.0, targetPreMeal = 110.0)
+        val pasta = listOf(
+            line("Pasta", weightG = 80.0, choPer100g = 75.0, grassiPer100g = 1.0, proteinePer100g = 10.0, indiceGlicemico = 50)
+        ) // 60g CHO -> 6.0 U meal + (230 - 110)/40 = 3.0 U correction -> 9.0 U total
+
+        val result = GlycemicCurveCalculator.simulateMeal(pasta, profile, InsulinBolusInput(includeCorrection = true, includeFpuBolus = false))
+        assertEquals(3.0, result.insulinBolus!!.correctionUnits, 0.05)
+        assertEquals(9.0, result.insulinBolus!!.totalUnits, 0.05)
+        assertEquals(
+            "With correction bolus, glucose should settle near target 110 mg/dL by 6h",
+            110.0,
+            result.points.last().glucoseMgDl,
+            10.0,
+        )
+    }
+
+    @Test
+    fun `diabetic over-bolus floors safely at 40 mg per dL and flags hypo risk`() {
+        val profile = diabeticProfile(baseline = 100.0, icr = 10.0, isf = 40.0)
+        val snack = listOf(
+            line("Mela", weightG = 150.0, choPer100g = 14.0, grassiPer100g = 0.2, proteinePer100g = 0.3, indiceGlicemico = 36)
+        ) // 21g CHO -> needs ~2.1 U, give 10 U manually!
+
+        val result = GlycemicCurveCalculator.simulateMeal(snack, profile, InsulinBolusInput(manualUnits = 10.0))
+        assertTrue(result.hasHypoRisk)
+        assertTrue("Glucose must never drop below physiological display floor 40 mg/dL", result.points.all { it.glucoseMgDl >= 40.0 })
+        assertTrue(result.insightText.contains("ipoglicemia", ignoreCase = true))
+    }
+
+    @Test
     fun `simulateFromTotals supports both explicit GL and legacy zero-GL history records`() {
         val profile = GlycemicProfile()
         val explicit = GlycemicCurveCalculator.simulateFromTotals(
@@ -190,7 +376,7 @@ class GlycemicCurveCalculatorTest {
     }
 
     @Test
-    fun `simulateDayTimeline returns null when empty and superimposes multiple meals chronologically`() {
+    fun `simulateDayTimeline works for both non-diabetic and diabetic profiles without runaway accumulation`() {
         val profile = GlycemicProfile(baselineGlucoseMgDl = 90.0, targetPostPrandialMaxMgDl = 140.0)
         assertNull(GlycemicCurveCalculator.simulateDayTimeline(emptyList(), profile))
 
@@ -225,25 +411,25 @@ class GlycemicCurveCalculatorTest {
         assertEquals(90.0, timeline.points.first().glucoseMgDl, 1e-6)
         assertEquals(60.0, timeline.totalDailyGl, 1e-6)
         assertEquals(140.0, timeline.targetMaxMgDl, 1e-6)
-        assertTrue("Expected daytime peak well above baseline", timeline.peakMgDl > 130.0)
-    }
+        assertTrue("Expected realistic daytime peak (120..160 mg/dL), got ${timeline.peakMgDl}", timeline.peakMgDl in 120.0..160.0)
 
-    @Test
-    fun `diabetic IMPATTO_PIENO preset rises cumulatively without spontaneous return to baseline`() {
-        val diabeticProfile = GlycemicProfile(
-            preset = GlycemicProfilePreset.IMPATTO_PIENO,
-            baselineGlucoseMgDl = 110.0,
-            carbSensitivityMgDlPer10g = 40.0,
-            targetPostPrandialMaxMgDl = 180.0,
+        // Diabetic multi-meal day timeline with auto ICR+FPU boluses stays bounded and realistic!
+        val diabeticTimeline = GlycemicCurveCalculator.simulateDayTimeline(
+            listOf(lunch, breakfast),
+            diabeticProfile(baseline = 110.0, icr = 10.0, isf = 40.0),
         )
-        val meal = listOf(
-            line("Pasta di semola", weightG = 80.0, choPer100g = 72.0, grassiPer100g = 1.5, proteinePer100g = 12.5, indiceGlicemico = 49)
+        assertNotNull(diabeticTimeline)
+        diabeticTimeline!!
+        assertEquals(2, diabeticTimeline.mealMarkers.size)
+        assertTrue(
+            "Diabetic daily timeline with auto insulin should stay realistic (< 230 mg/dL), got ${diabeticTimeline.peakMgDl}",
+            diabeticTimeline.peakMgDl in 120.0..230.0,
         )
-        val result = GlycemicCurveCalculator.simulateMeal(meal, diabeticProfile)
-
-        assertNull("Without insulin bolus, diabetic curve should not spontaneously return to baseline", result.returnToBaselineMinutes)
-        assertTrue("Glucose at 180m (${result.glucoseAt180MinMgDl}) should remain >= glucose at 60m (${result.glucoseAt60MinMgDl})", result.glucoseAt180MinMgDl >= result.glucoseAt60MinMgDl)
-        assertTrue("Final glucose at 240m should stay elevated well above baseline", result.points.last().glucoseMgDl > diabeticProfile.baselineGlucoseMgDl + 100.0)
-        assertTrue(result.insightText.contains("senza bolo", ignoreCase = true))
+        assertEquals(
+            "Diabetic daily timeline should settle near baseline at end of day",
+            110.0,
+            diabeticTimeline.points.last().glucoseMgDl,
+            20.0,
+        )
     }
 }

@@ -3,6 +3,7 @@ package com.ugocalc.app.data.local.prefs
 import android.content.Context
 import androidx.compose.runtime.Immutable
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -103,8 +104,18 @@ data class UserSettings(
     val baselineGlucoseMgDl: Int = 90,
     val carbSensitivityMgDlPer10g: Int = 18,
     val targetPostPrandialMaxMgDl: Int = 140,
+    /** Rapporto CHO/insulina (ICR): grammi di CHO per 1 U di insulina (default 10 g/U). */
+    val icrGramsPerUnit: Double = 10.0,
+    /** Fattore di sensibilità insulinica (ISF): mg/dL abbassati da 1 U (default 40 mg/dL/U). */
+    val isfMgDlPerUnit: Int = 40,
+    /** Glicemia target pre-pasto per il calcolo dell'eventuale bolo di correzione (default 110 mg/dL). */
+    val targetPreMealMgDl: Int = 110,
+    /** Profilo farmacodinamico dell'insulina rapida prandiale. */
+    val insulinType: com.ugocalc.app.domain.glycemic.InsulinType = com.ugocalc.app.domain.glycemic.InsulinType.RAPIDA,
+    /** Include la quota grassi/proteine (FPU) nel calcolo automatico del bolo da ICR. */
+    val includeFpuInBolus: Boolean = true,
     val aiEffort: com.ugocalc.app.domain.model.AiEffort = com.ugocalc.app.domain.model.AiEffort.MEDIUM,
-    val showGlycemicCurve: Boolean = false,
+    val showGlycemicCurve: Boolean = true,
 ) {
     fun toGlycemicProfile(): GlycemicProfile {
         val preset = runCatching { GlycemicProfilePreset.valueOf(glycemicProfilePreset) }
@@ -114,6 +125,11 @@ data class UserSettings(
             baselineGlucoseMgDl = baselineGlucoseMgDl.toDouble(),
             carbSensitivityMgDlPer10g = carbSensitivityMgDlPer10g.toDouble(),
             targetPostPrandialMaxMgDl = targetPostPrandialMaxMgDl.toDouble(),
+            icrGramsPerUnit = icrGramsPerUnit,
+            isfMgDlPerUnit = isfMgDlPerUnit.toDouble(),
+            targetPreMealMgDl = targetPreMealMgDl.toDouble(),
+            insulinType = insulinType,
+            includeFpuInBolus = includeFpuInBolus,
         )
     }
 }
@@ -159,6 +175,11 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         val BASELINE_GLUCOSE_MG_DL = intPreferencesKey("baseline_glucose_mg_dl")
         val CARB_SENSITIVITY_MG_DL_PER_10G = intPreferencesKey("carb_sensitivity_mg_dl_per_10g")
         val TARGET_POST_PRANDIAL_MAX_MG_DL = intPreferencesKey("target_post_prandial_max_mg_dl")
+        val ICR_GRAMS_PER_UNIT = doublePreferencesKey("icr_grams_per_unit")
+        val ISF_MG_DL_PER_UNIT = intPreferencesKey("isf_mg_dl_per_unit")
+        val TARGET_PRE_MEAL_MG_DL = intPreferencesKey("target_pre_meal_mg_dl")
+        val INSULIN_TYPE = stringPreferencesKey("insulin_type")
+        val INCLUDE_FPU_IN_BOLUS = booleanPreferencesKey("include_fpu_in_bolus")
         val AI_EFFORT = stringPreferencesKey("ai_effort")
         val SHOW_GLYCEMIC_CURVE = booleanPreferencesKey("show_glycemic_curve")
     }
@@ -202,10 +223,17 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
             baselineGlucoseMgDl = prefs[Keys.BASELINE_GLUCOSE_MG_DL] ?: 90,
             carbSensitivityMgDlPer10g = prefs[Keys.CARB_SENSITIVITY_MG_DL_PER_10G] ?: 18,
             targetPostPrandialMaxMgDl = prefs[Keys.TARGET_POST_PRANDIAL_MAX_MG_DL] ?: 140,
+            icrGramsPerUnit = prefs[Keys.ICR_GRAMS_PER_UNIT] ?: 10.0,
+            isfMgDlPerUnit = prefs[Keys.ISF_MG_DL_PER_UNIT] ?: 40,
+            targetPreMealMgDl = prefs[Keys.TARGET_PRE_MEAL_MG_DL] ?: 110,
+            insulinType = prefs[Keys.INSULIN_TYPE]?.let {
+                runCatching { com.ugocalc.app.domain.glycemic.InsulinType.valueOf(it) }.getOrNull()
+            } ?: com.ugocalc.app.domain.glycemic.InsulinType.RAPIDA,
+            includeFpuInBolus = prefs[Keys.INCLUDE_FPU_IN_BOLUS] ?: true,
             aiEffort = prefs[Keys.AI_EFFORT]?.let {
                 runCatching { com.ugocalc.app.domain.model.AiEffort.valueOf(it) }.getOrNull()
             } ?: com.ugocalc.app.domain.model.AiEffort.MEDIUM,
-            showGlycemicCurve = prefs[Keys.SHOW_GLYCEMIC_CURVE] ?: false,
+            showGlycemicCurve = prefs[Keys.SHOW_GLYCEMIC_CURVE] ?: true,
         )
     }.distinctUntilChanged()
 
@@ -297,6 +325,16 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         context.dataStore.edit { it[Keys.CARB_SENSITIVITY_MG_DL_PER_10G] = mgDlPer10g.coerceIn(5, 80) }
     suspend fun setTargetPostPrandialMaxMgDl(mgDl: Int) =
         context.dataStore.edit { it[Keys.TARGET_POST_PRANDIAL_MAX_MG_DL] = mgDl.coerceIn(110, 260) }
+    suspend fun setIcrGramsPerUnit(gramsPerUnit: Double) =
+        context.dataStore.edit { it[Keys.ICR_GRAMS_PER_UNIT] = gramsPerUnit.coerceIn(3.0, 30.0) }
+    suspend fun setIsfMgDlPerUnit(mgDlPerUnit: Int) =
+        context.dataStore.edit { it[Keys.ISF_MG_DL_PER_UNIT] = mgDlPerUnit.coerceIn(15, 120) }
+    suspend fun setTargetPreMealMgDl(mgDl: Int) =
+        context.dataStore.edit { it[Keys.TARGET_PRE_MEAL_MG_DL] = mgDl.coerceIn(80, 150) }
+    suspend fun setInsulinType(type: com.ugocalc.app.domain.glycemic.InsulinType) =
+        context.dataStore.edit { it[Keys.INSULIN_TYPE] = type.name }
+    suspend fun setIncludeFpuInBolus(include: Boolean) =
+        context.dataStore.edit { it[Keys.INCLUDE_FPU_IN_BOLUS] = include }
     suspend fun applyGlycemicProfilePreset(preset: GlycemicProfilePreset) = context.dataStore.edit {
         it[Keys.GLYCEMIC_PROFILE_PRESET] = preset.name
         it[Keys.BASELINE_GLUCOSE_MG_DL] = preset.defaultBaselineMgDl

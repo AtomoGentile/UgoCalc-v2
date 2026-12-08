@@ -117,7 +117,6 @@ class HistoryViewModel @Inject constructor(
     ) { allEntries, settings ->
         if (!settings.showGlycemicCurve) return@combine null
         val profile = settings.toGlycemicProfile()
-        if (profile.preset == com.ugocalc.app.domain.glycemic.GlycemicProfilePreset.IMPATTO_PIENO) return@combine null
         val todayStart = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)

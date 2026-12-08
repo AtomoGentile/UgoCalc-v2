@@ -18,6 +18,7 @@ import com.ugocalc.app.data.repository.V2TelemetryRepository
 import com.ugocalc.app.domain.glycemic.GlycemicCurveCalculator
 import com.ugocalc.app.domain.glycemic.GlycemicProfile
 import com.ugocalc.app.domain.glycemic.GlycemicSimulationResult
+import com.ugocalc.app.domain.glycemic.InsulinBolusInput
 import com.ugocalc.app.domain.inference.m2.FoodCategoryRouter
 import com.ugocalc.app.domain.inference.m2.StrategyRouter
 import com.ugocalc.app.domain.inference.model.SessionMode
@@ -79,6 +80,9 @@ data class FinalResultUiState(
     val glycemicSimulation: GlycemicSimulationResult? = null,
     val targetPostPrandialMaxMgDl: Double = 140.0,
     val baselineOverrideMgDl: Int? = null,
+    val includeCorrectionBolus: Boolean = true,
+    val includeFpuBolus: Boolean = true,
+    val splitFpuBolus: Boolean = true,
 )
 
 @HiltViewModel
@@ -126,17 +130,46 @@ class FinalResultViewModel @Inject constructor(
         combine(
             sessionStore.session.map { it.totals }.distinctUntilChanged(),
             settingsRepository.settings.map { it.toGlycemicProfile() to it.showGlycemicCurve }.distinctUntilChanged(),
-            sessionStore.session.map { it.preMealGlucoseMgDl }.distinctUntilChanged(),
-        ) { totals, (profile, showCurve), overrideMgDl ->
-            val sim = if (showCurve) simulateMealWithOverride(totals, profile, overrideMgDl) else null
-            Triple(sim, profile.targetPostPrandialMaxMgDl, overrideMgDl)
+            sessionStore.session.map {
+                SessionGlycemicOverrides(
+                    preMealGlucoseMgDl = it.preMealGlucoseMgDl,
+                    manualInsulinUnits = it.mealInsulinUnitsOverride,
+                    includeCorrection = it.includeCorrectionBolus,
+                    includeFpu = it.includeFpuBolus,
+                    splitFpu = it.splitFpuBolus,
+                )
+            }.distinctUntilChanged(),
+        ) { totals, (profile, showCurve), overrides ->
+            val effectiveIncludeFpu = overrides.includeFpu ?: profile.includeFpuInBolus
+            val bolusInput = InsulinBolusInput(
+                manualUnits = overrides.manualInsulinUnits,
+                includeCorrection = overrides.includeCorrection,
+                includeFpuBolus = effectiveIncludeFpu,
+                splitFpuBolus = overrides.splitFpu,
+            )
+            val sim = if (showCurve) {
+                simulateMealWithOverride(totals, profile, overrides.preMealGlucoseMgDl, bolusInput)
+            } else {
+                null
+            }
+            GlycemicUiUpdate(
+                simulation = sim,
+                targetMax = profile.targetPostPrandialMaxMgDl,
+                overrideMgDl = overrides.preMealGlucoseMgDl,
+                includeCorrection = overrides.includeCorrection,
+                includeFpu = effectiveIncludeFpu,
+                splitFpu = overrides.splitFpu,
+            )
         }
-            .onEach { (simulation, targetMax, overrideMgDl) ->
+            .onEach { update ->
                 _uiState.update {
                     it.copy(
-                        glycemicSimulation = simulation,
-                        targetPostPrandialMaxMgDl = targetMax,
-                        baselineOverrideMgDl = overrideMgDl,
+                        glycemicSimulation = update.simulation,
+                        targetPostPrandialMaxMgDl = update.targetMax,
+                        baselineOverrideMgDl = update.overrideMgDl,
+                        includeCorrectionBolus = update.includeCorrection,
+                        includeFpuBolus = update.includeFpu,
+                        splitFpuBolus = update.splitFpu,
                     )
                 }
             }
@@ -320,6 +353,32 @@ class FinalResultViewModel @Inject constructor(
     /** Imposta direttamente la glicemia pre-pasto (mg/dL) per la sessione corrente (40..400). */
     fun setPreMealGlucose(mgDl: Int) {
         sessionStore.setPreMealGlucoseMgDl(mgDl.coerceIn(40, 400))
+    }
+
+    /** Regola la dose di insulina del pasto a passi (es. ±0.5 U), passando in modalità manuale. */
+    fun adjustInsulinBy(deltaUnits: Double) {
+        val currentUnits = sessionStore.session.value.mealInsulinUnitsOverride
+            ?: _uiState.value.glycemicSimulation?.insulinBolus?.totalUnits
+            ?: 0.0
+        val next = ((currentUnits + deltaUnits) * 2.0).let { kotlin.math.round(it) / 2.0 }.coerceIn(0.0, 100.0)
+        sessionStore.setMealInsulinUnitsOverride(next)
+    }
+
+    /** Imposta una dose manuale di insulina (U) per questo pasto, o `null` per tornare al calcolo automatico ICR. */
+    fun setManualInsulinUnits(units: Double?) {
+        sessionStore.setMealInsulinUnitsOverride(units)
+    }
+
+    fun toggleIncludeCorrectionBolus() {
+        sessionStore.setIncludeCorrectionBolus(!sessionStore.session.value.includeCorrectionBolus)
+    }
+
+    fun toggleIncludeFpuBolus() {
+        sessionStore.setIncludeFpuBolus(!_uiState.value.includeFpuBolus)
+    }
+
+    fun toggleSplitFpuBolus() {
+        sessionStore.setSplitFpuBolus(!sessionStore.session.value.splitFpuBolus)
     }
 
     /**
@@ -586,10 +645,28 @@ internal fun adjustLineWeight(
     return lines.toMutableList().apply { this[lineIndex] = updatedLine }
 }
 
+private data class SessionGlycemicOverrides(
+    val preMealGlucoseMgDl: Int?,
+    val manualInsulinUnits: Double?,
+    val includeCorrection: Boolean,
+    val includeFpu: Boolean?,
+    val splitFpu: Boolean,
+)
+
+private data class GlycemicUiUpdate(
+    val simulation: GlycemicSimulationResult?,
+    val targetMax: Double,
+    val overrideMgDl: Int?,
+    val includeCorrection: Boolean,
+    val includeFpu: Boolean,
+    val splitFpu: Boolean,
+)
+
 internal fun simulateMealWithOverride(
     totals: AnalysisTotals?,
     profile: GlycemicProfile,
     baselineOverrideMgDl: Int?,
+    bolusInput: InsulinBolusInput = InsulinBolusInput(),
 ): GlycemicSimulationResult? {
     val lines = totals?.lines ?: return null
     val effectiveProfile = if (baselineOverrideMgDl != null) {
@@ -597,5 +674,5 @@ internal fun simulateMealWithOverride(
     } else {
         profile
     }
-    return GlycemicCurveCalculator.simulateMeal(lines, effectiveProfile)
+    return GlycemicCurveCalculator.simulateMeal(lines, effectiveProfile, bolusInput)
 }
