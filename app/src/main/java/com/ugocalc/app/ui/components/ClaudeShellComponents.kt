@@ -95,9 +95,6 @@ fun EditorialCanvasShell(
     overlayContent: @Composable BoxScope.() -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isDarkSurfaceTheme()
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -106,24 +103,12 @@ fun EditorialCanvasShell(
         Column(modifier = Modifier.fillMaxSize()) {
             topBar()
 
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = sheetShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.70f),
-                ),
-                shadowElevation = if (isDark) 0.dp else 1.dp,
-            ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    content = content,
-                )
-            }
+                content = content,
+            )
         }
 
         Box(
@@ -139,9 +124,8 @@ fun EditorialCanvasShell(
 }
 
 /**
- * Shell editoriale stile Claude per schermate secondarie e flussi guidati:
- * cornice calda con pulsante indietro circolare + titolo pulito + azioni a destra,
- * foglio interno arrotondato bianco/scuro elevato e bottom bar opzionale.
+ * Shell pulita per schermate secondarie e flussi guidati: top bar con pulsante indietro
+ * circolare + titolo pulito + azioni a destra, contenuto direttamente sul canvas moderno.
  */
 @Composable
 fun EditorialDetailScaffold(
@@ -153,9 +137,6 @@ fun EditorialDetailScaffold(
     snackbarHost: @Composable () -> Unit = {},
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val isDark = isDarkSurfaceTheme()
-    val sheetShape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -178,7 +159,7 @@ fun EditorialDetailScaffold(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -188,29 +169,14 @@ fun EditorialDetailScaffold(
                 trailing = trailing,
             )
 
-            Surface(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                shape = sheetShape,
-                color = MaterialTheme.colorScheme.surface,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(
-                    width = 0.75.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.70f),
-                ),
-                shadowElevation = if (isDark) 0.dp else 1.dp,
-            ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        content = content,
-                    )
-                    bottomBar()
-                }
-            }
+                content = content,
+            )
+
+            bottomBar()
         }
 
         Box(

@@ -138,8 +138,13 @@ fun GlycemicCurveCard(
 
     UgoCard(
         modifier = modifier.fillMaxWidth(),
-        borderColor = curveAccent.copy(alpha = 0.25f),
-        contentPadding = PaddingValues(16.dp),
+        shape = RoundedCornerShape(24.dp),
+        borderColor = if (simulation.hasHypoRisk) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkSurfaceTheme()) 0.45f else 0.35f)
+        },
+        contentPadding = PaddingValues(18.dp),
     ) {
         // Header
         Row(

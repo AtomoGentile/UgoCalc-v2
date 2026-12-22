@@ -73,7 +73,6 @@ import com.ugocalc.app.domain.model.CalculatedFoodLine
 import com.ugocalc.app.domain.model.NormalizedFoodEntry
 import com.ugocalc.app.domain.model.OnlineFoodResearchResult
 import com.ugocalc.app.domain.model.OnlineResearchReliability
-import com.ugocalc.app.ui.components.AnimatedMacroMetricTile
 import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
@@ -83,7 +82,8 @@ import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.GlycemicCurveCard
 import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.MacroPill
-import com.ugocalc.app.ui.components.MacronutrientPieChart
+import com.ugocalc.app.ui.components.MacroProgressBarRow
+import com.ugocalc.app.ui.components.MacroProgressRing
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoSectionHeader
@@ -165,11 +165,12 @@ fun FinalResultScreen(
         },
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 tonalElevation = 0.dp,
+                shadowElevation = 4.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     Button(
                         onClick = { viewModel.finish() },
                         enabled = !uiState.isFinishing,
@@ -210,7 +211,12 @@ fun FinalResultScreen(
                     onValueChange = viewModel::setFoodTitle,
                     label = { Text("Nome del piatto") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
@@ -475,7 +481,6 @@ fun FinalResultScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HeroNutritionCard(
     totals: AnalysisTotals,
@@ -483,130 +488,132 @@ private fun HeroNutritionCard(
     hasSavedSnapshot: Boolean,
 ) {
     val estimatedKcal = totals.estimatedKcal.roundToInt()
+    val totalMacroEnergy = (totals.totalChoG * 4.0 + totals.totalProteineG * 4.0 + totals.totalGrassiG * 9.0).coerceAtLeast(1.0)
+    val hasData = (totals.totalChoG + totals.totalProteineG + totals.totalGrassiG) > 0.0
+    val choPct = totals.choPercentOfMacros
+    val protPct = totals.proteinePercentOfMacros
+    val fatPct = totals.grassiPercentOfMacros
 
     UgoCard(
         modifier = Modifier.fillMaxWidth(),
-        borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.25f),
-        contentPadding = PaddingValues(16.dp),
+        shape = RoundedCornerShape(26.dp),
+        contentPadding = PaddingValues(20.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Text(
-                text = "Totale del pasto",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            if (isSaving || hasSavedSnapshot) {
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = if (isSaving) {
-                        MaterialTheme.colorScheme.surfaceContainerHigh
-                    } else {
-                        UgoSemanticColors.successContainer
-                    },
-                ) {
-                    Text(
-                        text = if (isSaving) "Salvataggio..." else "Salvato ✓",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isSaving) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            UgoSemanticColors.onSuccessContainer
-                        },
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            AnimatedMacroMetricTile(
-                label = "CHO",
-                targetValue = totals.totalChoG.toFloat(),
-                decimals = 1,
-                unit = "g",
-                accentColor = UgoSemanticColors.cho,
+            Column(
                 modifier = Modifier.weight(1f),
-            )
-            AnimatedMacroMetricTile(
-                label = "Proteine",
-                targetValue = totals.totalProteineG.toFloat(),
-                decimals = 1,
-                unit = "g",
-                accentColor = UgoSemanticColors.protein,
-                modifier = Modifier.weight(1f),
-            )
-            AnimatedMacroMetricTile(
-                label = "Grassi",
-                targetValue = totals.totalGrassiG.toFloat(),
-                decimals = 1,
-                unit = "g",
-                accentColor = UgoSemanticColors.fat,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        Spacer(Modifier.height(10.dp))
-
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
-                        text = "Energia stimata",
+                        text = "CARBOIDRATI TOTALI",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (isSaving || hasSavedSnapshot) {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isSaving) {
+                                MaterialTheme.colorScheme.surfaceContainerLow
+                            } else {
+                                UgoSemanticColors.successContainer
+                            },
+                        ) {
+                            Text(
+                                text = if (isSaving) "Salvataggio..." else "Salvato ✓",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isSaving) {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                } else {
+                                    UgoSemanticColors.onSuccessContainer
+                                },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
                     AnimatedMetricValue(
-                        targetValue = estimatedKcal.toFloat(),
-                        decimals = 0,
-                        prefix = "~",
-                        suffix = " kcal",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
+                        targetValue = totals.totalChoG.toFloat(),
+                        decimals = 1,
+                        style = MaterialTheme.typography.displayMedium,
+                        fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    Text(
+                        text = "g",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = UgoSemanticColors.cho,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
                 }
-            }
-            if (totals.fpuCount >= 0.5) {
-                MacroPill(
-                    label = "FPU",
-                    value = "%.1f".format(Locale.ITALIAN, totals.fpuCount),
-                    containerColor = UgoSemanticColors.proteinContainer,
-                    contentColor = UgoSemanticColors.onProteinContainer,
+
+                Text(
+                    text = buildString {
+                        append("~$estimatedKcal kcal")
+                        if (totals.fpuCount >= 0.5) {
+                            append(" · FPU ${"%.1f".format(Locale.ITALIAN, totals.fpuCount)}")
+                        }
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
+
+            MacroProgressRing(
+                choG = totals.totalChoG,
+                grassiG = totals.totalGrassiG,
+                proteineG = totals.totalProteineG,
+                estimatedKcal = estimatedKcal,
+                dailyKcalTarget = estimatedKcal.coerceAtLeast(1),
+                size = 90.dp,
+                strokeWidth = 9.dp,
+            )
         }
 
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(18.dp))
 
-        MacronutrientPieChart(
-            choPercent = totals.choPercentOfMacros,
-            grassiPercent = totals.grassiPercentOfMacros,
-            proteinePercent = totals.proteinePercentOfMacros,
-            choGrams = totals.totalChoG,
-            grassiGrams = totals.totalGrassiG,
-            proteineGrams = totals.totalProteineG,
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MacroProgressBarRow(
+                label = "Carboidrati",
+                grams = totals.totalChoG,
+                decimals = 1,
+                fraction = if (hasData) ((totals.totalChoG * 4.0) / totalMacroEnergy).toFloat() else 0f,
+                percentLabel = if (hasData) "${choPct.roundToInt()}%" else null,
+                accentColor = UgoSemanticColors.cho,
+            )
+            MacroProgressBarRow(
+                label = "Proteine",
+                grams = totals.totalProteineG,
+                decimals = 1,
+                fraction = if (hasData) ((totals.totalProteineG * 4.0) / totalMacroEnergy).toFloat() else 0f,
+                percentLabel = if (hasData) "${protPct.roundToInt()}%" else null,
+                accentColor = UgoSemanticColors.protein,
+            )
+            MacroProgressBarRow(
+                label = "Grassi",
+                grams = totals.totalGrassiG,
+                decimals = 1,
+                fraction = if (hasData) ((totals.totalGrassiG * 9.0) / totalMacroEnergy).toFloat() else 0f,
+                percentLabel = if (hasData) "${fatPct.roundToInt()}%" else null,
+                accentColor = UgoSemanticColors.fat,
+            )
+        }
     }
 }
 
@@ -625,65 +632,106 @@ private fun FoodLineCard(
 ) {
     UgoCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
         borderColor = if (line.isExcluded) {
-            MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+            MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
         } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (com.ugocalc.app.ui.components.isDarkSurfaceTheme()) 0.45f else 0.35f)
         },
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(15.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Text(
                     text = line.recognizedFood.nome,
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    MacroPill(
-                        label = "Porzione",
-                        value = if (line.recognizedFood.isTrascurabile) {
-                            "trascurabile"
-                        } else {
-                            "${formatEditableGrams(line.recognizedFood.pesoStimatoG)} g"
-                        },
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                if (line.recognizedFood.isTrascurabile) {
+                    Text(
+                        text = "Porzione trascurabile",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    if (!line.recognizedFood.isTrascurabile) {
-                        WeightStepPill(
-                            label = "-10g",
-                            enabled = line.recognizedFood.pesoStimatoG > 5.0,
-                            onClick = { onAdjustWeight(-10f) },
-                        )
-                        WeightStepPill(
-                            label = "+10g",
-                            enabled = true,
-                            onClick = { onAdjustWeight(10f) },
-                        )
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                        ) {
+                            Surface(
+                                onClick = { if (line.recognizedFood.pesoStimatoG > 5.0) onAdjustWeight(-10f) },
+                                enabled = line.recognizedFood.pesoStimatoG > 5.0,
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            ) {
+                                Text(
+                                    text = "−",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (line.recognizedFood.pesoStimatoG > 5.0) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                                    },
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                )
+                            }
+                            Text(
+                                text = "${formatEditableGrams(line.recognizedFood.pesoStimatoG)} g",
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.padding(horizontal = 10.dp),
+                            )
+                            Surface(
+                                onClick = { onAdjustWeight(10f) },
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            ) {
+                                Text(
+                                    text = "+",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
-            IconButton(onClick = onEdit) {
+            IconButton(
+                onClick = onEdit,
+                modifier = Modifier.size(34.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Edit,
                     contentDescription = "Correggi nome o peso di ${line.recognizedFood.nome}",
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
-            IconButton(onClick = onRemove) {
+            IconButton(
+                onClick = onRemove,
+                modifier = Modifier.size(34.dp),
+            ) {
                 Icon(
                     imageVector = Icons.Filled.Close,
                     contentDescription = "Rimuovi ${line.recognizedFood.nome}",
-                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
@@ -977,40 +1025,6 @@ private fun OnlineResearchResultCard(
                 Text("Ignora")
             }
         }
-    }
-}
-
-@Composable
-private fun WeightStepPill(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(50),
-        color = if (enabled) {
-            MaterialTheme.colorScheme.surfaceContainerHigh
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
-        },
-        border = BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (enabled) 0.7f else 0.3f),
-        ),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-            },
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-        )
     }
 }
 

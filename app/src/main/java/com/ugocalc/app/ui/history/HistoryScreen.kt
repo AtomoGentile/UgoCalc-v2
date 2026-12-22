@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -47,7 +46,6 @@ import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -249,14 +247,14 @@ fun HistoryScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                        .background(MaterialTheme.colorScheme.surfaceContainer)
                         .padding(4.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     modeTabs.forEach { (mode, label) ->
                         val isSelected = selectedMode == mode
                         val pillBg by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
+                            targetValue = if (isSelected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
                             animationSpec = tween(150),
                             label = "hist_mode_bg_$label",
                         )
@@ -331,26 +329,66 @@ fun HistoryScreen(
                             Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                HistoryChartInterval.entries.forEach { interval ->
-                                    FilterChip(
-                                        selected = chartInterval == interval,
-                                        onClick = { viewModel.setChartInterval(interval) },
-                                        label = { Text(interval.label, maxLines = 1) },
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    HistoryChartInterval.entries.forEach { interval ->
+                                        val selected = chartInterval == interval
+                                        Surface(
+                                            onClick = { viewModel.setChartInterval(interval) },
+                                            modifier = Modifier.weight(1f),
+                                            shape = RoundedCornerShape(50),
+                                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                                            shadowElevation = if (selected) 1.dp else 0.dp,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier.padding(vertical = 6.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = interval.label,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                )
+                                            }
+                                        }
+                                    }
                                 }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                HistoryChartType.entries.forEach { type ->
-                                    FilterChip(
-                                        selected = chartType == type,
-                                        onClick = { viewModel.setChartType(type) },
-                                        label = { Text(type.label, maxLines = 1) },
-                                    )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                                        .padding(3.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    HistoryChartType.entries.forEach { type ->
+                                        val selected = chartType == type
+                                        Surface(
+                                            onClick = { viewModel.setChartType(type) },
+                                            shape = RoundedCornerShape(50),
+                                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
+                                            shadowElevation = if (selected) 1.dp else 0.dp,
+                                        ) {
+                                            Text(
+                                                text = type.label,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                            )
+                                        }
+                                    }
                                 }
                             }
                             when (chartType) {
@@ -393,20 +431,27 @@ fun HistoryScreen(
                     item(key = "header_$dateLabel") {
                         EditorialSectionLabel(
                             title = "$dateLabel · ${if (entries.size == 1) "1 pasto" else "${entries.size} pasti"}",
-                            modifier = Modifier.padding(top = 8.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
-                    itemsIndexed(entries, key = { _, entry -> entry.id }) { index, entry ->
-                        HistoryEntryRow(
-                            entry = entry,
-                            searchQuery = searchQuery,
-                            isFavorite = entry.id in favoritedIds,
-                            showDivider = index < entries.lastIndex,
-                            onClick = { onOpenEntry(entry.id) },
-                            onToggleFavorite = { viewModel.toggleFavorite(entry) },
-                            onRequestDelete = { pendingDeleteEntry = entry },
-                            modifier = Modifier.animateItem(),
-                        )
+                    item(key = "group_$dateLabel") {
+                        UgoCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            entries.forEachIndexed { index, entry ->
+                                HistoryEntryRow(
+                                    entry = entry,
+                                    searchQuery = searchQuery,
+                                    isFavorite = entry.id in favoritedIds,
+                                    showDivider = index < entries.lastIndex,
+                                    onClick = { onOpenEntry(entry.id) },
+                                    onToggleFavorite = { viewModel.toggleFavorite(entry) },
+                                    onRequestDelete = { pendingDeleteEntry = entry },
+                                )
+                            }
+                        }
                     }
                 }
             }
