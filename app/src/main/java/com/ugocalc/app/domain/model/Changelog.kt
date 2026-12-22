@@ -31,6 +31,25 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.3",
+            categories = listOf("UI Pulita", "Misurazioni", "Curva & Search"),
+            highlights = listOf(
+                "Interfaccia più leggera e funzionale: top bar essenziale in Home, dock compatto a 1 tocco (Foto AI, Manuale, Barcode) con nota espandibile, etichette nella bottom bar e riepiloghi macro su una riga.",
+                "Misurazioni più precise: nuovo riconoscimento automatico base cotta/cruda per evitare doppie conversioni di resa su pasta, riso, carne e pesce; aggiornate densità e porzioni comuni (patatine, pizza, ravioli, gnocchi).",
+                "Curva glicemica più stabile: bolo esteso distribuito con onda graduale a 120 min, tempi PK/PD ricalibrati, fascia traslucida di variabilità (±14%/±22%) e controlli secondari collassabili.",
+                "Ground search riparato e multi-provider: selezione automatica dei modelli compatibili (Gemini, Vertex AI, Anthropic, OpenAI), fallback a OpenFoodFacts, citazioni web arricchite e parsing resiliente ai riferimenti [1].",
+                "Controllo automatico della chiave di firma APK esteso anche a main oltre ai tag di release.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.0",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.2",
             categories = listOf("Curva Glicemica", "Insulina & FPU", "Tutti i Profili"),
             highlights = listOf(
