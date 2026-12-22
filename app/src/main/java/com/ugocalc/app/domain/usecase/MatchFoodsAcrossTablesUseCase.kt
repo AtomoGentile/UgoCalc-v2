@@ -110,7 +110,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
                 pendingFoods.map { MatchingInputFoodDto(it.nome, it.pesoStimatoG) }
             )
             val tabellaJson = json.encodeToString(
-                candidates.map { MatchingInputTableEntryDto(it.nome, it.choPer100g, it.grassiPer100g) }
+                candidates.map { MatchingInputTableEntryDto(it.nome, it.choPer100g, it.grassiPer100g, it.proteinePer100g) }
             )
 
             val matchingResult = try {

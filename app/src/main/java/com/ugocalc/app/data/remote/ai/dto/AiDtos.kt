@@ -73,8 +73,8 @@ fun MatchingDto.toDomain() = MatchingResult(
 
 @Serializable
 data class OnlineFoodResearchDto(
-    val affidabilita: OnlineResearchReliability,
-    val alimento: String,
+    val affidabilita: OnlineResearchReliability = OnlineResearchReliability.ERRORE_DATI,
+    val alimento: String = "",
     @SerialName("cho_per_100g") val choPer100g: Double? = null,
     @SerialName("grassi_per_100g") val grassiPer100g: Double? = null,
     @SerialName("fonte_nome") val fonteNome: String = "",

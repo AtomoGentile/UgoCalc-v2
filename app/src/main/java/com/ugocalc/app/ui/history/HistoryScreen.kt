@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -86,7 +85,7 @@ import com.ugocalc.app.ui.components.FloatingSplitPillActions
 import com.ugocalc.app.ui.components.FramelessListRow
 import com.ugocalc.app.ui.components.HistoryColumnChart
 import com.ugocalc.app.ui.components.HistoryLineChart
-import com.ugocalc.app.ui.components.MacroPill
+import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
 import com.ugocalc.app.ui.components.UgoSectionHeader
@@ -547,44 +546,13 @@ private fun HistoryEntryRow(
             overflow = TextOverflow.Ellipsis,
         )
 
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(top = 3.dp),
-        ) {
-            MacroPill(
-                label = "CHO",
-                value = formatCompactGrams(entry.totalChoG),
-                containerColor = UgoSemanticColors.choContainer,
-                contentColor = UgoSemanticColors.onChoContainer,
-                compact = true,
-            )
-            if (entry.totalProteineG > 0.0) {
-                MacroPill(
-                    label = "P",
-                    value = formatCompactGrams(entry.totalProteineG),
-                    containerColor = UgoSemanticColors.proteinContainer,
-                    contentColor = UgoSemanticColors.onProteinContainer,
-                    compact = true,
-                )
-            }
-            MacroPill(
-                label = "G",
-                value = formatCompactGrams(entry.totalGrassiG),
-                containerColor = UgoSemanticColors.fatContainer,
-                contentColor = UgoSemanticColors.onFatContainer,
-                compact = true,
-            )
-            if (entry.glycemicLoad > 0.0) {
-                MacroPill(
-                    label = "GL",
-                    value = "%.1f".format(Locale.ITALIAN, entry.glycemicLoad),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    compact = true,
-                )
-            }
-        }
+        CompactMacroSummaryRow(
+            choG = entry.totalChoG,
+            proteineG = entry.totalProteineG,
+            grassiG = entry.totalGrassiG,
+            glycemicLoad = entry.glycemicLoad.takeIf { it > 0.0 },
+            modifier = Modifier.padding(top = 4.dp),
+        )
     }
 }
 

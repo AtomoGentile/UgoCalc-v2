@@ -1,4 +1,4 @@
-﻿package com.ugocalc.app.domain.inference
+package com.ugocalc.app.domain.inference
 
 import com.ugocalc.app.data.local.db.entity.ScaleCalibrationEntity
 import com.ugocalc.app.domain.inference.m0.PhotoQuality
@@ -443,5 +443,31 @@ class V2AnalysisPipelineTest {
         assertTrue("peso crudo <= 120g", stima.pesoCrudoG in 40.0..120.0)
         assertEquals(0, arbitrationCalls)
         assertTrue(outcome.verifica.flaggati.none { it.motivo.contains("intuizione AI") })
+    }
+
+    @Test
+    fun `high-confidence food with informational alternative is not overwritten by residual ambiguity resolver`() = runBlocking {
+        val scenaAlta = scenaAmbigua.copy(
+            alimenti = scenaAmbigua.alimenti.map { it.copy(confidenza = Confidence.ALTO) },
+        )
+        var resolveCalls = 0
+        val pipeline = V2AnalysisPipeline(
+            perceive = { _, _, _, _, _, _, _ -> PerceptionOutcome.Riuscita(scenaAlta) },
+            resolveAmbiguity = {
+                resolveCalls++
+                mapOf("riso in bianco" to 25.0, "riso basmati" to 32.0)
+            },
+        )
+
+        val outcome = pipeline.run(
+            photos = listOf(SessionPhoto(goodPhoto, ByteArray(10))),
+            imageMimeType = "image/jpeg",
+            sessionMode = SessionMode.CASA,
+            model = model,
+        ) as PipelineOutcome.Verificato
+
+        assertEquals(0, resolveCalls)
+        assertEquals("riso in bianco", outcome.sceneGraph.alimenti.single().nome)
+        assertEquals("riso in bianco", outcome.stime.single().nome)
     }
 }

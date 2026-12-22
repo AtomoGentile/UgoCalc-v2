@@ -203,8 +203,11 @@ object PromptTemplates {
         della lista):
         1. Cerca nella tabella la voce che corrisponde più plausibilmente
         all'alimento, considerando sinonimi, variazioni di preparazione e
-        nomenclatura (es. "pasta penne" può corrispondere a "Pasta di semola, secca,
-        cruda").
+        nomenclatura (es. "pasta penne" può corrispondere a "Pasta di semola (cruda)" o
+        "Pasta di semola (cotta)" in base allo stato del peso fornito: se la voce non
+        specifica "cotta" e il peso è a crudo, preferisci SEMPRE la variante "(cruda)"/"(secca)"
+        quando esistono entrambe; se il piatto è chiaramente già pronto/cotto es. "pasta al
+        pomodoro", "risotto", "ceci bolliti", preferisci la variante "(cotta)"/"bolliti").
         2. Se esiste una corrispondenza ragionevole, restituiscila.
         3. Se NESSUNA voce della tabella corrisponde con ragionevole certezza,
         restituisci "nessuna_corrispondenza": true e NON forzare un abbinamento

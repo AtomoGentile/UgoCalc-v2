@@ -315,10 +315,42 @@ class AiCallExecutor @Inject constructor(
             return extractFirstBalancedJson(trimmed) ?: trimmed
         }
 
-        private fun extractFirstBalancedJson(text: String): String? {
-            val start = text.indexOfFirst { it == '{' || it == '[' }
-            if (start < 0) return null
+        private val CITATION_BRACKET_REGEX = Regex("^\\[[\\d\\s,;\\-–a-zA-Z]+]$")
 
+        private fun extractFirstBalancedJson(text: String): String? {
+            var searchFrom = 0
+            var firstFallback: String? = null
+            while (searchFrom < text.length) {
+                val start = text.indexOfFirstFrom(searchFrom) { it == '{' || it == '[' }
+                if (start < 0) break
+
+                val candidate = extractBalancedAt(text, start)
+                if (candidate == null) {
+                    searchFrom = start + 1
+                    continue
+                }
+                if (firstFallback == null) firstFallback = candidate
+
+                val isCitationLike = candidate.startsWith('[') &&
+                    !candidate.contains('{') &&
+                    !candidate.contains('"') &&
+                    CITATION_BRACKET_REGEX.matches(candidate)
+                if (!isCitationLike) {
+                    return candidate
+                }
+                searchFrom = start + candidate.length
+            }
+            return firstFallback
+        }
+
+        private inline fun String.indexOfFirstFrom(startIndex: Int, predicate: (Char) -> Boolean): Int {
+            for (i in startIndex until length) {
+                if (predicate(this[i])) return i
+            }
+            return -1
+        }
+
+        private fun extractBalancedAt(text: String, start: Int): String? {
             val expectedClosing = ArrayDeque<Char>()
             var inString = false
             var escaped = false

@@ -219,6 +219,81 @@ fun MacroPill(
     }
 }
 
+/**
+ * Riga compatta ed editoriale dei macronutrienti con pallini colorati discreti e numeri chiari,
+ * progettata per sostituire le file di pillole colorate in liste e card.
+ */
+@Composable
+fun CompactMacroSummaryRow(
+    choG: Double,
+    proteineG: Double,
+    grassiG: Double,
+    modifier: Modifier = Modifier,
+    glycemicLoad: Double? = null,
+    showDecimals: Boolean = false,
+) {
+    fun fmt(v: Double): String = if (showDecimals) {
+        "${"%.1f".format(Locale.ITALIAN, v)}g"
+    } else {
+        formatCompactGrams(v)
+    }
+
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        CompactMacroToken(dotColor = UgoSemanticColors.cho, label = "CHO", value = fmt(choG))
+        if (proteineG > 0.0 || showDecimals) {
+            CompactMacroToken(dotColor = UgoSemanticColors.protein, label = "P", value = fmt(proteineG))
+        }
+        CompactMacroToken(dotColor = UgoSemanticColors.fat, label = "G", value = fmt(grassiG))
+        if (glycemicLoad != null && glycemicLoad > 0.0) {
+            Text(
+                text = "GL ${"%.1f".format(Locale.ITALIAN, glycemicLoad)}",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CompactMacroToken(
+    dotColor: Color,
+    label: String,
+    value: String,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(6.dp)
+                .clip(CircleShape)
+                .background(dotColor),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
 @Composable
 fun MacroMetricTile(
     label: String,

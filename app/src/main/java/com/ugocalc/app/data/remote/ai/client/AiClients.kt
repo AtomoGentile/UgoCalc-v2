@@ -262,6 +262,116 @@ private fun selectPreferredTextBlock(textBlocks: List<String>): String {
         ?: textBlocks.last()
 }
 
+/**
+ * Estrae le fonti reali verificate restituite da Gemini / Vertex AI in
+ * `candidates[0].groundingMetadata.groundingChunks[].web` (`title` to `uri`).
+ */
+internal fun extractGeminiGroundingSources(
+    json: Json,
+    rawResponseBody: String,
+): List<Pair<String, String>> {
+    val root = runCatching { json.parseToJsonElement(rawResponseBody) as? JsonObject }.getOrNull()
+        ?: return emptyList()
+    val candidate = (root["candidates"] as? JsonArray)?.getOrNull(0) as? JsonObject
+        ?: return emptyList()
+    val chunks = ((candidate["groundingMetadata"] as? JsonObject)?.get("groundingChunks") as? JsonArray)
+        .orEmpty()
+    return chunks.mapNotNull { chunk ->
+        val web = (chunk as? JsonObject)?.get("web") as? JsonObject ?: return@mapNotNull null
+        val uri = (web["uri"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        if (uri.isEmpty()) return@mapNotNull null
+        val title = (web["title"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+        (title.ifBlank { uri }) to uri
+    }.distinctBy { it.second }
+}
+
+/**
+ * Se il modello con grounding lascia vuoti `fonte_url` o `fonte_nome` nel JSON generato,
+ * arricchisce in modo deterministico il payload con la prima fonte reale restituita dai metadati
+ * di grounding (Gemini `groundingMetadata` o OpenAI Responses `url_citation`).
+ */
+internal fun enrichResearchJsonWithGroundingSources(
+    json: Json,
+    text: String,
+    sources: List<Pair<String, String>>,
+): String {
+    if (sources.isEmpty()) return text
+    val (bestTitle, bestUrl) = sources.first()
+    val extracted = com.ugocalc.app.data.remote.ai.AiCallExecutor.extractJsonPayload(text)
+    val obj = runCatching { json.parseToJsonElement(extracted) as? JsonObject }.getOrNull()
+        ?: return text
+    val currentUrl = (obj["fonte_url"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+    val currentName = (obj["fonte_nome"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+    if (currentUrl.isNotBlank() && currentName.isNotBlank()) return text
+
+    val enriched = buildJsonObject {
+        obj.forEach { (key, value) ->
+            when {
+                key == "fonte_url" && currentUrl.isBlank() -> put("fonte_url", bestUrl)
+                key == "fonte_nome" && currentName.isBlank() -> put("fonte_nome", bestTitle)
+                else -> put(key, value)
+            }
+        }
+        if ("fonte_url" !in obj) put("fonte_url", bestUrl)
+        if ("fonte_nome" !in obj) put("fonte_nome", bestTitle)
+    }
+    return enriched.toString()
+}
+
+/**
+ * Estrae testo utile e citazioni web (`url_citation`) da una risposta OpenAI Responses API
+ * (`/v1/responses`) con tool `web_search`.
+ */
+internal fun extractOpenAiResponsesTextAndSources(
+    json: Json,
+    rawResponseBody: String,
+): Pair<String, List<Pair<String, String>>> {
+    val root = try {
+        json.parseToJsonElement(rawResponseBody) as? JsonObject
+    } catch (e: Exception) {
+        throw AiCallException("Risposta OpenAI Responses non valida (JSON malformato)", e)
+    } ?: throw AiCallException("Risposta OpenAI Responses non valida (JSON malformato)")
+
+    val textBlocks = mutableListOf<String>()
+    val sources = mutableListOf<Pair<String, String>>()
+
+    (root["output_text"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+        textBlocks += it
+    }
+
+    val outputItems = (root["output"] as? JsonArray).orEmpty()
+    for (item in outputItems) {
+        val itemObj = item as? JsonObject ?: continue
+        val contentArr = (itemObj["content"] as? JsonArray).orEmpty()
+        for (content in contentArr) {
+            val contentObj = content as? JsonObject ?: continue
+            val type = (contentObj["type"] as? JsonPrimitive)?.contentOrNull
+            if (type == "output_text" || type == "text") {
+                (contentObj["text"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }?.let {
+                    textBlocks += it
+                }
+                val annotations = (contentObj["annotations"] as? JsonArray).orEmpty()
+                for (ann in annotations) {
+                    val annObj = ann as? JsonObject ?: continue
+                    if ((annObj["type"] as? JsonPrimitive)?.contentOrNull == "url_citation") {
+                        val url = (annObj["url"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        val title = (annObj["title"] as? JsonPrimitive)?.contentOrNull?.trim().orEmpty()
+                        if (url.isNotBlank()) sources += (title.ifBlank { url }) to url
+                    }
+                }
+            }
+        }
+    }
+
+    if (textBlocks.isEmpty()) {
+        val status = (root["status"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
+        val detail = if (status != null) " (status: $status)" else ""
+        throw AiCallException("Risposta OpenAI Responses priva di contenuto testuale$detail.")
+    }
+
+    return selectPreferredTextBlock(textBlocks.distinct()) to sources.distinctBy { it.second }
+}
+
 /** Una singola immagine allegata a una chiamata AI (già codificata in base64). */
 data class ImagePart(val base64: String, val mimeType: String)
 
@@ -474,8 +584,30 @@ class OpenAiCompletionClient @Inject constructor(
     private fun extractText(rawResponseBody: String): String =
         extractOpenAiText(json, rawResponseBody, "OpenAI")
 
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String {
-        throw AiCallException("Ricerca online non disponibile: il client OpenAI non supporta la ricerca web.")
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+        val body = buildJsonObject {
+            put("model", modelId)
+            put("input", userText)
+            putJsonArray("tools") {
+                addJsonObject {
+                    put("type", "web_search")
+                }
+            }
+        }
+        val request = Request.Builder()
+            .url("https://api.openai.com/v1/responses")
+            .header("Authorization", "Bearer $apiKey")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        okHttpClient.newCall(request).execute().use { response ->
+            val bodyString = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw buildHttpErrorException("OpenAI (ricerca web)", response.code, bodyString, json)
+            }
+            val (text, sources) = extractOpenAiResponsesTextAndSources(json, bodyString)
+            enrichResearchJsonWithGroundingSources(json, text, sources)
+        }
     }
 }
 
@@ -1265,19 +1397,39 @@ class GeminiCompletionClient @Inject constructor(
      */
     override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent"
-        val request = Request.Builder()
-            .url(url)
-            .header("x-goog-api-key", apiKey)
-            .post(buildSearchRequestBody(userText).toString().toRequestBody("application/json".toMediaType()))
-            .build()
+        val isLegacy15 = modelId.lowercase().contains("gemini-1.5")
 
-        okHttpClient.newCall(request).execute().use { response ->
-            val bodyString = response.body?.string().orEmpty()
-            if (!response.isSuccessful) {
-                throw buildHttpErrorException("Gemini (ricerca online)", response.code, bodyString, json)
-            }
-            extractText(bodyString)
+        fun executeSearch(useLegacyRetrievalTool: Boolean): okhttp3.Response {
+            val request = Request.Builder()
+                .url(url)
+                .header("x-goog-api-key", apiKey)
+                .post(buildSearchRequestBody(userText, useLegacyRetrievalTool).toString().toRequestBody("application/json".toMediaType()))
+                .build()
+            return okHttpClient.newCall(request).execute()
         }
+
+        val (statusCode, bodyString) = executeSearch(useLegacyRetrievalTool = isLegacy15).use { response ->
+            response.code to response.body?.string().orEmpty()
+        }
+
+        val finalBody = if (statusCode in 200..299) {
+            bodyString
+        } else if (statusCode == 400 && !isLegacy15 && bodyString.contains("google_search", ignoreCase = true)) {
+            // Alcuni modelli meno recenti accettano solo google_search_retrieval.
+            executeSearch(useLegacyRetrievalTool = true).use { retryResponse ->
+                val retryBody = retryResponse.body?.string().orEmpty()
+                if (!retryResponse.isSuccessful) {
+                    throw buildHttpErrorException("Gemini (ricerca online)", retryResponse.code, retryBody, json)
+                }
+                retryBody
+            }
+        } else {
+            throw buildHttpErrorException("Gemini (ricerca online)", statusCode, bodyString, json)
+        }
+
+        val text = extractText(finalBody)
+        val sources = extractGeminiGroundingSources(json, finalBody)
+        enrichResearchJsonWithGroundingSources(json, text, sources)
     }
 
     /**
@@ -1285,9 +1437,9 @@ class GeminiCompletionClient @Inject constructor(
      * `generationConfig.responseMimeType = "application/json"`: l'API Gemini non permette di
      * combinare Grounding with Google Search con l'output JSON forzato. Ci si affida invece
      * all'istruzione "SOLO JSON" nel prompt (vedi PromptTemplates.onlineFoodResearchPrompt) e alla
-     * pulizia già esistente lato client (AiOrchestrator.stripMarkdownFences + decodeDto).
+     * pulizia già esistente lato client (AiCallExecutor.extractJsonPayload + decodeDto).
      */
-    private fun buildSearchRequestBody(userText: String): JsonObject = buildJsonObject {
+    private fun buildSearchRequestBody(userText: String, useLegacyRetrievalTool: Boolean = false): JsonObject = buildJsonObject {
         putJsonArray("contents") {
             addJsonObject {
                 put("role", "user")
@@ -1298,7 +1450,28 @@ class GeminiCompletionClient @Inject constructor(
         }
         putJsonArray("tools") {
             addJsonObject {
-                putJsonObject("google_search") {}
+                if (useLegacyRetrievalTool) {
+                    putJsonObject("google_search_retrieval") {}
+                } else {
+                    putJsonObject("google_search") {}
+                }
+            }
+        }
+        putJsonObject("generationConfig") {
+            put("temperature", 0.1)
+        }
+        putJsonArray("safetySettings") {
+            listOf(
+                "HARM_CATEGORY_HARASSMENT",
+                "HARM_CATEGORY_HATE_SPEECH",
+                "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                "HARM_CATEGORY_DANGEROUS_CONTENT",
+                "HARM_CATEGORY_CIVIC_INTEGRITY",
+            ).forEach { category ->
+                addJsonObject {
+                    put("category", category)
+                    put("threshold", "BLOCK_NONE")
+                }
             }
         }
     }
@@ -1388,6 +1561,55 @@ class VertexAiCompletionClient @Inject constructor(
     private fun extractText(rawResponseBody: String): String =
         extractGeminiText(json, rawResponseBody, "Vertex AI")
 
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String =
-        throw AiCallException("Ricerca online non supportata su Vertex AI (usare Gemini AI Studio per il grounding).")
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+        val (token, projectId, region) = parseCredentials(apiKey)
+        val url = "https://$region-aiplatform.googleapis.com/v1/projects/$projectId/locations/$region/publishers/google/models/$modelId:generateContent"
+        val body = buildJsonObject {
+            putJsonArray("contents") {
+                addJsonObject {
+                    put("role", "user")
+                    putJsonArray("parts") {
+                        addJsonObject { put("text", userText) }
+                    }
+                }
+            }
+            putJsonArray("tools") {
+                addJsonObject {
+                    putJsonObject("googleSearch") {}
+                }
+            }
+            putJsonObject("generationConfig") {
+                put("temperature", 0.1)
+            }
+            putJsonArray("safetySettings") {
+                listOf(
+                    "HARM_CATEGORY_HARASSMENT",
+                    "HARM_CATEGORY_HATE_SPEECH",
+                    "HARM_CATEGORY_SEXUALLY_EXPLICIT",
+                    "HARM_CATEGORY_DANGEROUS_CONTENT",
+                    "HARM_CATEGORY_CIVIC_INTEGRITY",
+                ).forEach { category ->
+                    addJsonObject {
+                        put("category", category)
+                        put("threshold", "BLOCK_NONE")
+                    }
+                }
+            }
+        }
+        val request = Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $token")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+
+        okHttpClient.newCall(request).execute().use { response ->
+            val bodyString = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                throw buildHttpErrorException("Vertex AI (ricerca online)", response.code, bodyString, json)
+            }
+            val text = extractText(bodyString)
+            val sources = extractGeminiGroundingSources(json, bodyString)
+            enrichResearchJsonWithGroundingSources(json, text, sources)
+        }
+    }
 }

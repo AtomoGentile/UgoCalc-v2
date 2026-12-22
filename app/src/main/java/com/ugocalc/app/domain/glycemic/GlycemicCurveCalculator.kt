@@ -32,11 +32,13 @@ object GlycemicCurveCalculator {
     private const val CURVE_STEP_MIN = 10
     private const val TIMELINE_STEP_MIN = 15
     private const val TIMELINE_PRE_MEAL_MIN = 15
-    private const val TIMELINE_MEAL_EFFECT_CUTOFF_NON_DIABETIC_MIN = 360.0
+    private const val TIMELINE_MEAL_EFFECT_CUTOFF_NON_DIABETIC_MIN = 480.0
     private const val T_FP_NON_DIABETIC_MIN = 175.0
     private const val RETURN_TO_BASELINE_TOLERANCE_MG_DL = 10.0
     private const val HYPO_THRESHOLD_MG_DL = 70.0
     private const val MIN_SIMULATED_GLUCOSE_MG_DL = 40.0
+    private const val EXTENDED_WAVE_SPREAD_MIN = 120.0
+    private const val EXTENDED_WAVE_STEPS = 5
 
     internal const val FPU_THRESHOLD = 0.5
     internal const val FPU_CHO_EQUIV_G_PER_FPU = 6.0
@@ -85,14 +87,31 @@ object GlycemicCurveCalculator {
             }
             val extendedDrop = if (activeBolus.extendedUnits > 0.0 && tMin > activeBolus.extendedDelayMinutes) {
                 activeBolus.extendedUnits * activeBolus.isfUsed *
-                    insulinCumulativeActionFraction(
-                        tMin - activeBolus.extendedDelayMinutes,
-                        activeBolus.insulinType,
+                    extendedWaveActionFraction(
+                        tMin = tMin,
+                        startMin = activeBolus.extendedDelayMinutes.toDouble(),
+                        insulinType = activeBolus.insulinType,
                     )
             } else {
                 0.0
             }
             return -(upfrontDrop + extendedDrop)
+        }
+
+        private fun extendedWaveActionFraction(
+            tMin: Double,
+            startMin: Double,
+            insulinType: InsulinType,
+        ): Double {
+            if (tMin <= startMin) return 0.0
+            var total = 0.0
+            for (i in 0 until EXTENDED_WAVE_STEPS) {
+                val delay = startMin + (EXTENDED_WAVE_SPREAD_MIN * i) / (EXTENDED_WAVE_STEPS - 1)
+                if (tMin > delay) {
+                    total += insulinCumulativeActionFraction(tMin - delay, insulinType)
+                }
+            }
+            return total / EXTENDED_WAVE_STEPS
         }
 
         fun netDeltaAt(tMin: Double): Double =
@@ -168,7 +187,11 @@ object GlycemicCurveCalculator {
         }
 
         val autoTotal = (choUnits + fpuUnits + correctionUnits).coerceAtLeast(0.0)
-        val extendedDelayMin = if (profile.insulinType == InsulinType.REGOLARE) 90 else 120
+        val extendedDelayMin = when (profile.insulinType) {
+            InsulinType.ULTRA_RAPIDA -> 105
+            InsulinType.RAPIDA -> 90
+            InsulinType.REGOLARE -> 75
+        }
 
         val manualUnits = bolusInput.manualUnits
         val totalUnits: Double
@@ -457,14 +480,15 @@ object GlycemicCurveCalculator {
                 bolusInput = bolusInput,
             )
             val csf = bolus.isfUsed / bolus.icrUsed
-            // Nei diabetici 100% dei CHO assorbiti entra in circolo: IG e grassi/proteine modulano la velocità (tau).
-            val tauBase = (56.0 - 0.38 * effectiveMealGi).coerceIn(18.0, 52.0)
-            val tauDelay = (0.55 * grassiG + 0.12 * proteineG).coerceIn(0.0, 42.0)
+            // Nei diabetici 100% dei CHO assorbiti entra in circolo: IG e grassi/proteine modulano la velocità (tau)
+            // in modo fisiologico senza ritardare artificialmente la curva fino al crollo pre-picco.
+            val tauBase = (42.0 - 0.25 * effectiveMealGi).coerceIn(18.0, 38.0)
+            val tauDelay = (0.30 * grassiG + 0.08 * proteineG).coerceIn(0.0, 26.0)
             val tauCho = tauBase + tauDelay
             val choAmp = totalChoG * csf
 
             val fpAmp = bolus.fpuChoEquivalentG * csf
-            val tauFp = (70.0 + 0.35 * grassiG).coerceIn(70.0, 95.0)
+            val tauFp = (62.0 + 0.32 * grassiG).coerceIn(62.0, 80.0)
 
             return WaveParams(
                 usesInsulinModel = true,

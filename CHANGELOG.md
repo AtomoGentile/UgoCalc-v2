@@ -2,6 +2,23 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.3] - 2026-12-22
+
+### Added & Changed
+- **Interfaccia più pulita e funzionale**:
+  - Home ridisegnata con top bar essenziale (wordmark + pillola singola `Casa`/`Ristorante` + ricerca), dock inferiore compatto a 1 tocco (**Foto AI**, **Manuale**, **Barcode**) e nota AI espandibile solo al bisogno.
+  - Barra di navigazione inferiore con etichette testuali leggibili e riepiloghi macro compatti (`CompactMacroSummaryRow`) in Home, Cronologia e Risultato Finale con azione inline *Cambia*.
+- **Misurazioni più accurate**:
+  - Nuovo `CookingBasisResolver` per distinguere automaticamente voci di tabella cotte vs crude/secche (priorità ai marcatori espliciti `(cotta)`/`(cruda)`), evitando doppie conversioni di resa su pasta/riso e carne/pesce cotti.
+  - Aggiornati densità, pesi unitari e `cookingYields` in `PhysicalData` (patatine, pizza, ravioli/tortellini, gnocchi, porzioni comuni); propagato `proteinePer100g` nel matching e bloccate sovrascritture su voci ad alta confidenza.
+- **Curva glicemica più affidabile**:
+  - Cutoff non diabetico esteso a 480 min, bolo esteso distribuito con onda graduale a 5 step su 120 min e costanti PK/PD ricalibrate per eliminare cali artificiali.
+  - Banda traslucida di variabilità (`±14%` IG noto, `±22%` stimato) e controlli secondari collassati di default.
+- **Ground search multi-provider funzionante**:
+  - Ranking intelligente dei modelli compatibili (`GEMINI` → `VERTEX_AI` → `ANTHROPIC` → `OPENAI_API`), supporto ricerca web su Vertex AI (`googleSearch`) e OpenAI Responses API (`web_search`), fallback `google_search_retrieval` per Gemini 1.5 e arricchimento automatico delle fonti reali (`groundingMetadata` / `url_citation`).
+  - Parser JSON resiliente alle citazioni inline (es. `[1]`), deserializzazione tollerante di `OnlineResearchReliability` e fallback automatico a OpenFoodFacts.
+- **Verifica firma APK rafforzata**: CI verifica obbligatoriamente la presenza del keystore persistente e lo SHA-256 del certificato anche su `main` oltre che sui tag `v*`.
+
 ## [1.0.0-beta.2] - 2026-12-08
 
 ### Added & Changed

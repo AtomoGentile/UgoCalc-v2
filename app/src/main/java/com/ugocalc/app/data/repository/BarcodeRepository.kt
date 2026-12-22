@@ -95,32 +95,47 @@ class BarcodeRepository @Inject constructor(
     }
 
     private suspend fun aiFallback(query: String): BarcodeLookupResult {
-        val model = AiModelCatalog.ALL.firstOrNull {
-            it.provider == AiProviderType.GEMINI && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
-        } ?: AiModelCatalog.ALL.firstOrNull {
-            it.provider == AiProviderType.ANTHROPIC && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
-        } ?: return BarcodeLookupResult.NotFound
-
-        return try {
-            val result = aiOrchestrator.runOnlineFoodResearch(model, query)
-            val cho = result.choPer100g
-            val grassi = result.grassiPer100g
-            if (result.haDatiUtilizzabili && cho != null && grassi != null) {
-                BarcodeLookupResult.Found(
-                    NormalizedFoodEntry(
-                        nome = result.alimento,
-                        choPer100g = cho,
-                        grassiPer100g = grassi,
-                        proteinePer100g = result.proteinePer100g ?: 0.0,
-                        indiceGlicemico = result.indiceGlicemico?.coerceIn(0, 100),
-                    ),
-                    "Ricerca AI",
-                )
-            } else {
-                BarcodeLookupResult.NotFound
+        val configuredProviders = buildSet {
+            AiProviderType.entries.forEach { provider ->
+                val configured = when (provider) {
+                    AiProviderType.VERTEX_AI -> !settingsRepository.getVertexAiProjectId().isNullOrBlank()
+                    else -> !settingsRepository.getApiKey(provider).isNullOrBlank()
+                }
+                if (configured) add(provider)
             }
-        } catch (e: AiCallException) {
-            BarcodeLookupResult.Error(e.message ?: "Ricerca non riuscita")
+        }
+        val candidates = AiModelCatalog.onlineSearchCandidates(
+            preferredModels = emptyList(),
+            configuredProviders = configuredProviders,
+        )
+        if (candidates.isEmpty()) return BarcodeLookupResult.NotFound
+
+        var lastError: String? = null
+        for (model in candidates) {
+            try {
+                val result = aiOrchestrator.runOnlineFoodResearch(model, query)
+                val cho = result.choPer100g
+                val grassi = result.grassiPer100g
+                if (result.haDatiUtilizzabili && cho != null && grassi != null) {
+                    return BarcodeLookupResult.Found(
+                        NormalizedFoodEntry(
+                            nome = result.alimento.ifBlank { query },
+                            choPer100g = cho,
+                            grassiPer100g = grassi,
+                            proteinePer100g = result.proteinePer100g ?: 0.0,
+                            indiceGlicemico = result.indiceGlicemico?.coerceIn(0, 100),
+                        ),
+                        result.fonteNome.ifBlank { "Ricerca AI (${model.displayName})" },
+                    )
+                }
+            } catch (e: AiCallException) {
+                lastError = e.message
+            }
+        }
+        return if (lastError != null) {
+            BarcodeLookupResult.Error(lastError)
+        } else {
+            BarcodeLookupResult.NotFound
         }
     }
 }

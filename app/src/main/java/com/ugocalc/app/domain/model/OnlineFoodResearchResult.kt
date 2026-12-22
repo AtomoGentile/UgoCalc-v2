@@ -1,7 +1,48 @@
 package com.ugocalc.app.domain.model
 
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.descriptors.PrimitiveKind
+import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
+import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
+import java.util.Locale
+
+/**
+ * Serializer tollerante per [OnlineResearchReliability]: i modelli con web search/grounding
+ * talvolta restituiscono `"SICURA"`, `"Buona"`, `"errore dati"` o valori inattesi anziché il
+ * letterale esatto minuscolo.
+ */
+object OnlineResearchReliabilitySerializer : KSerializer<OnlineResearchReliability> {
+    override val descriptor: SerialDescriptor =
+        PrimitiveSerialDescriptor("OnlineResearchReliability", PrimitiveKind.STRING)
+
+    override fun serialize(encoder: Encoder, value: OnlineResearchReliability) {
+        val wire = when (value) {
+            OnlineResearchReliability.SICURA -> "sicura"
+            OnlineResearchReliability.BUONA -> "buona"
+            OnlineResearchReliability.ERRORE_DATI -> "errore_dati"
+        }
+        encoder.encodeString(wire)
+    }
+
+    override fun deserialize(decoder: Decoder): OnlineResearchReliability {
+        val normalized = decoder.decodeString()
+            .trim()
+            .lowercase(Locale.ROOT)
+            .replace('-', '_')
+            .replace(' ', '_')
+        return when {
+            normalized == "sicura" || normalized.startsWith("alta") || normalized == "ufficiale" ->
+                OnlineResearchReliability.SICURA
+            normalized == "buona" || normalized.startsWith("media") || normalized == "affidabile" ->
+                OnlineResearchReliability.BUONA
+            else -> OnlineResearchReliability.ERRORE_DATI
+        }
+    }
+}
 
 /**
  * Livello di affidabilità del dato trovato dalla ricerca online (§Pezzo D, criterio esteso):
@@ -12,7 +53,7 @@ import kotlinx.serialization.Serializable
  *   Un contrasto tra una fonte di livello basso e un consenso di fonti di livello più alto NON
  *   conta come conflitto: vince il consenso del livello più alto.
  */
-@Serializable
+@Serializable(with = OnlineResearchReliabilitySerializer::class)
 enum class OnlineResearchReliability {
     @SerialName("sicura") SICURA,
     @SerialName("buona") BUONA,

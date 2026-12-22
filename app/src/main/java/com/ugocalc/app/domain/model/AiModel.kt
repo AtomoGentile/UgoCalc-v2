@@ -577,4 +577,102 @@ object AiModelCatalog {
             logoRes = logoRes,
         )
     }
+
+    /** Verifica se un modello è compatibile con la ricerca web / grounding lato provider. */
+    fun supportsOnlineSearch(model: AiModel): Boolean {
+        val lower = model.id.lowercase()
+        return when (model.provider) {
+            AiProviderType.GEMINI, AiProviderType.VERTEX_AI -> {
+                val unsupportedTokens = listOf(
+                    "gemma", "embedding", "imagen", "veo", "tts", "audio", "live",
+                    "learnlm", "robotics", "computer-use", "image", "aqa", "bison",
+                    "thinking-exp", "gemini-1.0",
+                )
+                "gemini" in lower && unsupportedTokens.none { it in lower }
+            }
+            AiProviderType.ANTHROPIC -> "claude" in lower || "sonnet" in lower || "opus" in lower || "haiku" in lower
+            AiProviderType.OPENAI_API -> {
+                val unsupportedTokens = listOf("whisper", "tts", "dall-e", "embedding", "moderation", "audio", "realtime")
+                unsupportedTokens.none { it in lower }
+            }
+            else -> false
+        }
+    }
+
+    /**
+     * Restituisce i migliori modelli candidati per la ricerca online (con fallback ordinato)
+     * tra tutti i provider configurati che supportano web search / Google Search grounding:
+     * Gemini AI Studio → Vertex AI → Anthropic → OpenAI Responses API.
+     */
+    fun onlineSearchCandidates(
+        preferredModels: List<AiModel>,
+        configuredProviders: Set<AiProviderType>,
+        allModels: List<AiModel> = ALL,
+        maxCandidates: Int = 4,
+    ): List<AiModel> {
+        val providerOrder = listOf(
+            AiProviderType.GEMINI,
+            AiProviderType.VERTEX_AI,
+            AiProviderType.ANTHROPIC,
+            AiProviderType.OPENAI_API,
+        )
+
+        val candidates = mutableListOf<AiModel>()
+        for (provider in providerOrder) {
+            if (provider !in configuredProviders) continue
+            val preferredForProvider = preferredModels.filter { it.provider == provider && supportsOnlineSearch(it) }
+            val catalogForProvider = allModels.filter { it.provider == provider && supportsOnlineSearch(it) }
+            val ranked = (preferredForProvider + catalogForProvider)
+                .distinctBy { it.uid }
+                .sortedWith(
+                    compareBy<AiModel> { if (it in preferredForProvider) 0 else 1 }
+                        .thenBy { searchModelRank(it) },
+                )
+            ranked.firstOrNull()?.let { candidates += it }
+            // Aggiungi un secondo modello Gemini di riserva diverso (es. flash vs pro) per errori 400/404/429 su un singolo ID.
+            if (provider == AiProviderType.GEMINI && ranked.size > 1) {
+                ranked.drop(1).firstOrNull { !it.id.equals(ranked.first().id, ignoreCase = true) }?.let { candidates += it }
+            }
+        }
+        return candidates.distinctBy { it.uid }.take(maxCandidates)
+    }
+
+    private fun searchModelRank(model: AiModel): Int {
+        val lower = model.id.lowercase()
+        return when (model.provider) {
+            AiProviderType.GEMINI, AiProviderType.VERTEX_AI -> when {
+                lower == "gemini-2.5-flash" -> 0
+                lower == "gemini-2.5-pro" -> 1
+                "2.5-flash" in lower && "lite" !in lower && "preview" !in lower -> 2
+                "2.0-flash" in lower && "lite" !in lower && "exp" !in lower -> 3
+                "3" in lower && "flash" in lower && "lite" !in lower -> 4
+                "2.5-pro" in lower && "preview" !in lower -> 5
+                "3" in lower && "pro" in lower -> 6
+                "2.5-flash" in lower && "lite" !in lower -> 7
+                "2.0-flash" in lower && "lite" !in lower -> 8
+                "flash" in lower && "lite" !in lower -> 9
+                "1.5-flash" in lower -> 10
+                "1.5-pro" in lower -> 11
+                "lite" in lower -> 20
+                else -> 15
+            }
+            AiProviderType.ANTHROPIC -> when {
+                "sonnet-4" in lower -> 0
+                "sonnet-3-7" in lower || "3-7-sonnet" in lower -> 1
+                "sonnet-3-5" in lower || "3-5-sonnet" in lower -> 2
+                "opus-4" in lower -> 3
+                "haiku-4" in lower -> 4
+                else -> 10
+            }
+            AiProviderType.OPENAI_API -> when {
+                lower == "gpt-4o" || lower == "gpt-4.1" -> 0
+                lower == "gpt-4o-mini" || lower == "gpt-4.1-mini" -> 1
+                "gpt-5" in lower && "mini" !in lower && "nano" !in lower -> 2
+                "gpt-5" in lower -> 3
+                "gpt-4o" in lower || "gpt-4.1" in lower -> 4
+                else -> 10
+            }
+            else -> 99
+        }
+    }
 }
