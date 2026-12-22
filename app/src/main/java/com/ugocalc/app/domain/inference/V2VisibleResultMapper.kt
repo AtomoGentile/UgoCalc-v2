@@ -1,5 +1,6 @@
 package com.ugocalc.app.domain.inference
 
+import com.ugocalc.app.domain.inference.m7.CookingBasisResolver
 import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.AnalysisTotals
 import com.ugocalc.app.domain.model.CalculatedFoodLine
@@ -20,10 +21,10 @@ import com.ugocalc.app.domain.model.VisionAnalysisResult
 fun PipelineOutcome.Verificato.toModelVisionSuccess(model: AiModel): ModelVisionOutcome.Success {
     val confidenzaGlobalePeso = computeWeightedAverageConfidence(stime)
     val alimenti = stime.map { stima ->
+        val entry = abbinamenti[stima.nome]
         RecognizedFood(
             nome = stima.nome,
-            // L'utente pesa a crudo: mostriamo pesoCrudoG come peso di riferimento.
-            pesoStimatoG = stima.pesoCrudoG,
+            pesoStimatoG = CookingBasisResolver.weightForEntry(stima, entry),
             commento = stima.catenaCalcolo.sintesi,
             ragionamento = stima.ragionamento,
             confidenza = Confidence.fromScore(stima.confidenza),
@@ -34,7 +35,7 @@ fun PipelineOutcome.Verificato.toModelVisionSuccess(model: AiModel): ModelVision
     val result = VisionAnalysisResult(
         alimenti = alimenti,
         ragionamento = sceneGraph.ragionamento,
-        confidenzaGlobale = Confidence.ALTO,
+        confidenzaGlobale = Confidence.fromScore(confidenzaGlobalePeso),
         confidenzaGlobalePeso = confidenzaGlobalePeso,
         fattoriIncertezza = verifica.flaggati.map { it.motivo },
         stimeCautelative = verifica.ambiguitaRisolta.map { it.nomeScelto },
@@ -44,16 +45,22 @@ fun PipelineOutcome.Verificato.toModelVisionSuccess(model: AiModel): ModelVision
 
 fun PipelineOutcome.Verificato.toAnalysisTotals(): AnalysisTotals {
     val lines = stime.map { stima ->
+        val entry = abbinamenti[stima.nome]
+        val pesoCoerente = CookingBasisResolver.weightForEntry(stima, entry)
+        val basisTag = when {
+            entry == null || stima.pesoG == stima.pesoCrudoG -> ""
+            CookingBasisResolver.isEntryCooked(entry) == true -> " · cotto"
+            else -> " · crudo"
+        }
         val recognizedFood = RecognizedFood(
             nome = stima.nome,
-            pesoStimatoG = stima.pesoCrudoG,
-            commento = stima.catenaCalcolo.sintesi,
+            pesoStimatoG = pesoCoerente,
+            commento = stima.catenaCalcolo.sintesi + basisTag,
             confidenza = Confidence.fromScore(stima.confidenza),
             confidenzaPeso = stima.confidenza,
             isTrascurabile = stima.strategia == com.ugocalc.app.domain.inference.model.EstimationStrategy.TRASCURABILE,
             usoDefaultFisico = stima.usoDefaultFisico,
         )
-        val entry = abbinamenti[stima.nome]
         val match = if (entry != null) {
             FoodMatch(
                 nomeRiconosciuto = stima.nome,

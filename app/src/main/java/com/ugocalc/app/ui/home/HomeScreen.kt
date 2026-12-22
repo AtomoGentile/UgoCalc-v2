@@ -30,7 +30,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -124,13 +123,13 @@ import com.ugocalc.app.domain.model.effortLabel
 import com.ugocalc.app.domain.model.supportedEfforts
 import com.ugocalc.app.ui.components.AddComboFavoriteDialog
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.EditorialCanvasShell
 import com.ugocalc.app.ui.components.EditorialSearchBarRow
 import com.ugocalc.app.ui.components.EditorialSectionLabel
 import com.ugocalc.app.ui.components.EditorialTopBar
-import com.ugocalc.app.ui.components.FloatingSplitPillActions
+import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FramelessListRow
-import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.MacroProgressRing
 import com.ugocalc.app.ui.components.ModelEffortBottomSheet
 import com.ugocalc.app.ui.components.ModelLogoBox
@@ -345,7 +344,7 @@ fun HomeScreen(
                         .imePadding()
                         .navigationBarsPadding()
                         .padding(horizontal = 16.dp)
-                        .padding(top = 18.dp, bottom = 82.dp),
+                        .padding(top = 12.dp, bottom = 84.dp),
                 ) {
                     HomeChatComposerCard(
                         uiState = uiState,
@@ -357,10 +356,6 @@ fun HomeScreen(
                         onPromptNoteChange = viewModel::setPromptNote,
                         onManualClick = onLaunchManual,
                         onBarcodeClick = onLaunchBarcode,
-                        onAddFavoriteClick = {
-                            quickActionsExpanded = false
-                            showAddFavoriteDialog = true
-                        },
                         onOpenModelPicker = { openSheetOrGuard(ModelSheetPage.MODEL) },
                         onOpenEffortPicker = { openSheetOrGuard(ModelSheetPage.EFFORT) },
                         onPhotoAiClick = onLaunchPhotoAi,
@@ -402,7 +397,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                        contentPadding = PaddingValues(top = 18.dp, bottom = navBarBottom + 244.dp),
+                        contentPadding = PaddingValues(top = 18.dp, bottom = navBarBottom + 178.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
                         if (shouldShowHomeBanner(uiState)) {
@@ -430,7 +425,7 @@ fun HomeScreen(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
-                        contentPadding = PaddingValues(top = 18.dp, bottom = navBarBottom + 244.dp),
+                        contentPadding = PaddingValues(top = 18.dp, bottom = navBarBottom + 178.dp),
                         verticalArrangement = Arrangement.spacedBy(18.dp),
                     ) {
                         if (uiState.favoritesEnabled) {
@@ -455,8 +450,8 @@ fun HomeScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = navBarBottom + 256.dp),
-                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = navBarBottom + 188.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     if (shouldShowHomeBanner(uiState)) {
                         item(key = "status_banner") {
@@ -660,91 +655,83 @@ private fun HomeEditorialTopBar(
 
     EditorialTopBar(
         leading = {
-            Surface(
-                modifier = Modifier.size(42.dp),
-                shape = CircleShape,
-                color = if (isDark) {
-                    MaterialTheme.colorScheme.surfaceContainerLow
-                } else {
-                    MaterialTheme.colorScheme.surfaceContainerLowest
-                },
-                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
-                shadowElevation = if (isDark) 0.dp else 2.dp,
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
-                    Image(
-                        painter = painterResource(id = R.drawable.ugocalc_logo),
-                        contentDescription = "UgoCalc",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape),
-                    )
-                }
-            }
-        },
-        center = {
-            AnimatedContent(
-                targetState = sessionMode,
-                transitionSpec = {
-                    (fadeIn(tween(200)) + scaleIn(
-                        initialScale = 0.88f,
-                        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-                    )) togetherWith (fadeOut(tween(140)) + scaleOut(targetScale = 0.90f, animationSpec = tween(140)))
-                },
-                label = "home_mode_caption",
-            ) { mode ->
-                val interaction = remember { MutableInteractionSource() }
-                Row(
+                Image(
+                    painter = painterResource(id = R.drawable.ugocalc_logo),
+                    contentDescription = "UgoCalc",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .animatedPressScale(interaction, pressedScale = 0.94f)
-                        .clip(RoundedCornerShape(50))
-                        .clickable(interactionSource = interaction, indication = null, onClick = onToggleMode)
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primary),
-                    )
-                    Text(
-                        text = if (mode == SessionMode.RISTORANTE) "Ristorante" else "Casa",
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                    )
-                }
+                        .size(30.dp)
+                        .clip(CircleShape),
+                )
+                Text(
+                    text = "UgoCalc",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
             }
         },
         trailing = {
-            FloatingSplitPillActions(
-                leftIcon = Icons.Rounded.Search,
-                leftDescription = "Cerca pasti e preferiti",
-                onLeftClick = onOpenSearch,
-                rightIcon = if (isRistorante) Icons.Rounded.Restaurant else Icons.Rounded.Home,
-                rightDescription = if (isRistorante) {
-                    "Modalità Ristorante attiva, tocca per passare a Casa"
-                } else {
-                    "Modalità Casa attiva, tocca per passare a Ristorante"
-                },
-                onRightClick = onToggleMode,
-                rightActive = true,
-                activeColor = MaterialTheme.colorScheme.primary,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val modeInteraction = remember { MutableInteractionSource() }
+                Surface(
+                    onClick = onToggleMode,
+                    interactionSource = modeInteraction,
+                    modifier = Modifier
+                        .height(38.dp)
+                        .animatedPressScale(modeInteraction, pressedScale = 0.94f),
+                    shape = RoundedCornerShape(50),
+                    color = if (isDark) {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLowest
+                    },
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                    shadowElevation = if (isDark) 0.dp else 1.5.dp,
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (isRistorante) Icons.Rounded.Restaurant else Icons.Rounded.Home,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            text = if (isRistorante) "Ristorante" else "Casa",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                        )
+                    }
+                }
+                FloatingCircleIconButton(
+                    icon = Icons.Rounded.Search,
+                    contentDescription = "Cerca pasti e preferiti",
+                    onClick = onOpenSearch,
+                    size = 38.dp,
+                    iconSize = 19.dp,
+                )
+            }
         },
     )
 }
 
 /**
- * Vera card Composer stile Claude flottante sopra la pillola di navigazione:
- * - Riga superiore: campo chat reale per aggiungere note al prompt Vision AI (V1 e V2)
- * - Riga inferiore: `+` animato (apre azioni rapide Manuale / Barcode / Preferito),
- *   chip Modello (apre scelta singola/multi-modello), chip Effort reale del modello,
- *   e CTA circolare primario Foto AI che avvia esattamente i modelli mostrati + la nota chat.
+ * Dock compatto ed essenziale in Home (sostituisce il vecchio composer ingombrante):
+ * - Riga superiore sottile: pillola Modello/Effort + pillola "Nota AI" (che apre il campo testo solo al bisogno).
+ * - Riga azioni principali a un solo tocco: Foto AI (primario), Manuale, Barcode.
  */
 @Composable
 private fun HomeChatComposerCard(
@@ -754,7 +741,6 @@ private fun HomeChatComposerCard(
     onPromptNoteChange: (String) -> Unit,
     onManualClick: () -> Unit,
     onBarcodeClick: () -> Unit,
-    onAddFavoriteClick: () -> Unit,
     onOpenModelPicker: () -> Unit,
     onOpenEffortPicker: () -> Unit,
     onPhotoAiClick: () -> Unit,
@@ -762,6 +748,7 @@ private fun HomeChatComposerCard(
 ) {
     val isDark = isDarkSurfaceTheme()
     var isFocused by remember { mutableStateOf(false) }
+    val showNoteField = quickActionsExpanded || isFocused
 
     val activeModels = uiState.activeModels
     val primaryModel: AiModel? = activeModels.firstOrNull()
@@ -784,26 +771,10 @@ private fun HomeChatComposerCard(
         !uiState.isOnline -> "Offline"
         activeModels.size > 1 -> "${activeModels.size} modelli"
         primaryModel != null -> primaryModel.displayName
-        else -> "Scegli modello"
+        else -> "Modello"
     }
 
-    val borderColor by animateColorAsState(
-        targetValue = when {
-            isFocused || uiState.promptNote.isNotBlank() -> MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
-            isDark -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.72f)
-            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.90f)
-        },
-        animationSpec = tween(180),
-        label = "composer_border",
-    )
-    val plusRotation by animateFloatAsState(
-        targetValue = if (quickActionsExpanded) 45f else 0f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "plus_rotation",
-    )
+    val hasNote = uiState.promptNote.isNotBlank()
 
     Column(
         modifier = modifier
@@ -816,78 +787,37 @@ private fun HomeChatComposerCard(
             ),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Vassoio azioni rapide animato sopra il composer (+ -> Manuale / Barcode / Preferito)
+        // Campo nota opzionale: occupa spazio SOLO quando l'utente tocca "Nota"
         AnimatedVisibility(
-            visible = quickActionsExpanded,
-            enter = fadeIn(tween(150)) + slideInVertically(
-                animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
-            ) { it / 2 } + expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy)),
-            exit = fadeOut(tween(120)) + slideOutVertically(tween(130)) { it / 2 } + shrinkVertically(tween(140)),
+            visible = showNoteField,
+            enter = fadeIn(tween(140)) + expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy)),
+            exit = fadeOut(tween(110)) + shrinkVertically(tween(130)),
         ) {
-            Row(
+            Surface(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = if (isDark) {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLowest
+                },
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.45f),
+                ),
+                shadowElevation = if (isDark) 2.dp else 4.dp,
             ) {
-                ComposerQuickActionPill(
-                    icon = Icons.Rounded.EditNote,
-                    label = "Manuale",
-                    accent = MaterialTheme.colorScheme.primary,
-                    onClick = onManualClick,
-                    modifier = Modifier.weight(1f),
-                )
-                ComposerQuickActionPill(
-                    icon = Icons.Rounded.QrCodeScanner,
-                    label = "Barcode",
-                    accent = MaterialTheme.colorScheme.secondary,
-                    onClick = onBarcodeClick,
-                    modifier = Modifier.weight(1f),
-                )
-                ComposerQuickActionPill(
-                    icon = Icons.Rounded.StarOutline,
-                    label = "Preferito",
-                    accent = MaterialTheme.colorScheme.tertiary,
-                    onClick = onAddFavoriteClick,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-
-        // Card Composer principale
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(26.dp),
-            color = if (isDark) {
-                MaterialTheme.colorScheme.surfaceContainerLow
-            } else {
-                MaterialTheme.colorScheme.surfaceContainerLowest
-            },
-            border = BorderStroke(if (isFocused) 1.25.dp else 0.9.dp, borderColor),
-            shadowElevation = if (isDark) 4.dp else 8.dp,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 12.dp, top = 14.dp, bottom = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
-            ) {
-                // Riga 1: vero campo chat spazioso in alto per arricchire il prompt Vision AI
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 38.dp)
-                        .padding(horizontal = 2.dp),
-                    verticalAlignment = Alignment.Top,
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(top = 2.dp),
-                        contentAlignment = Alignment.TopStart,
-                    ) {
+                    Box(modifier = Modifier.weight(1f)) {
                         if (uiState.promptNote.isEmpty()) {
                             Text(
-                                text = "Note sul piatto per l'AI (es. integrale, poco olio)…",
+                                text = "Nota per l'AI (es. integrale, poco olio)…",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f),
                                 maxLines = 1,
@@ -907,190 +837,207 @@ private fun HomeChatComposerCard(
                                 .onFocusChanged { isFocused = it.isFocused },
                         )
                     }
-
-                    AnimatedVisibility(
-                        visible = uiState.promptNote.isNotEmpty(),
-                        enter = fadeIn(tween(120)) + scaleIn(initialScale = 0.8f),
-                        exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.8f),
-                    ) {
-                        Surface(
-                            onClick = { onPromptNoteChange("") },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.surfaceContainer,
-                            modifier = Modifier.size(24.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Cancella nota prompt",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(14.dp),
-                                )
-                            }
-                        }
-                    }
-                }
-
-                // Riga 2: controlli stile Claude (`+`, chip Modello, chip Effort reale, CTA Foto AI)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                    val plusInteraction = remember { MutableInteractionSource() }
-                    Surface(
-                        onClick = onToggleQuickActions,
-                        interactionSource = plusInteraction,
-                        modifier = Modifier
-                            .size(36.dp)
-                            .animatedPressScale(plusInteraction, pressedScale = 0.88f),
-                        shape = CircleShape,
-                        color = if (quickActionsExpanded) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainer
-                        },
-                        contentColor = if (quickActionsExpanded) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Azioni rapide: Manuale, Barcode, Preferito",
-                                modifier = Modifier
-                                    .size(20.dp)
-                                    .graphicsLayer { rotationZ = plusRotation },
-                            )
-                        }
-                    }
-
-                    // Gruppo sinistro/centrale: chip Modello + chip Effort reale affiancati senza sprechi di spazio
-                    Row(
-                        modifier = Modifier.weight(1f),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        val modelInteraction = remember { MutableInteractionSource() }
-                        Surface(
-                            onClick = onOpenModelPicker,
-                            interactionSource = modelInteraction,
-                            shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surfaceContainer,
+                    if (hasNote) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Cancella nota",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier
-                                .weight(1f, fill = false)
-                                .animatedPressScale(modelInteraction, pressedScale = 0.95f),
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            ) {
-                                if (primaryModel?.logoRes != null && activeModels.size == 1 && uiState.hasAnyAiKey) {
-                                    Surface(
-                                        modifier = Modifier.size(16.dp),
-                                        shape = CircleShape,
-                                        color = Color.White,
-                                    ) {
-                                        ModelLogoBox(
-                                            logoRes = primaryModel.logoRes,
-                                            displayName = primaryModel.displayName,
-                                            subtitle = primaryModel.subtitle,
-                                            modifier = Modifier.padding(2.dp),
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = modelChipLabel,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Icon(
-                                    imageVector = Icons.Rounded.KeyboardArrowDown,
-                                    contentDescription = "Seleziona modello",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                            }
-                        }
-
-                        // Chip Effort reale (visibile solo se il modello scelto supporta effort!)
-                        AnimatedVisibility(
-                            visible = realEffortLabel != null && uiState.hasAnyAiKey && uiState.isOnline,
-                            enter = fadeIn(tween(160)) + expandHorizontally(spring(stiffness = Spring.StiffnessMedium)),
-                            exit = fadeOut(tween(120)) + shrinkHorizontally(tween(120)),
-                        ) {
-                            val effortInteraction = remember { MutableInteractionSource() }
-                            Surface(
-                                onClick = onOpenEffortPicker,
-                                interactionSource = effortInteraction,
-                                shape = RoundedCornerShape(50),
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                modifier = Modifier.animatedPressScale(effortInteraction, pressedScale = 0.94f),
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    Text(
-                                        text = realEffortLabel.orEmpty(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = "Regola effort",
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(14.dp),
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // CTA circolare primario Foto AI (con pallino se è presente una nota nel prompt!)
-                    val cameraInteraction = remember { MutableInteractionSource() }
-                    Box(contentAlignment = Alignment.TopEnd) {
-                        Surface(
-                            onClick = onPhotoAiClick,
-                            interactionSource = cameraInteraction,
-                            modifier = Modifier
-                                .size(40.dp)
-                                .animatedPressScale(cameraInteraction, pressedScale = 0.89f),
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                            shadowElevation = if (isDark) 0.dp else 3.dp,
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PhotoCamera,
-                                    contentDescription = "Analizza piatto con Foto AI",
-                                    modifier = Modifier.size(20.dp),
-                                )
-                            }
-                        }
-                        if (uiState.promptNote.isNotBlank()) {
-                            Box(
-                                modifier = Modifier
-                                    .offset(x = 1.dp, y = (-1).dp)
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(MaterialTheme.colorScheme.secondary),
-                            )
-                        }
+                                .size(20.dp)
+                                .clip(CircleShape)
+                                .clickable { onPromptNoteChange("") },
+                        )
                     }
                 }
             }
+        }
+
+        // Riga 1 sottile: Modello + Effort + Nota opzionale
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            val modelInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onOpenModelPicker,
+                interactionSource = modelInteraction,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .animatedPressScale(modelInteraction, pressedScale = 0.96f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                    if (primaryModel?.logoRes != null && activeModels.size == 1 && uiState.hasAnyAiKey) {
+                        Surface(
+                            modifier = Modifier.size(15.dp),
+                            shape = CircleShape,
+                            color = Color.White,
+                        ) {
+                            ModelLogoBox(
+                                logoRes = primaryModel.logoRes,
+                                displayName = primaryModel.displayName,
+                                subtitle = primaryModel.subtitle,
+                                modifier = Modifier.padding(2.dp),
+                            )
+                        }
+                    }
+                    Text(
+                        text = modelChipLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Seleziona modello",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(15.dp),
+                    )
+                }
+            }
+
+            if (realEffortLabel != null && uiState.hasAnyAiKey && uiState.isOnline) {
+                val effortInteraction = remember { MutableInteractionSource() }
+                Surface(
+                    onClick = onOpenEffortPicker,
+                    interactionSource = effortInteraction,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    modifier = Modifier.animatedPressScale(effortInteraction, pressedScale = 0.95f),
+                ) {
+                    Text(
+                        text = realEffortLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.weight(1f))
+
+            val noteInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onToggleQuickActions,
+                interactionSource = noteInteraction,
+                shape = RoundedCornerShape(50),
+                color = if (hasNote || showNoteField) {
+                    MaterialTheme.colorScheme.primaryContainer
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                },
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = if (hasNote || showNoteField) {
+                        MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+                    } else {
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                    },
+                ),
+                modifier = Modifier.animatedPressScale(noteInteraction, pressedScale = 0.95f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.EditNote,
+                        contentDescription = null,
+                        tint = if (hasNote || showNoteField) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.size(15.dp),
+                    )
+                    Text(
+                        text = if (hasNote) "Nota ✓" else "Nota",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = if (hasNote || showNoteField) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                    )
+                }
+            }
+        }
+
+        // Riga 2: Azioni principali dirette a 1 tocco (Foto AI, Manuale, Barcode)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val photoInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onPhotoAiClick,
+                interactionSource = photoInteraction,
+                shape = RoundedCornerShape(24.dp),
+                color = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                shadowElevation = if (isDark) 2.dp else 5.dp,
+                modifier = Modifier
+                    .weight(1.18f)
+                    .height(48.dp)
+                    .animatedPressScale(photoInteraction, pressedScale = 0.96f),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.PhotoCamera,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Foto AI",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+
+            ComposerQuickActionPill(
+                icon = Icons.Rounded.EditNote,
+                label = "Manuale",
+                accent = MaterialTheme.colorScheme.onSurface,
+                onClick = onManualClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            )
+
+            ComposerQuickActionPill(
+                icon = Icons.Rounded.QrCodeScanner,
+                label = "Barcode",
+                accent = MaterialTheme.colorScheme.onSurface,
+                onClick = onBarcodeClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+            )
         }
     }
 }
@@ -1119,7 +1066,9 @@ private fun ComposerQuickActionPill(
         shadowElevation = if (isDark) 2.dp else 4.dp,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxHeight()
+                .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -1127,9 +1076,9 @@ private fun ComposerQuickActionPill(
                 imageVector = icon,
                 contentDescription = null,
                 tint = accent,
-                modifier = Modifier.size(17.dp),
+                modifier = Modifier.size(16.dp),
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(4.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
@@ -1137,6 +1086,7 @@ private fun ComposerQuickActionPill(
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
                 softWrap = false,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1315,13 +1265,13 @@ private fun TodayNutritionCard(
                 grassiG = grassiG,
                 proteineG = proteineG,
                 estimatedKcal = estimatedKcal,
-                size = 86.dp,
-                strokeWidth = 9.dp,
+                size = 76.dp,
+                strokeWidth = 8.dp,
             )
 
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1330,64 +1280,30 @@ private fun TodayNutritionCard(
                 ) {
                     Text(
                         text = "Oggi",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
                         text = if (mealsCount == 1) "1 pasto" else "$mealsCount pasti",
-                        style = MaterialTheme.typography.labelMedium,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    MacroPill(
-                        label = "CHO",
-                        value = formatCompactGrams(choG),
-                        containerColor = UgoSemanticColors.choContainer,
-                        contentColor = UgoSemanticColors.onChoContainer,
-                        compact = true,
-                    )
-                    MacroPill(
-                        label = "Prot",
-                        value = formatCompactGrams(proteineG),
-                        containerColor = UgoSemanticColors.proteinContainer,
-                        contentColor = UgoSemanticColors.onProteinContainer,
-                        compact = true,
-                    )
-                    MacroPill(
-                        label = "Grassi",
-                        value = formatCompactGrams(grassiG),
-                        containerColor = UgoSemanticColors.fatContainer,
-                        contentColor = UgoSemanticColors.onFatContainer,
-                        compact = true,
-                    )
-                }
+                Text(
+                    text = "${formatCompactGrams(choG)} CHO",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
 
-                if (glycemicLoad > 0.0) {
-                    val glLevel = GlycemicCurveCalculator.classifyGlycemicLoad(glycemicLoad)
-                    val (glBg, glFg) = when (glLevel) {
-                        GlycemicLoadLevel.BASSO -> UgoSemanticColors.successContainer to UgoSemanticColors.onSuccessContainer
-                        GlycemicLoadLevel.MEDIO -> UgoSemanticColors.warningContainer to UgoSemanticColors.onWarningContainer
-                        GlycemicLoadLevel.ALTO -> MaterialTheme.colorScheme.errorContainer to MaterialTheme.colorScheme.onErrorContainer
-                    }
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = glBg,
-                    ) {
-                        Text(
-                            text = "Carico glicemico ${"%.1f".format(Locale.ITALIAN, glycemicLoad)}",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = glFg,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-                        )
-                    }
-                }
+                CompactMacroSummaryRow(
+                    choG = choG,
+                    proteineG = proteineG,
+                    grassiG = grassiG,
+                    glycemicLoad = glycemicLoad.takeIf { it > 0.0 },
+                )
             }
         }
     }
@@ -1517,50 +1433,32 @@ private fun FavoriteQuickCard(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f)),
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(13.dp)) {
             Text(
                 text = favorite.label,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Spacer(modifier = Modifier.height(8.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                MacroPill(
-                    label = "CHO",
-                    value = formatCompactGrams(favorite.choG),
-                    containerColor = UgoSemanticColors.choContainer,
-                    contentColor = UgoSemanticColors.onChoContainer,
-                    compact = true,
-                )
-                if (favorite.proteineG > 0.0) {
-                    MacroPill(
-                        label = "P",
-                        value = formatCompactGrams(favorite.proteineG),
-                        containerColor = UgoSemanticColors.proteinContainer,
-                        contentColor = UgoSemanticColors.onProteinContainer,
-                        compact = true,
-                    )
-                }
-                MacroPill(
-                    label = "G",
-                    value = formatCompactGrams(favorite.grassiG),
-                    containerColor = UgoSemanticColors.fatContainer,
-                    contentColor = UgoSemanticColors.onFatContainer,
-                    compact = true,
-                )
-            }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = when {
-                    favorite.comboGrams != null -> "${favorite.comboGrams.toInt()}g · rapido"
-                    favorite.isPerHundredGrams -> "per 100g · scegli peso"
-                    else -> "da cronologia"
+                text = "${formatCompactGrams(favorite.choG)} CHO",
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+                color = UgoSemanticColors.cho,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = buildString {
+                    when {
+                        favorite.comboGrams != null -> append("${favorite.comboGrams.toInt()}g")
+                        favorite.isPerHundredGrams -> append("per 100g")
+                        else -> append("storico")
+                    }
+                    if (favorite.proteineG > 0.0) append(" · P ${formatCompactGrams(favorite.proteineG)}")
+                    append(" · G ${formatCompactGrams(favorite.grassiG)}")
                 },
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1654,7 +1552,7 @@ private fun RecentMealEditorialRow(
         leading = {
             Box(
                 modifier = Modifier
-                    .size(34.dp)
+                    .size(32.dp)
                     .clip(CircleShape)
                     .background(MaterialTheme.colorScheme.surfaceContainerLow),
                 contentAlignment = Alignment.Center,
@@ -1663,14 +1561,14 @@ private fun RecentMealEditorialRow(
                     imageVector = if (isRistorante) Icons.Rounded.Restaurant else Icons.Rounded.Home,
                     contentDescription = if (isRistorante) "Ristorante" else "Casa",
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(17.dp),
+                    modifier = Modifier.size(16.dp),
                 )
             }
         },
         trailing = {
-            Column(
-                horizontalAlignment = Alignment.End,
-                verticalArrangement = Arrangement.spacedBy(5.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
                     text = compactTime,
@@ -1681,29 +1579,18 @@ private fun RecentMealEditorialRow(
                 Surface(
                     onClick = onRepeatClick,
                     interactionSource = repeatInteraction,
-                    modifier = Modifier.animatedPressScale(repeatInteraction, pressedScale = 0.92f),
-                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .size(32.dp)
+                        .animatedPressScale(repeatInteraction, pressedScale = 0.90f),
+                    shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                    ) {
+                    Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Rounded.Replay,
                             contentDescription = "Ripeti pasto",
                             tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(12.dp),
-                        )
-                        Text(
-                            text = "Ripeti",
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            softWrap = false,
+                            modifier = Modifier.size(16.dp),
                         )
                     }
                 }
@@ -1718,44 +1605,13 @@ private fun RecentMealEditorialRow(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            modifier = Modifier.padding(top = 2.dp),
-        ) {
-            MacroPill(
-                label = "CHO",
-                value = formatCompactGrams(meal.totalChoG),
-                containerColor = UgoSemanticColors.choContainer,
-                contentColor = UgoSemanticColors.onChoContainer,
-                compact = true,
-            )
-            if (meal.totalProteineG > 0.0) {
-                MacroPill(
-                    label = "P",
-                    value = formatCompactGrams(meal.totalProteineG),
-                    containerColor = UgoSemanticColors.proteinContainer,
-                    contentColor = UgoSemanticColors.onProteinContainer,
-                    compact = true,
-                )
-            }
-            MacroPill(
-                label = "G",
-                value = formatCompactGrams(meal.totalGrassiG),
-                containerColor = UgoSemanticColors.fatContainer,
-                contentColor = UgoSemanticColors.onFatContainer,
-                compact = true,
-            )
-            if (meal.glycemicLoad > 0.0) {
-                MacroPill(
-                    label = "GL",
-                    value = "%.1f".format(Locale.ITALIAN, meal.glycemicLoad),
-                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    compact = true,
-                )
-            }
-        }
+        CompactMacroSummaryRow(
+            choG = meal.totalChoG,
+            proteineG = meal.totalProteineG,
+            grassiG = meal.totalGrassiG,
+            glycemicLoad = meal.glycemicLoad.takeIf { it > 0.0 },
+            modifier = Modifier.padding(top = 3.dp),
+        )
     }
 }
 

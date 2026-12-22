@@ -627,14 +627,14 @@ private fun UgoBottomNavigationBar(
             .navigationBarsPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        // Barra inferiore a PILLOLA FLOTTANTE staccata dai bordi su overlay trasparente,
-        // con pillola attiva elastica, scrub orizzontale e tooltip scuro flottante.
+        // Barra inferiore a PILLOLA FLOTTANTE con icona + etichetta chiara,
+        // pillola attiva elastica e scrub orizzontale con feedback tattile.
         Surface(
             modifier = Modifier
-                .padding(horizontal = 30.dp, vertical = 10.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
                 .fillMaxWidth()
-                .height(58.dp),
-            shape = RoundedCornerShape(50),
+                .height(64.dp),
+            shape = RoundedCornerShape(32.dp),
             color = containerColor,
             shadowElevation = if (isDark) 6.dp else 10.dp,
             tonalElevation = 0.dp,
@@ -646,7 +646,7 @@ private fun UgoBottomNavigationBar(
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 6.dp, vertical = 5.dp)
                     .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
                     .pointerInput(selectedIndex) {
                         detectHorizontalDragGestures(
@@ -676,8 +676,8 @@ private fun UgoBottomNavigationBar(
                     },
             ) {
                 val slotWidth = maxWidth / TOP_LEVEL_DESTINATIONS.size
-                val pillWidth = (slotWidth - 8.dp).coerceIn(48.dp, 68.dp)
-                val pillHeight = 44.dp
+                val pillWidth = (slotWidth - 4.dp).coerceIn(58.dp, 88.dp)
+                val pillHeight = 52.dp
                 val pillTargetX = slotWidth * displayedIndex + (slotWidth - pillWidth) / 2
                 val animatedPillX by animateDpAsState(
                     targetValue = pillTargetX,
@@ -688,13 +688,13 @@ private fun UgoBottomNavigationBar(
                     label = "bottom_bar_pill_x",
                 )
 
-                // Pillola elastica scorrevole dietro l'icona selezionata / trascinata
+                // Pillola elastica scorrevole dietro il tab selezionato / trascinato
                 Box(
                     modifier = Modifier
                         .offset(x = animatedPillX)
                         .align(Alignment.CenterStart)
                         .size(width = pillWidth, height = pillHeight)
-                        .clip(RoundedCornerShape(50))
+                        .clip(RoundedCornerShape(26.dp))
                         .background(pillColor),
                 )
 
@@ -704,19 +704,19 @@ private fun UgoBottomNavigationBar(
                 ) {
                     TOP_LEVEL_DESTINATIONS.forEachIndexed { index, destination ->
                         val isActive = index == displayedIndex
-                        val iconTint by animateColorAsState(
+                        val contentTint by animateColorAsState(
                             targetValue = if (isActive) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                             },
                             animationSpec = tween(160),
                             label = "nav_icon_${destination.route}",
                         )
                         val iconScale by animateFloatAsState(
                             targetValue = when {
-                                isActive && isScrubbing -> 1.18f
-                                isActive -> 1.06f
+                                isActive && isScrubbing -> 1.12f
+                                isActive -> 1.04f
                                 else -> 0.96f
                             },
                             animationSpec = spring(
@@ -727,7 +727,7 @@ private fun UgoBottomNavigationBar(
                         )
                         val interactionSource = remember { MutableInteractionSource() }
 
-                        Box(
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
@@ -745,15 +745,16 @@ private fun UgoBottomNavigationBar(
                                     }
                                     onSelectRoute(destination.route)
                                 },
-                            contentAlignment = Alignment.Center,
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
                         ) {
                             Box(contentAlignment = Alignment.TopEnd) {
                                 Icon(
                                     imageVector = destination.icon,
-                                    contentDescription = destination.label,
-                                    tint = iconTint,
+                                    contentDescription = null,
+                                    tint = contentTint,
                                     modifier = Modifier
-                                        .size(23.dp)
+                                        .size(21.dp)
                                         .graphicsLayer {
                                             scaleX = iconScale
                                             scaleY = iconScale
@@ -769,6 +770,15 @@ private fun UgoBottomNavigationBar(
                                     )
                                 }
                             }
+                            Text(
+                                text = destination.label,
+                                fontSize = 10.sp,
+                                lineHeight = 12.sp,
+                                fontWeight = if (isActive) FontWeight.SemiBold else FontWeight.Medium,
+                                color = contentTint,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                         }
                     }
                 }
@@ -800,7 +810,7 @@ private fun UgoBottomNavigationBar(
                 slideOutVertically(tween(120)) { it / 3 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 78.dp)
+                .padding(bottom = 84.dp)
                 .offset { IntOffset(animatedTooltipOffsetX.roundToInt(), 0) },
         ) {
             Surface(

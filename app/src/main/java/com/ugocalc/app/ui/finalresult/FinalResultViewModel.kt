@@ -495,61 +495,79 @@ class FinalResultViewModel @Inject constructor(
         val selected = sessionStore.session.value.selectedModels
 
         viewModelScope.launch {
-            val aiSearchModel =
-                selected.firstOrNull {
-                    it.provider == AiProviderType.GEMINI && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
+            val configuredProviders = buildSet {
+                AiProviderType.entries.forEach { provider ->
+                    val configured = when (provider) {
+                        AiProviderType.VERTEX_AI -> !settingsRepository.getVertexAiProjectId().isNullOrBlank()
+                        else -> !settingsRepository.getApiKey(provider).isNullOrBlank()
+                    }
+                    if (configured) add(provider)
                 }
-                    ?: AiModelCatalog.ALL.firstOrNull {
-                        it.provider == AiProviderType.GEMINI && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
-                    }
-                    ?: selected.firstOrNull {
-                        it.provider == AiProviderType.ANTHROPIC && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
-                    }
-                    ?: AiModelCatalog.ALL.firstOrNull {
-                        it.provider == AiProviderType.ANTHROPIC && !settingsRepository.getApiKey(it.provider).isNullOrBlank()
-                    }
+            }
+            val aiCandidates = AiModelCatalog.onlineSearchCandidates(
+                preferredModels = selected,
+                configuredProviders = configuredProviders,
+            )
 
-            val newState = try {
-                if (aiSearchModel != null) {
-                    OnlineResearchUiState.Result(
-                        aiOrchestrator.runOnlineFoodResearch(aiSearchModel, line.recognizedFood.nome, sessionId)
-                    )
-                } else {
-                    val entries = openFoodFactsClient.searchByName(line.recognizedFood.nome, limit = 5)
-                    val best = entries.firstOrNull()
-                    if (best != null) {
-                        OnlineResearchUiState.Result(
-                            OnlineFoodResearchResult(
-                                affidabilita = OnlineResearchReliability.BUONA,
-                                alimento = best.nome,
-                                choPer100g = best.choPer100g,
-                                grassiPer100g = best.grassiPer100g,
-                                proteinePer100g = best.proteinePer100g,
-                                indiceGlicemico = best.indiceGlicemico,
-                                fonteNome = "OpenFoodFacts",
-                                fonteUrl = "https://world.openfoodfacts.org",
+            var lastAiError: String? = null
+            var aiResult: OnlineFoodResearchResult? = null
+            for (candidate in aiCandidates) {
+                try {
+                    val found = aiOrchestrator.runOnlineFoodResearch(candidate, line.recognizedFood.nome, sessionId)
+                    aiResult = found
+                    if (found.haDatiUtilizzabili) break
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: AiCallException) {
+                    lastAiError = e.message
+                } catch (e: Exception) {
+                    lastAiError = e.message
+                }
+            }
+
+            val newState = when {
+                aiResult != null && aiResult.haDatiUtilizzabili -> OnlineResearchUiState.Result(aiResult)
+                else -> {
+                    // Fallback automatico a OpenFoodFacts se l'AI web search non è configurata, fallisce o non trova dati.
+                    try {
+                        val entries = openFoodFactsClient.searchByName(line.recognizedFood.nome, limit = 5)
+                        val best = entries.firstOrNull()
+                        if (best != null) {
+                            OnlineResearchUiState.Result(
+                                OnlineFoodResearchResult(
+                                    affidabilita = OnlineResearchReliability.BUONA,
+                                    alimento = best.nome,
+                                    choPer100g = best.choPer100g,
+                                    grassiPer100g = best.grassiPer100g,
+                                    proteinePer100g = best.proteinePer100g,
+                                    indiceGlicemico = best.indiceGlicemico,
+                                    fonteNome = "OpenFoodFacts",
+                                    fonteUrl = "https://world.openfoodfacts.org",
+                                )
                             )
-                        )
-                    } else {
-                        OnlineResearchUiState.Result(
-                            OnlineFoodResearchResult(
-                                affidabilita = OnlineResearchReliability.ERRORE_DATI,
-                                alimento = line.recognizedFood.nome,
-                                motivoErrore = "Nessun risultato trovato su OpenFoodFacts per \"${line.recognizedFood.nome}\".",
+                        } else if (aiResult != null) {
+                            OnlineResearchUiState.Result(aiResult)
+                        } else if (lastAiError != null) {
+                            OnlineResearchUiState.Error(lastAiError)
+                        } else {
+                            OnlineResearchUiState.Result(
+                                OnlineFoodResearchResult(
+                                    affidabilita = OnlineResearchReliability.ERRORE_DATI,
+                                    alimento = line.recognizedFood.nome,
+                                    motivoErrore = "Nessun risultato trovato su OpenFoodFacts per \"${line.recognizedFood.nome}\".",
+                                )
                             )
-                        )
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: OpenFoodFactsException) {
+                        OnlineResearchUiState.Error(lastAiError ?: e.message ?: "Impossibile contattare OpenFoodFacts")
+                    } catch (e: IOException) {
+                        OnlineResearchUiState.Error(lastAiError ?: "Errore di rete durante la ricerca online.")
+                    } catch (e: Exception) {
+                        OnlineResearchUiState.Error(lastAiError ?: e.message ?: "Ricerca online non riuscita")
                     }
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: AiCallException) {
-                OnlineResearchUiState.Error(e.message ?: "Ricerca online non riuscita")
-            } catch (e: OpenFoodFactsException) {
-                OnlineResearchUiState.Error(e.message ?: "Impossibile contattare OpenFoodFacts")
-            } catch (e: IOException) {
-                OnlineResearchUiState.Error("Errore di rete durante la ricerca online.")
-            } catch (e: Exception) {
-                OnlineResearchUiState.Error(e.message ?: "Ricerca online non riuscita")
             }
 
             _uiState.update { it.copy(onlineResearch = it.onlineResearch + (lineIndex to newState)) }

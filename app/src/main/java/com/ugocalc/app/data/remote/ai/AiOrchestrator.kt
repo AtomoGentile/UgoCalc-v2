@@ -99,7 +99,8 @@ class AiOrchestrator @Inject constructor(
             recordCost(model, prompt, executor.json.encodeToString(responseDto), 0, "online_research", "Ricerca Online: $foodName", sessionId)
         }
 
-        return responseDto.toDomain()
+        val domain = responseDto.toDomain()
+        return if (domain.alimento.isBlank()) domain.copy(alimento = foodName) else domain
     }
 
     private suspend fun recordCost(

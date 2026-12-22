@@ -210,11 +210,21 @@ class V2AnalysisPipeline(
         arbitratoMotivoMancato: String? = null,
     ): PipelineOutcome.Verificato {
         val (sceneFinale, stimeFinali, risoluzioni) = risolviAmbiguitaResidua(scene, stime)
-        val stimeGarantite = applicaGuardrailBuonSenso(sceneFinale, stimeFinali, verifica)
-        val verificaFinale = if (risoluzioni.isEmpty()) verifica else verifica.copy(ambiguitaRisolta = risoluzioni)
+        val verificaConRinomine = if (risoluzioni.isEmpty()) {
+            verifica
+        } else {
+            val renameMap = risoluzioni.associate { it.nomeOriginale to it.nomeScelto }
+            verifica.copy(
+                flaggati = verifica.flaggati.map { flag ->
+                    renameMap[flag.nomeAlimento]?.let { nuovo -> flag.copy(nomeAlimento = nuovo) } ?: flag
+                },
+                ambiguitaRisolta = risoluzioni,
+            )
+        }
+        val stimeGarantite = applicaGuardrailBuonSenso(sceneFinale, stimeFinali, verificaConRinomine)
         val abbinamenti = matchNutrition(model, stimeGarantite, sessionMode, sessionId)
         val nutrizione = NutritionCalculator.calculate(stimeGarantite, abbinamenti)
-        val outcome = PipelineOutcome.Verificato(sceneFinale, stimeGarantite, verificaFinale, nutrizione, arbitratoMotivoMancato, abbinamenti = abbinamenti)
+        val outcome = PipelineOutcome.Verificato(sceneFinale, stimeGarantite, verificaConRinomine, nutrizione, arbitratoMotivoMancato, abbinamenti = abbinamenti)
         val telemetryId = recordTelemetry(outcome, model, sessionMode)
         return outcome.copy(telemetryId = telemetryId)
     }
@@ -287,18 +297,19 @@ class V2AnalysisPipeline(
 
     /**
      * Regola di sicurezza sull'ambiguità residua (§5 M4 punto 2, §13 punto 2): dopo l'eventuale
-     * tentativo di M5, gli alimenti che hanno ancora alternative di identificazione aperte vengono
-     * risolti scegliendo, tra il nome originale e le alternative, quello con il CHO/100g più alto
-     * nelle tabelle locali — mai lasciare che un'ambiguità irrisolta scelga per difetto
-     * un'identificazione a CHO più basso, l'errore peggiore per un'app che informa dosi di
-     * insulina. Se [resolveAmbiguity] non riconosce nessun candidato, l'alimento resta invariato:
-     * l'ambiguità resta segnalata da M4 (`flaggati`) ma non "risolta" per difetto.
+     * tentativo di M5, gli alimenti non ad alta confidenza che hanno ancora alternative di
+     * identificazione aperte vengono risolti scegliendo, tra il nome originale e le alternative,
+     * quello con il CHO/100g più alto nelle tabelle locali — mai lasciare che un'ambiguità irrisolta
+     * scelga per difetto un'identificazione a CHO più basso. Gli alimenti già con confidenza ALTO
+     * non vengono sovrascritti (coerente con M4).
      */
     private suspend fun risolviAmbiguitaResidua(
         scene: SceneGraph,
         stime: List<WeightEstimate>,
     ): Triple<SceneGraph, List<WeightEstimate>, List<AmbiguityResolution>> {
-        val ambigui = scene.alimenti.filter { it.alternativeIdentificazione.isNotEmpty() }
+        val ambigui = scene.alimenti.filter {
+            it.alternativeIdentificazione.isNotEmpty() && it.confidenza != com.ugocalc.app.domain.model.Confidence.ALTO
+        }
         if (ambigui.isEmpty()) return Triple(scene, stime, emptyList())
 
         val risoluzioni = mutableListOf<AmbiguityResolution>()

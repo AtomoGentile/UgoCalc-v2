@@ -102,6 +102,7 @@ fun GlycemicCurveCard(
 ) {
     val haptic = LocalHapticFeedback.current
     var scrubbedIndex by remember(simulation.points) { mutableStateOf<Int?>(null) }
+    var controlsExpanded by remember { mutableStateOf(false) }
     var breakdownExpanded by remember { mutableStateOf(false) }
     var showBaselineDialog by remember { mutableStateOf(false) }
     var showInsulinDialog by remember { mutableStateOf(false) }
@@ -392,78 +393,172 @@ fun GlycemicCurveCard(
             }
         }
 
-        // Inline pre-meal glycemia stepper + Profilo link
-        if (onAdjustBaseline != null || onOpenGlycemicSettings != null) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
-                modifier = Modifier.fillMaxWidth(),
+        // Expandable controls & per-food GI breakdown (keeps card clean by default)
+        val hasControlsOrBreakdown =
+            onAdjustBaseline != null ||
+                onOpenGlycemicSettings != null ||
+                bolus != null ||
+                simulation.perFoodLoads.isNotEmpty()
+        if (hasControlsOrBreakdown) {
+            Spacer(modifier = Modifier.height(10.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { controlsExpanded = !controlsExpanded }
+                    .padding(vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(enabled = onSetBaseline != null) { showBaselineDialog = true }
-                            .padding(vertical = 2.dp),
-                    ) {
-                        Text(
-                            text = if (onSetBaseline != null) "Glicemia pre-pasto (tocca per inserire)" else "Glicemia pre-pasto",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "${simulation.baselineMgDl.roundToInt()} mg/dL",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = if (onSetBaseline != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                Text(
+                    text = if (bolus != null) "Opzioni bolo, glicemia e dettagli" else "Glicemia pre-pasto e dettagli IG",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Icon(
+                    imageVector = if (controlsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    contentDescription = if (controlsExpanded) "Comprimi opzioni" else "Espandi opzioni",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+            AnimatedVisibility(visible = controlsExpanded) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (onAdjustBaseline != null || onOpenGlycemicSettings != null) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.7f),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = onSetBaseline != null) { showBaselineDialog = true }
+                                        .padding(vertical = 2.dp),
+                                ) {
+                                    Text(
+                                        text = if (onSetBaseline != null) "Glicemia pre-pasto (tocca per inserire)" else "Glicemia pre-pasto",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        text = "${simulation.baselineMgDl.roundToInt()} mg/dL",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (onSetBaseline != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    )
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    if (onAdjustBaseline != null) {
+                                        BaselineStepButton(
+                                            label = "-10",
+                                            enabled = simulation.baselineMgDl > 40.0,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onAdjustBaseline(-10)
+                                            },
+                                        )
+                                        BaselineStepButton(
+                                            label = "+10",
+                                            enabled = simulation.baselineMgDl < 400.0,
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                onAdjustBaseline(10)
+                                            },
+                                        )
+                                    }
+                                    if (onOpenGlycemicSettings != null) {
+                                        TextButton(
+                                            onClick = onOpenGlycemicSettings,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Tune,
+                                                contentDescription = null,
+                                                modifier = Modifier.size(15.dp),
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text(
+                                                text = "Profilo",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                fontWeight = FontWeight.SemiBold,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (bolus != null) {
+                        InsulinBolusInlinePanel(
+                            bolus = bolus,
+                            fpuCount = simulation.fpuCount,
+                            includeCorrectionBolus = includeCorrectionBolus,
+                            includeFpuBolus = includeFpuBolus,
+                            splitFpuBolus = splitFpuBolus,
+                            onOpenManualDialog = if (onSetManualInsulin != null) {
+                                { showInsulinDialog = true }
+                            } else null,
+                            onAdjustInsulin = onAdjustInsulin?.let { adjust ->
+                                { delta ->
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    adjust(delta)
+                                }
+                            },
+                            onResetAuto = onSetManualInsulin?.let { setManual -> { setManual(null) } },
+                            onSetZeroBolus = onSetManualInsulin?.let { setManual -> { setManual(0.0) } },
+                            onToggleIncludeCorrection = onToggleIncludeCorrection,
+                            onToggleIncludeFpu = onToggleIncludeFpu,
+                            onToggleSplitFpu = onToggleSplitFpu,
                         )
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        if (onAdjustBaseline != null) {
-                            BaselineStepButton(
-                                label = "-10",
-                                enabled = simulation.baselineMgDl > 40.0,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onAdjustBaseline(-10)
-                                },
+
+                    if (simulation.insightText.isNotBlank()) {
+                        Text(
+                            text = simulation.insightText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+
+                    if (simulation.perFoodLoads.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { breakdownExpanded = !breakdownExpanded }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = "Dettaglio IG / Carico per alimento (${simulation.perFoodLoads.size})",
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            BaselineStepButton(
-                                label = "+10",
-                                enabled = simulation.baselineMgDl < 400.0,
-                                onClick = {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    onAdjustBaseline(10)
-                                },
+                            Icon(
+                                imageVector = if (breakdownExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                contentDescription = if (breakdownExpanded) "Comprimi" else "Espandi",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        if (onOpenGlycemicSettings != null) {
-                            TextButton(
-                                onClick = onOpenGlycemicSettings,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = "Profilo",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                )
+                        AnimatedVisibility(visible = breakdownExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                simulation.perFoodLoads.forEach { food ->
+                                    PerFoodGlycemicRow(food)
+                                }
                             }
                         }
                     }
@@ -471,85 +566,12 @@ fun GlycemicCurveCard(
             }
         }
 
-        // Inline Insulin Bolus Panel (shown for Diabetic / insulin-treated profile)
-        if (bolus != null) {
-            Spacer(modifier = Modifier.height(8.dp))
-            InsulinBolusInlinePanel(
-                bolus = bolus,
-                fpuCount = simulation.fpuCount,
-                includeCorrectionBolus = includeCorrectionBolus,
-                includeFpuBolus = includeFpuBolus,
-                splitFpuBolus = splitFpuBolus,
-                onOpenManualDialog = if (onSetManualInsulin != null) {
-                    { showInsulinDialog = true }
-                } else null,
-                onAdjustInsulin = onAdjustInsulin?.let { adjust ->
-                    { delta ->
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        adjust(delta)
-                    }
-                },
-                onResetAuto = onSetManualInsulin?.let { setManual -> { setManual(null) } },
-                onSetZeroBolus = onSetManualInsulin?.let { setManual -> { setManual(0.0) } },
-                onToggleIncludeCorrection = onToggleIncludeCorrection,
-                onToggleIncludeFpu = onToggleIncludeFpu,
-                onToggleSplitFpu = onToggleSplitFpu,
-            )
-        }
-
-        // Insight text
-        if (simulation.insightText.isNotBlank()) {
-            Spacer(modifier = Modifier.height(10.dp))
-            Text(
-                text = simulation.insightText,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-
-        // Expandable per-food GI / GL breakdown
-        if (simulation.perFoodLoads.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { breakdownExpanded = !breakdownExpanded }
-                    .padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Text(
-                    text = "Dettaglio IG / Carico per alimento (${simulation.perFoodLoads.size})",
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Icon(
-                    imageVector = if (breakdownExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
-                    contentDescription = if (breakdownExpanded) "Comprimi" else "Espandi",
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-            AnimatedVisibility(visible = breakdownExpanded) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    simulation.perFoodLoads.forEach { food ->
-                        PerFoodGlycemicRow(food)
-                    }
-                }
-            }
-        }
-
-        // Disclaimer
-        Spacer(modifier = Modifier.height(8.dp))
+        // Concise disclaimer
+        Spacer(modifier = Modifier.height(6.dp))
         Text(
-            text = if (bolus != null) {
-                "Simulazione educativa con modello CHO/FPU e azione insulinica — non è un calcolatore di bolo medico e non sostituisce glucometro, CGM o indicazioni del diabetologo."
-            } else {
-                "Stima educativa della risposta glicemica post-prandiale (CHO, IG, grassi e proteine) — non sostituisce glucometro, CGM o indicazioni mediche."
-            },
+            text = "Stima educativa (fascia ±${if (simulation.hasEstimatedGiFoods) 22 else 14}%). Non sostituisce glucometro, CGM o indicazioni mediche.",
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.80f),
         )
     }
 
@@ -822,7 +844,11 @@ private fun InsulinBolusInlinePanel(
                         )
                     }
                     if (showSplitChip) {
-                        val delayLabel = if (bolus.insulinType == InsulinType.REGOLARE) "+1,5h" else "+2h"
+                        val delayLabel = when (bolus.insulinType) {
+                            InsulinType.ULTRA_RAPIDA -> "onda +1,75h"
+                            InsulinType.RAPIDA -> "onda +1,5h"
+                            InsulinType.REGOLARE -> "onda +1,25h"
+                        }
                         FilterChip(
                             selected = splitFpuBolus,
                             onClick = { onToggleSplitFpu?.invoke() },
@@ -990,10 +1016,33 @@ private fun GlycemicMealChartCanvas(
                 )
             }
 
-            // Main smooth cubic Bézier glucose curve + soft gradient fill
+            // Main smooth cubic Bézier glucose curve + honest variability band (±14% noto, ±22% stimato)
             val mainOffsets = points.map { pt ->
                 Offset(xForMin(pt.minutesFromMeal), yForGlucose(pt.glucoseMgDl))
             }
+            val spreadFraction = if (simulation.hasEstimatedGiFoods) 0.22 else 0.14
+            val upperOffsets = points.map { pt ->
+                val delta = pt.glucoseMgDl - simulation.baselineMgDl
+                val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else pt.glucoseMgDl + abs(delta) * spreadFraction
+                Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
+            }
+            val lowerOffsets = points.map { pt ->
+                val delta = pt.glucoseMgDl - simulation.baselineMgDl
+                val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else (pt.glucoseMgDl - abs(delta) * spreadFraction).coerceAtLeast(40.0)
+                Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
+            }
+            val bandPath = Path().apply {
+                val topCurve = buildSmoothCurvePath(upperOffsets)
+                addPath(topCurve)
+                for (i in lowerOffsets.lastIndex downTo 0) {
+                    lineTo(lowerOffsets[i].x, lowerOffsets[i].y)
+                }
+                close()
+            }
+            drawPath(
+                path = bandPath,
+                color = curveColor.copy(alpha = 0.13f),
+            )
             val linePath = buildSmoothCurvePath(mainOffsets)
             val fillPath = Path().apply {
                 addPath(linePath)
@@ -1004,7 +1053,7 @@ private fun GlycemicMealChartCanvas(
             drawPath(
                 path = fillPath,
                 brush = Brush.verticalGradient(
-                    colors = listOf(curveColor.copy(alpha = 0.28f), curveColor.copy(alpha = 0.02f)),
+                    colors = listOf(curveColor.copy(alpha = 0.18f), curveColor.copy(alpha = 0.01f)),
                     startY = padTop,
                     endY = padTop + chartH,
                 ),

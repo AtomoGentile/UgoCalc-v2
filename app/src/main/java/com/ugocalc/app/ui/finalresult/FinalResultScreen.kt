@@ -81,6 +81,7 @@ import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingSplitPillActions
 import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.GlycemicCurveCard
+import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.MacronutrientPieChart
 import com.ugocalc.app.ui.components.StatusBanner
@@ -733,50 +734,37 @@ private fun FoodLineCard(
                 )
             }
         } else {
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                MacroPill(
-                    label = "CHO",
-                    value = "${"%.1f".format(line.choContributionG)} g",
-                    containerColor = UgoSemanticColors.choContainer,
-                    contentColor = UgoSemanticColors.onChoContainer,
-                )
-                MacroPill(
-                    label = "Prot",
-                    value = "${"%.1f".format(line.proteineContributionG)} g",
-                    containerColor = UgoSemanticColors.proteinContainer,
-                    contentColor = UgoSemanticColors.onProteinContainer,
-                )
-                MacroPill(
-                    label = "Grassi",
-                    value = "${"%.1f".format(line.grassiContributionG)} g",
-                    containerColor = UgoSemanticColors.fatContainer,
-                    contentColor = UgoSemanticColors.onFatContainer,
-                )
-                line.tableEntry?.takeIf { line.choContributionG > 0.0 }?.let { entry ->
-                    val resolvedGi = GlycemicIndexResolver.resolve(entry)
-                    val lineGl = resolvedGi.gi * line.choContributionG / 100.0
-                    MacroPill(
-                        label = "GL",
-                        value = "%.1f".format(Locale.ITALIAN, lineGl),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            val lineGl = line.tableEntry?.takeIf { line.choContributionG > 0.0 }?.let { entry ->
+                GlycemicIndexResolver.resolve(entry).gi * line.choContributionG / 100.0
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "Abbinato a: ${line.match?.voceTabellaAbbinata} (confidenza ${line.match?.confidenzaAbbinamento})",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            CompactMacroSummaryRow(
+                choG = line.choContributionG,
+                proteineG = line.proteineContributionG,
+                grassiG = line.grassiContributionG,
+                glycemicLoad = lineGl,
+                showDecimals = true,
             )
-            TextButton(
-                onClick = onMatchManually,
-                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 2.dp),
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("Correggi abbinamento")
+                Text(
+                    text = "Abbinato: ${line.match?.voceTabellaAbbinata}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "Cambia",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier
+                        .clickable(onClick = onMatchManually)
+                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                )
             }
         }
     }

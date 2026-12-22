@@ -19,14 +19,19 @@ object NutritionCalculator {
     fun calculate(estimates: List<WeightEstimate>, matches: Map<String, NormalizedFoodEntry>): NutritionReport {
         val righe = estimates.map { estimate ->
             val entry = matches[estimate.nome]
-            // Usa pesoCrudoG per i calcoli CHO/grassi: le tabelle CREA/INRAN sono su base cruda.
-            val pesoPerCalcolo = estimate.pesoCrudoG
+            // Allinea il peso (cotto vs crudo) allo stato effettivo della voce di tabella abbinata.
+            val pesoPerCalcolo = CookingBasisResolver.weightForEntry(estimate, entry)
+            val basisNote = when {
+                entry == null || estimate.pesoG == estimate.pesoCrudoG -> ""
+                CookingBasisResolver.isEntryCooked(entry) == true -> " [base cotta]"
+                else -> " [base cruda]"
+            }
             FoodNutritionLine(
                 nome = estimate.nome,
-                pesoG = estimate.pesoCrudoG,
+                pesoG = pesoPerCalcolo,
                 choG = entry?.let { it.choPer100g * pesoPerCalcolo / 100.0 },
                 grassiG = entry?.let { it.grassiPer100g * pesoPerCalcolo / 100.0 },
-                spiegazione = estimate.catenaCalcolo.sintesi,
+                spiegazione = estimate.catenaCalcolo.sintesi + basisNote,
                 escluso = entry == null,
                 proteineG = entry?.let { it.proteinePer100g * pesoPerCalcolo / 100.0 },
             )

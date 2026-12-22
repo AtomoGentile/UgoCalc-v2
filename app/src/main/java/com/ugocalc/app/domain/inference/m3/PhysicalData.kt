@@ -28,11 +28,12 @@ open class PhysicalData(
         entry(0.88, "cereale cotto (CREA)", isBulk = true, "orzo", "farro", "couscous", "cous cous", "quinoa", "polenta"),
         entry(0.38, "cereali secchi (CREA)", isBulk = true, "cereali", "muesli", "corn flakes", "fiocchi"),
         entry(0.45, "pane (CREA)", "pane", "panino", "rosetta", "michetta", "baguette"),
-        entry(0.58, "pizza/focaccia (CREA)", "pizza", "focaccia"),
+        entry(0.48, "pizza/focaccia (CREA)", "pizza", "focaccia"),
         entry(0.48, "torta (CREA)", "torta", "crostata", "tiramisu"),
 
         // Vegetali
-        entry(0.92, "patate (CREA)", "patate", "patatine", "pure"),
+        entry(0.42, "patatine fritte (CREA)", isBulk = true, "patatine", "patate fritte", "chips", "fries"),
+        entry(0.92, "patate (CREA)", "patate", "patata", "pure"),
         entry(0.85, "legumi (CREA)", "fagioli", "fagiolini", "ceci", "lenticchie", "piselli"),
         entry(0.22, "verdura a foglia (CREA)", "insalata", "spinaci", "verdura", "verdure"),
         entry(0.55, "verdura cotta (CREA)", "zucchine", "melanzane", "peperoni", "carote", "broccoli",
@@ -69,6 +70,13 @@ open class PhysicalData(
         entry(45.0, "albicocca", "albicocca", "albicocche"),
         entry(50.0, "prugna/susina", "prugna", "prugne", "susina", "fico", "fichi"),
         entry(55.0, "uovo medio", "uovo", "uova"),
+        entry(150.0, "patata media", "patata", "patate"),
+        entry(30.0, "fetta di pane", "fetta di pane", "fette di pane"),
+        entry(60.0, "panino", "panino", "panini", "rosetta", "michetta"),
+        entry(130.0, "fetta di pizza", "fetta di pizza", "trancio di pizza", "fette di pizza"),
+        entry(55.0, "cornetto/brioche", "cornetto", "cornetti", "croissant", "brioche"),
+        entry(100.0, "piadina", "piadina", "piadine"),
+        entry(110.0, "hamburger", "hamburger", "burger"),
         entry(35.0, "polpetta", "polpetta", "polpette"),
         entry(8.0, "biscotto", "biscotto", "biscotti", "fetta biscottata"),
         entry(5.0, "cracker", "cracker"),
@@ -79,7 +87,8 @@ open class PhysicalData(
         entry(1.0, "nocciola", "nocciola", "nocciole"),
         entry(15.0, "pomodorino", "pomodorino", "pomodorini"),
         entry(3.0, "crostino", "crostino", "crostini"),
-        entry(6.0, "raviolo/gnocco", "raviolo", "ravioli", "gnocco", "gnocchi"),
+        entry(18.0, "raviolo/tortellino", "raviolo", "ravioli", "tortellino", "tortellini"),
+        entry(10.0, "gnocco", "gnocco", "gnocchi"),
         entry(40.0, "wurstel", "wurstel"),
         entry(90.0, "salsiccia", "salsiccia", "salsicce"),
     )
@@ -98,18 +107,18 @@ open class PhysicalData(
     /**
      * Resa di cottura: peso_cotto / peso_crudo. Fonte: CREA/INRAN, tabelle di conversione.
      * Per alimenti che non cambiano peso con la cottura (frutta fresca, pane, formaggi, latticini,
-     * uova, condimenti), resa = 1.0 (default).
+     * uova, condimenti) o piatti già pronti (risotto, arrosto, cotoletta), resa = 1.0 (default).
      */
     private val cookingYields: List<Entry> = listOf(
         // Cereali (cottura per assorbimento acqua: resa > 1)
         entry(2.2, "pasta lunga secca → cotta (CREA)", "spaghetti", "linguine", "tagliatelle", "fettuccine", "bucatini", "vermicelli"),
         entry(2.1, "pasta corta secca → cotta (CREA)", "penne", "rigatoni", "maccheroni", "fusilli", "farfalle", "caserecce", "mezze maniche", "pasta"),
-        entry(2.7, "riso secco → cotto (CREA)", "riso", "risotto"),
+        entry(2.7, "riso secco → cotto (CREA)", "riso"),
         entry(2.5, "orzo/farro/quinoa secchi → cotti (CREA)", "orzo", "farro", "quinoa", "couscous", "cous cous", "grano saraceno"),
         entry(2.2, "legumi secchi → cotti (CREA)", "fagioli", "ceci", "lenticchie", "piselli secchi"),
         // Proteine (perdita acqua in cottura: resa < 1)
-        entry(0.75, "carne cruda → cotta (CREA)", "carne", "bistecca", "fettina", "scaloppina", "cotoletta",
-            "pollo", "petto", "tacchino", "maiale", "manzo", "vitello", "agnello", "arrosto"),
+        entry(0.75, "carne cruda → cotta (CREA)", "carne", "bistecca", "fettina", "scaloppina",
+            "pollo", "petto", "tacchino", "maiale", "manzo", "vitello", "agnello"),
         entry(0.78, "pesce crudo → cotto (CREA)", "pesce", "filetto", "salmone", "tonno", "merluzzo", "orata",
             "branzino", "spigola"),
         entry(0.85, "verdura cruda → cotta (CREA)", "zucchine", "melanzane", "peperoni", "carote", "broccoli",
