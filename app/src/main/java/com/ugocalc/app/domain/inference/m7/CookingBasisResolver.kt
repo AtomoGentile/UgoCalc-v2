@@ -14,12 +14,15 @@ object CookingBasisResolver {
 
     private val COMBINING_DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
 
-    private val RAW_MARKERS = listOf(
+    private val EXPLICIT_RAW_MARKERS = listOf(
         "(cruda)", "(crudo)", "(crude)", "(crudi)",
         "(secca)", "(secco)", "(secche)", "(secchi)",
         " cruda", " crudo", " crude", " crudi",
         " secca", " secco", " secche", " secchi",
-        "farina", "semola", "fiocchi di", "soffiato", "soffiata", "gallette",
+    )
+
+    private val DRY_FORM_MARKERS = listOf(
+        "farina", "fiocchi di", "soffiato", "soffiata", "gallette",
     )
 
     private val COOKED_MARKERS = listOf(
@@ -34,13 +37,13 @@ object CookingBasisResolver {
         "carbonara", "amatriciana", "cacio e pepe", "gricia", "pasticciat",
         "pizza", "calzone", "focaccia", "piadina", "sushi", "nigiri", "uramaki", "poke",
         "tramezzino", "toast", "panino", "bruschetta", "cotoletta", "parmigiana", "caponata",
-        "pure di", "purè di", "porridge",
+        "pure di", "porridge",
     )
 
     private val GRAIN_KEYWORDS = listOf(
         "pasta", "spaghetti", "penne", "fusilli", "rigatoni", "farfalle", "tagliatelle",
         "riso", "farro", "orzo", "quinoa", "cous cous", "couscous", "miglio", "bulgur",
-        "grano saraceno", "amaranto", "gnocchi", "polenta",
+        "grano saraceno", "amaranto", "gnocchi", "polenta", "semola",
     )
 
     private val LEGUME_KEYWORDS = listOf(
@@ -55,9 +58,10 @@ object CookingBasisResolver {
      */
     fun isEntryCooked(entry: NormalizedFoodEntry): Boolean? {
         val norm = normalize(entry.nome)
-        // Se la voce esplicita sia "cruda" sia "cotto", dai priorità al marcatore esplicito tra parentesi o finale.
-        if (RAW_MARKERS.any { norm.contains(it) }) return false
+        // Dai priorità ai marcatori espliciti (es. "(cruda)" / "(cotta)") rispetto alle parole ingrediente (es. "semola").
+        if (EXPLICIT_RAW_MARKERS.any { norm.contains(it) }) return false
         if (COOKED_MARKERS.any { norm.contains(it) }) return true
+        if (DRY_FORM_MARKERS.any { norm.contains(it) }) return false
 
         // Fallback sulla densità di CHO per cereali e legumi non etichettati in tabelle personalizzate.
         if (GRAIN_KEYWORDS.any { norm.contains(it) }) {
