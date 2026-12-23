@@ -64,17 +64,28 @@ class UgoCalcApplication : Application(), Configuration.Provider {
     }
 
     private fun createNotificationChannel() {
-        val channel = NotificationChannel(
+        val manager = getSystemService(NotificationManager::class.java)
+        val completedChannel = NotificationChannel(
             ANALYSIS_NOTIFICATION_CHANNEL_ID,
             "Analisi completate",
             NotificationManager.IMPORTANCE_DEFAULT,
         ).apply {
             description = "Notifica quando un'analisi termina mentre l'app è in background"
         }
-        getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        val inProgressChannel = NotificationChannel(
+            ANALYSIS_IN_PROGRESS_CHANNEL_ID,
+            "Analisi in corso",
+            NotificationManager.IMPORTANCE_LOW,
+        ).apply {
+            description = "Mantiene attiva la connessione di rete mentre i modelli AI elaborano la foto"
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(completedChannel)
+        manager.createNotificationChannel(inProgressChannel)
     }
 
     companion object {
         const val ANALYSIS_NOTIFICATION_CHANNEL_ID = "analysis_completed"
+        const val ANALYSIS_IN_PROGRESS_CHANNEL_ID = "analysis_in_progress"
     }
 }

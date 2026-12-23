@@ -114,7 +114,7 @@ data class UserSettings(
     val insulinType: com.ugocalc.app.domain.glycemic.InsulinType = com.ugocalc.app.domain.glycemic.InsulinType.RAPIDA,
     /** Include la quota grassi/proteine (FPU) nel calcolo automatico del bolo da ICR. */
     val includeFpuInBolus: Boolean = true,
-    val aiEffort: com.ugocalc.app.domain.model.AiEffort = com.ugocalc.app.domain.model.AiEffort.MEDIUM,
+    val aiEffort: com.ugocalc.app.domain.model.AiEffort = com.ugocalc.app.domain.model.AiEffort.LOW,
     val showGlycemicCurve: Boolean = true,
 ) {
     fun toGlycemicProfile(): GlycemicProfile {
@@ -232,7 +232,7 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
             includeFpuInBolus = prefs[Keys.INCLUDE_FPU_IN_BOLUS] ?: true,
             aiEffort = prefs[Keys.AI_EFFORT]?.let {
                 runCatching { com.ugocalc.app.domain.model.AiEffort.valueOf(it) }.getOrNull()
-            } ?: com.ugocalc.app.domain.model.AiEffort.MEDIUM,
+            } ?: com.ugocalc.app.domain.model.AiEffort.LOW,
             showGlycemicCurve = prefs[Keys.SHOW_GLYCEMIC_CURVE] ?: true,
         )
     }.distinctUntilChanged()

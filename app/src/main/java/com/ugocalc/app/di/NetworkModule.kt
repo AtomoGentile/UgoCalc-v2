@@ -44,7 +44,7 @@ object NetworkModule {
             .build()
     }
 
-    // Client senza AuthInterceptor — usato dai client AI esterni, OpenFoodFacts e GitHub Releases.
+    // Client senza AuthInterceptor — usato da OpenFoodFacts, GitHub Releases, listing modelli e test API key.
     @Provides
     @Singleton
     @Named("no_auth")
@@ -57,6 +57,28 @@ object NetworkModule {
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
             .writeTimeout(90, TimeUnit.SECONDS)
+            .build()
+    }
+
+    // Client dedicato alle chiamate di inferenza AI (Vision, M1, M5, M6, ricerca online):
+    // - readTimeout 6 min per modelli reasoning (Gemini 4/Helium, Claude Opus, GPT-5 Pro) che
+    //   possono pensare 2-4+ minuti prima di inviare il JSON finale;
+    // - pingInterval 20s per mantenere vivo il socket HTTP/2 su rete mobile/NAT durante il thinking;
+    // - retryOnConnectionFailure(false) per evitare ritentativi silenziosi di POST a pagamento.
+    @Provides
+    @Singleton
+    @Named("ai_inference")
+    fun provideOkHttpClientAiInference(): OkHttpClient {
+        val logging = HttpLoggingInterceptor().apply {
+            level = HttpLoggingInterceptor.Level.BASIC
+        }
+        return OkHttpClient.Builder()
+            .addInterceptor(logging)
+            .connectTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(120, TimeUnit.SECONDS)
+            .readTimeout(360, TimeUnit.SECONDS)
+            .pingInterval(20, TimeUnit.SECONDS)
+            .retryOnConnectionFailure(false)
             .build()
     }
 

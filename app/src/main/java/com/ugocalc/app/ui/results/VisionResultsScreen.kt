@@ -248,7 +248,11 @@ fun VisionResultsScreen(
             }
 
             if (uiState.isMatching) {
-                LoadingOverlay(statusText = "Abbinamento tabelle nutrizionali...")
+                LoadingOverlay(
+                    statusText = "Abbinamento tabelle nutrizionali...",
+                    onCancel = viewModel::cancelMatching,
+                    cancelLabel = "Annulla calcolo",
+                )
             }
         }
     }

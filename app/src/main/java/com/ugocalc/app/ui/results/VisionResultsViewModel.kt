@@ -13,6 +13,7 @@ import com.ugocalc.app.ui.AnalysisSessionStore
 import com.ugocalc.app.util.AnalysisNotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -103,6 +104,14 @@ class VisionResultsViewModel @Inject constructor(
         _uiState.update { it.copy(matchingError = null) }
     }
 
+    private var activeMatchingJob: Job? = null
+
+    fun cancelMatching() {
+        activeMatchingJob?.cancel()
+        activeMatchingJob = null
+        _uiState.update { it.copy(isMatching = false) }
+    }
+
     /**
      * Tocco su "Calcola CHO e Grassi" (§2.4 punto 5): esegue il Passaggio 3 e calcola i totali.
      * In modalità V2 i totali sono già stati calcolati da M6/M7 dentro la pipeline.
@@ -123,7 +132,8 @@ class VisionResultsViewModel @Inject constructor(
 
         _uiState.update { it.copy(isMatching = true, matchingError = null) }
         val sessionId = sessionStore.session.value.sessionId
-        viewModelScope.launch {
+        activeMatchingJob = viewModelScope.launch {
+            notificationHelper.beginActiveAnalysis("Calcolo CHO e Grassi in corso…")
             try {
                 val lines = matchFoodsAcrossTables(
                     recognizedFoods = referenceOutcome.result.alimenti,
@@ -144,6 +154,8 @@ class VisionResultsViewModel @Inject constructor(
                     )
                 }
             } finally {
+                activeMatchingJob = null
+                notificationHelper.endActiveAnalysis()
                 _uiState.update { it.copy(isMatching = false) }
             }
         }

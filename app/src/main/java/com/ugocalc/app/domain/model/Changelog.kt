@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.5",
+            categories = listOf("Affidabilità AI", "Anti-Salasso", "Background & Costi"),
+            highlights = listOf(
+                "Stop ad addebiti multipli a vuoto: mai più retry automatici su read timeout, connessioni interrotte a metà risposta o HTTP 504, e nessuno spreco da doppi fallback V2 → V1 o Shadow su errori di rete.",
+                "Timeout esteso a 6 minuti con keepalive HTTP/2 per i modelli reasoning più lenti (Gemini 4 Neon, Helium, Opus, GPT-5 Pro) e nuovo Foreground Service per mantenere attivi rete e DNS anche in background o a schermo spento.",
+                "Nuovo pulsante Annulla analisi con cronometro trascorso durante il caricamento (chiude subito le richieste HTTP in corso).",
+                "Analisi più rapide ed economiche di default (foto max 1024px, Effort predefinito su Low) e dashboard costi basata sui token reali restituiti dalle API, inclusi i token di thinking.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.4",
             categories = listOf("Redesign UI", "Home Bento", "Chiaro & Scuro"),
             highlights = listOf(

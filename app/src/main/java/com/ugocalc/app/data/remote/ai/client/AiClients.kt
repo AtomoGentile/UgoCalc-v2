@@ -1,9 +1,11 @@
 package com.ugocalc.app.data.remote.ai.client
 
 import com.ugocalc.app.domain.model.AiEffort
+import com.ugocalc.app.domain.model.AiTokenUsage
 
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -14,16 +16,49 @@ import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Named
 import javax.inject.Singleton
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+/**
+ * Esegue una chiamata OkHttp in modo cooperativo con la cancellazione delle coroutine:
+ * se l'utente annulla o esce, `call.cancel()` chiude subito il socket invece di bloccare
+ * un thread IO fino al timeout.
+ */
+internal suspend fun Call.awaitExecute(): Response = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation {
+        runCatching { cancel() }
+    }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (!cont.isCancelled) {
+                cont.resumeWithException(e)
+            }
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            if (cont.isCancelled) {
+                response.close()
+                return
+            }
+            cont.resume(response)
+        }
+    })
+}
 
 open class AiCallException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
@@ -31,9 +66,10 @@ open class AiCallException(message: String, cause: Throwable? = null) : Exceptio
 class MalformedJsonException(message: String, cause: Throwable? = null) : AiCallException(message, cause)
 
 /**
- * Sottotipo specifico per HTTP 500/502/503/504 ("servizio temporaneamente non disponibile"): a differenza di
- * un 429 (quota esaurita, ripetere subito peggiora la situazione) è quasi sempre un sovraccarico
- * transitorio lato provider — vedi AiCallExecutor.withRetry, che ritenta anche su questo.
+ * Sottotipo specifico per HTTP 500/502/503 ("servizio temporaneamente non disponibile"): a differenza di
+ * un 429 (quota esaurita, ripetere subito peggiora la situazione) o di un 504 (gateway timeout, in cui
+ * il server potrebbe aver già elaborato i token), è quasi sempre un sovraccarico transitorio lato
+ * provider — vedi AiCallExecutor.withRetry, che ritenta anche su questo.
  */
 class ServiceUnavailableException(message: String, cause: Throwable? = null) : AiCallException(message, cause)
 
@@ -55,14 +91,15 @@ internal fun buildHttpErrorException(
         401, 403 -> "Chiave API o permessi non validi per $providerLabel (HTTP $statusCode). Verifica le credenziali nelle Impostazioni."
         404 -> "Modello non disponibile o non trovato su $providerLabel (HTTP 404). Aggiorna la lista modelli nelle Impostazioni."
         429 -> "Limite di richieste o quota raggiunta su $providerLabel (HTTP 429). Riprova tra qualche secondo."
-        500, 502, 503, 504 -> "Servizio $providerLabel temporaneamente occupato o non disponibile (HTTP $statusCode). Riprova tra poco."
+        500, 502, 503 -> "Servizio $providerLabel temporaneamente occupato o non disponibile (HTTP $statusCode). Riprova tra poco."
+        504 -> "Timeout lato server su $providerLabel (HTTP 504). La richiesta non è stata ripetuta automaticamente per evitare costi API doppi."
         400 -> "Richiesta non accettata da $providerLabel (HTTP 400)."
         else -> "Chiamata $providerLabel fallita (HTTP $statusCode)."
     }
     val fullMessage = if (detail.isNotBlank()) "$baseMessage Dettaglio: $detail" else baseMessage
     return when (statusCode) {
         429 -> RateLimitException(fullMessage)
-        500, 502, 503, 504 -> ServiceUnavailableException(fullMessage)
+        500, 502, 503 -> ServiceUnavailableException(fullMessage)
         else -> AiCallException(fullMessage)
     }
 }
@@ -509,14 +546,86 @@ internal fun JsonObjectBuilder.putGeminiThinkingConfig(
     }
 }
 
+/** Risposta di un client AI comprensiva di testo estratto e token reali riportati dal provider. */
+data class AiCompletionResponse(
+    val text: String,
+    val usage: AiTokenUsage? = null,
+)
+
+private fun JsonObject.longField(key: String): Long? =
+    (this[key] as? JsonPrimitive)?.longOrNull
+
+/**
+ * Estrae i token reali da una risposta Gemini / Vertex AI (`usageMetadata`):
+ * - `promptTokenCount` → input
+ * - `candidatesTokenCount` → output visibile
+ * - `thoughtsTokenCount` → token di ragionamento (fatturati da Google alla tariffa output!)
+ */
+internal fun extractGeminiUsage(json: Json, rawResponseBody: String): AiTokenUsage? {
+    val root = runCatching { json.parseToJsonElement(rawResponseBody) as? JsonObject }.getOrNull() ?: return null
+    val meta = root["usageMetadata"] as? JsonObject ?: return null
+    val input = meta.longField("promptTokenCount") ?: return null
+    val output = meta.longField("candidatesTokenCount") ?: 0L
+    val thoughts = meta.longField("thoughtsTokenCount") ?: 0L
+    return AiTokenUsage(inputTokens = input, outputTokens = output, thinkingTokens = thoughts)
+}
+
+/**
+ * Estrae i token reali da una risposta OpenAI Chat Completions o Responses API (`usage`).
+ * Su OpenAI `completion_tokens`/`output_tokens` include già `reasoning_tokens`: lo sottraiamo
+ * per evitare di conteggiare due volte i token di ragionamento nel calcolo del costo.
+ */
+internal fun extractOpenAiUsage(json: Json, rawResponseBody: String): AiTokenUsage? {
+    val root = runCatching { json.parseToJsonElement(rawResponseBody) as? JsonObject }.getOrNull() ?: return null
+    val usage = root["usage"] as? JsonObject ?: return null
+    val input = usage.longField("prompt_tokens") ?: usage.longField("input_tokens") ?: return null
+    val totalOutput = usage.longField("completion_tokens") ?: usage.longField("output_tokens") ?: 0L
+    val reasoning = ((usage["completion_tokens_details"] as? JsonObject)?.longField("reasoning_tokens"))
+        ?: ((usage["output_tokens_details"] as? JsonObject)?.longField("reasoning_tokens"))
+        ?: 0L
+    val visibleOutput = (totalOutput - reasoning).coerceAtLeast(0L)
+    return AiTokenUsage(inputTokens = input, outputTokens = visibleOutput, thinkingTokens = reasoning)
+}
+
+/**
+ * Estrae i token reali da una risposta Anthropic Messages (`usage`).
+ * Su Anthropic `output_tokens` include già eventuali token di thinking.
+ */
+internal fun extractAnthropicUsage(json: Json, rawResponseBody: String): AiTokenUsage? {
+    val root = runCatching { json.parseToJsonElement(rawResponseBody) as? JsonObject }.getOrNull() ?: return null
+    val usage = root["usage"] as? JsonObject ?: return null
+    val baseInput = usage.longField("input_tokens") ?: return null
+    val cacheCreate = usage.longField("cache_creation_input_tokens") ?: 0L
+    val cacheRead = usage.longField("cache_read_input_tokens") ?: 0L
+    val output = usage.longField("output_tokens") ?: 0L
+    return AiTokenUsage(inputTokens = baseInput + cacheCreate + cacheRead, outputTokens = output, thinkingTokens = 0L)
+}
+
+/** Estrae i token reali da una risposta Amazon Bedrock Converse (`usage`). */
+internal fun extractBedrockConverseUsage(json: Json, rawResponseBody: String): AiTokenUsage? {
+    val root = runCatching { json.parseToJsonElement(rawResponseBody) as? JsonObject }.getOrNull() ?: return null
+    val usage = root["usage"] as? JsonObject ?: return null
+    val input = usage.longField("inputTokens") ?: return null
+    val output = usage.longField("outputTokens") ?: 0L
+    return AiTokenUsage(inputTokens = input, outputTokens = output, thinkingTokens = 0L)
+}
+
 interface AiTextCompletionClient {
     suspend fun completeJson(
         apiKey: String,
         modelId: String,
         userText: String,
         images: List<ImagePart> = emptyList(),
-        effort: AiEffort = AiEffort.MEDIUM,
+        effort: AiEffort = AiEffort.LOW,
     ): String
+
+    suspend fun completeJsonWithUsage(
+        apiKey: String,
+        modelId: String,
+        userText: String,
+        images: List<ImagePart> = emptyList(),
+        effort: AiEffort = AiEffort.LOW,
+    ): AiCompletionResponse = AiCompletionResponse(completeJson(apiKey, modelId, userText, images, effort), null)
 
     /**
      * Ricerca online (con accesso al web) per un alimento assente dalle tabelle dell'utente: a
@@ -527,6 +636,9 @@ interface AiTextCompletionClient {
      * qui la ricerca web.
      */
     suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String
+
+    suspend fun searchOnlineWithUsage(apiKey: String, modelId: String, userText: String): AiCompletionResponse =
+        AiCompletionResponse(searchOnline(apiKey, modelId, userText), null)
 }
 
 /**
@@ -535,7 +647,7 @@ interface AiTextCompletionClient {
  */
 @Singleton
 class OpenAiCompletionClient @Inject constructor(
-    @Named("no_auth") private val okHttpClient: OkHttpClient,
+    @Named("ai_inference") private val okHttpClient: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -545,23 +657,34 @@ class OpenAiCompletionClient @Inject constructor(
         userText: String,
         images: List<ImagePart>,
         effort: AiEffort,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = completeJsonWithUsage(apiKey, modelId, userText, images, effort).text
+
+    override suspend fun completeJsonWithUsage(
+        apiKey: String,
+        modelId: String,
+        userText: String,
+        images: List<ImagePart>,
+        effort: AiEffort,
+    ): AiCompletionResponse = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://api.openai.com/v1/chat/completions")
             .header("Authorization", "Bearer $apiKey")
             .post(buildRequestBody(modelId, userText, images, effort).toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("OpenAI", response.code, bodyString, json)
             }
-            extractText(bodyString)
+            AiCompletionResponse(
+                text = extractText(bodyString),
+                usage = extractOpenAiUsage(json, bodyString),
+            )
         }
     }
 
-    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.MEDIUM): JsonObject = buildJsonObject {
+    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.LOW): JsonObject = buildJsonObject {
         put("model", modelId)
         putJsonArray("messages") {
             addJsonObject {
@@ -584,7 +707,10 @@ class OpenAiCompletionClient @Inject constructor(
     private fun extractText(rawResponseBody: String): String =
         extractOpenAiText(json, rawResponseBody, "OpenAI")
 
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String =
+        searchOnlineWithUsage(apiKey, modelId, userText).text
+
+    override suspend fun searchOnlineWithUsage(apiKey: String, modelId: String, userText: String): AiCompletionResponse = withContext(Dispatchers.IO) {
         val body = buildJsonObject {
             put("model", modelId)
             put("input", userText)
@@ -600,13 +726,16 @@ class OpenAiCompletionClient @Inject constructor(
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("OpenAI (ricerca web)", response.code, bodyString, json)
             }
             val (text, sources) = extractOpenAiResponsesTextAndSources(json, bodyString)
-            enrichResearchJsonWithGroundingSources(json, text, sources)
+            AiCompletionResponse(
+                text = enrichResearchJsonWithGroundingSources(json, text, sources),
+                usage = extractOpenAiUsage(json, bodyString),
+            )
         }
     }
 }
@@ -620,7 +749,7 @@ class OpenAiCompletionClient @Inject constructor(
  */
 @Singleton
 class AnthropicCompletionClient @Inject constructor(
-    @Named("no_auth") private val okHttpClient: OkHttpClient,
+    @Named("ai_inference") private val okHttpClient: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -630,7 +759,15 @@ class AnthropicCompletionClient @Inject constructor(
         userText: String,
         images: List<ImagePart>,
         effort: AiEffort,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = completeJsonWithUsage(apiKey, modelId, userText, images, effort).text
+
+    override suspend fun completeJsonWithUsage(
+        apiKey: String,
+        modelId: String,
+        userText: String,
+        images: List<ImagePart>,
+        effort: AiEffort,
+    ): AiCompletionResponse = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://api.anthropic.com/v1/messages")
             .header("x-api-key", apiKey)
@@ -638,16 +775,19 @@ class AnthropicCompletionClient @Inject constructor(
             .post(buildRequestBody(modelId, userText, images, effort).toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Anthropic", response.code, bodyString, json)
             }
-            extractText(bodyString)
+            AiCompletionResponse(
+                text = extractText(bodyString),
+                usage = extractAnthropicUsage(json, bodyString),
+            )
         }
     }
 
-    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.MEDIUM): JsonObject = buildJsonObject {
+    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.LOW): JsonObject = buildJsonObject {
         put("model", modelId)
         putClaudeEffortAndMaxTokens(modelId, MAX_OUTPUT_TOKENS, effort)
         putJsonArray("messages") {
@@ -678,7 +818,10 @@ class AnthropicCompletionClient @Inject constructor(
      * Gemini): il modello decide da sé quando cercare, la risposta finale include già il testo
      * con le informazioni trovate. Stessa API key già usata per Visione/Normalizzazione/Matching.
      */
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String =
+        searchOnlineWithUsage(apiKey, modelId, userText).text
+
+    override suspend fun searchOnlineWithUsage(apiKey: String, modelId: String, userText: String): AiCompletionResponse = withContext(Dispatchers.IO) {
         val request = Request.Builder()
             .url("https://api.anthropic.com/v1/messages")
             .header("x-api-key", apiKey)
@@ -686,12 +829,15 @@ class AnthropicCompletionClient @Inject constructor(
             .post(buildSearchRequestBody(modelId, userText).toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Anthropic (ricerca online)", response.code, bodyString, json)
             }
-            extractText(bodyString)
+            AiCompletionResponse(
+                text = extractText(bodyString),
+                usage = extractAnthropicUsage(json, bodyString),
+            )
         }
     }
 
@@ -737,7 +883,7 @@ class AnthropicCompletionClient @Inject constructor(
  */
 @Singleton
 class BedrockMantleClaudeClient @Inject constructor(
-    @Named("no_auth") private val okHttpClientNoAuth: OkHttpClient,
+    @Named("ai_inference") private val okHttpClientNoAuth: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -759,7 +905,7 @@ class BedrockMantleClaudeClient @Inject constructor(
             .post(bodyBytes.toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClientNoAuth.newCall(request).execute().use { response ->
+        okHttpClientNoAuth.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Bedrock Mantle (Claude)", response.code, bodyString, json)
@@ -820,7 +966,7 @@ class BedrockMantleClaudeClient @Inject constructor(
  */
 @Singleton
 class BedrockMantleGptClient @Inject constructor(
-    @Named("no_auth") private val okHttpClientNoAuth: OkHttpClient,
+    @Named("ai_inference") private val okHttpClientNoAuth: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -841,7 +987,7 @@ class BedrockMantleGptClient @Inject constructor(
             .post(bodyBytes.toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClientNoAuth.newCall(request).execute().use { response ->
+        okHttpClientNoAuth.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Bedrock Mantle (GPT)", response.code, bodyString, json)
@@ -891,7 +1037,7 @@ class BedrockMantleGptClient @Inject constructor(
  */
 @Singleton
 class BedrockIamClaudeClient @Inject constructor(
-    @Named("no_auth") private val okHttpClientNoAuth: OkHttpClient,
+    @Named("ai_inference") private val okHttpClientNoAuth: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -917,7 +1063,7 @@ class BedrockIamClaudeClient @Inject constructor(
             val signedRequest = AwsSigV4Signer.sign(baseRequest, accessKey, secretKey, candRegion, bodyBytes)
 
             try {
-                okHttpClientNoAuth.newCall(signedRequest).execute().use { response ->
+                okHttpClientNoAuth.newCall(signedRequest).awaitExecute().use { response ->
                     val bodyString = response.body?.string().orEmpty()
                     if (response.isSuccessful) {
                         android.util.Log.d("BedrockIAM", "Claude inference succeeded: model=$candId in region=$candRegion")
@@ -1119,7 +1265,7 @@ class BedrockIamClaudeClient @Inject constructor(
  */
 @Singleton
 class BedrockIamAmazonClient @Inject constructor(
-    @Named("no_auth") private val okHttpClientNoAuth: OkHttpClient,
+    @Named("ai_inference") private val okHttpClientNoAuth: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -1145,7 +1291,7 @@ class BedrockIamAmazonClient @Inject constructor(
             val signedRequest = AwsSigV4Signer.sign(baseRequest, accessKey, secretKey, candRegion, bodyBytes)
 
             try {
-                okHttpClientNoAuth.newCall(signedRequest).execute().use { response ->
+                okHttpClientNoAuth.newCall(signedRequest).awaitExecute().use { response ->
                     val bodyString = response.body?.string().orEmpty()
                     if (response.isSuccessful) {
                         android.util.Log.d("BedrockIAM", "Amazon/universal inference succeeded: model=$candId in region=$candRegion")
@@ -1222,7 +1368,7 @@ class BedrockIamAmazonClient @Inject constructor(
  */
 @Singleton
 class BedrockIamGptClient @Inject constructor(
-    @Named("no_auth") private val okHttpClientNoAuth: OkHttpClient,
+    @Named("ai_inference") private val okHttpClientNoAuth: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -1248,7 +1394,7 @@ class BedrockIamGptClient @Inject constructor(
             val signedRequest = AwsSigV4Signer.sign(baseRequest, accessKey, secretKey, candRegion, bodyBytes)
 
             try {
-                okHttpClientNoAuth.newCall(signedRequest).execute().use { response ->
+                okHttpClientNoAuth.newCall(signedRequest).awaitExecute().use { response ->
                     val bodyString = response.body?.string().orEmpty()
                     if (response.isSuccessful) {
                         android.util.Log.d("BedrockIAM", "GPT inference succeeded: model=$candId in region=$candRegion")
@@ -1318,7 +1464,7 @@ class BedrockIamGptClient @Inject constructor(
  */
 @Singleton
 class GeminiCompletionClient @Inject constructor(
-    @Named("no_auth") private val okHttpClient: OkHttpClient,
+    @Named("ai_inference") private val okHttpClient: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -1328,7 +1474,15 @@ class GeminiCompletionClient @Inject constructor(
         userText: String,
         images: List<ImagePart>,
         effort: AiEffort,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = completeJsonWithUsage(apiKey, modelId, userText, images, effort).text
+
+    override suspend fun completeJsonWithUsage(
+        apiKey: String,
+        modelId: String,
+        userText: String,
+        images: List<ImagePart>,
+        effort: AiEffort,
+    ): AiCompletionResponse = withContext(Dispatchers.IO) {
         // La API key va nell'header (non nella query string): l'interceptor OkHttp logga la riga
         // della richiesta (URL incluso) anche a livello BASIC, esporrebbe la chiave in Logcat.
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent"
@@ -1338,16 +1492,19 @@ class GeminiCompletionClient @Inject constructor(
             .post(buildRequestBody(modelId, userText, images, effort).toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Gemini (AI Studio)", response.code, bodyString, json)
             }
-            extractText(bodyString)
+            AiCompletionResponse(
+                text = extractText(bodyString),
+                usage = extractGeminiUsage(json, bodyString),
+            )
         }
     }
 
-    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.MEDIUM): JsonObject = buildJsonObject {
+    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.LOW): JsonObject = buildJsonObject {
         putJsonArray("contents") {
             addJsonObject {
                 put("role", "user")
@@ -1395,17 +1552,20 @@ class GeminiCompletionClient @Inject constructor(
      * Grounding with Google Search dell'API pubblica AI Studio, con la stessa API key già usata
      * per Visione/Normalizzazione/Matching — nessun account/fatturazione aggiuntivi richiesti.
      */
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String =
+        searchOnlineWithUsage(apiKey, modelId, userText).text
+
+    override suspend fun searchOnlineWithUsage(apiKey: String, modelId: String, userText: String): AiCompletionResponse = withContext(Dispatchers.IO) {
         val url = "https://generativelanguage.googleapis.com/v1beta/models/$modelId:generateContent"
         val isLegacy15 = modelId.lowercase().contains("gemini-1.5")
 
-        fun executeSearch(useLegacyRetrievalTool: Boolean): okhttp3.Response {
+        suspend fun executeSearch(useLegacyRetrievalTool: Boolean): okhttp3.Response {
             val request = Request.Builder()
                 .url(url)
                 .header("x-goog-api-key", apiKey)
                 .post(buildSearchRequestBody(userText, useLegacyRetrievalTool).toString().toRequestBody("application/json".toMediaType()))
                 .build()
-            return okHttpClient.newCall(request).execute()
+            return okHttpClient.newCall(request).awaitExecute()
         }
 
         val (statusCode, bodyString) = executeSearch(useLegacyRetrievalTool = isLegacy15).use { response ->
@@ -1429,7 +1589,10 @@ class GeminiCompletionClient @Inject constructor(
 
         val text = extractText(finalBody)
         val sources = extractGeminiGroundingSources(json, finalBody)
-        enrichResearchJsonWithGroundingSources(json, text, sources)
+        AiCompletionResponse(
+            text = enrichResearchJsonWithGroundingSources(json, text, sources),
+            usage = extractGeminiUsage(json, finalBody),
+        )
     }
 
     /**
@@ -1485,7 +1648,7 @@ class GeminiCompletionClient @Inject constructor(
  */
 @Singleton
 class VertexAiCompletionClient @Inject constructor(
-    @Named("no_auth") private val okHttpClient: OkHttpClient,
+    @Named("ai_inference") private val okHttpClient: OkHttpClient,
     private val json: Json,
 ) : AiTextCompletionClient {
 
@@ -1495,7 +1658,15 @@ class VertexAiCompletionClient @Inject constructor(
         userText: String,
         images: List<ImagePart>,
         effort: AiEffort,
-    ): String = withContext(Dispatchers.IO) {
+    ): String = completeJsonWithUsage(apiKey, modelId, userText, images, effort).text
+
+    override suspend fun completeJsonWithUsage(
+        apiKey: String,
+        modelId: String,
+        userText: String,
+        images: List<ImagePart>,
+        effort: AiEffort,
+    ): AiCompletionResponse = withContext(Dispatchers.IO) {
         val (token, projectId, region) = parseCredentials(apiKey)
         val url = "https://$region-aiplatform.googleapis.com/v1/projects/$projectId/locations/$region/publishers/google/models/$modelId:generateContent"
 
@@ -1505,12 +1676,15 @@ class VertexAiCompletionClient @Inject constructor(
             .post(buildRequestBody(modelId, userText, images, effort).toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Vertex AI", response.code, bodyString, json)
             }
-            extractText(bodyString)
+            AiCompletionResponse(
+                text = extractText(bodyString),
+                usage = extractGeminiUsage(json, bodyString),
+            )
         }
     }
 
@@ -1520,7 +1694,7 @@ class VertexAiCompletionClient @Inject constructor(
         return Triple(parts[0], parts[1], parts[2])
     }
 
-    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.MEDIUM): JsonObject = buildJsonObject {
+    private fun buildRequestBody(modelId: String, userText: String, images: List<ImagePart>, effort: AiEffort = AiEffort.LOW): JsonObject = buildJsonObject {
         putJsonArray("contents") {
             addJsonObject {
                 put("role", "user")
@@ -1561,7 +1735,10 @@ class VertexAiCompletionClient @Inject constructor(
     private fun extractText(rawResponseBody: String): String =
         extractGeminiText(json, rawResponseBody, "Vertex AI")
 
-    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String = withContext(Dispatchers.IO) {
+    override suspend fun searchOnline(apiKey: String, modelId: String, userText: String): String =
+        searchOnlineWithUsage(apiKey, modelId, userText).text
+
+    override suspend fun searchOnlineWithUsage(apiKey: String, modelId: String, userText: String): AiCompletionResponse = withContext(Dispatchers.IO) {
         val (token, projectId, region) = parseCredentials(apiKey)
         val url = "https://$region-aiplatform.googleapis.com/v1/projects/$projectId/locations/$region/publishers/google/models/$modelId:generateContent"
         val body = buildJsonObject {
@@ -1602,14 +1779,17 @@ class VertexAiCompletionClient @Inject constructor(
             .post(body.toString().toRequestBody("application/json".toMediaType()))
             .build()
 
-        okHttpClient.newCall(request).execute().use { response ->
+        okHttpClient.newCall(request).awaitExecute().use { response ->
             val bodyString = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
                 throw buildHttpErrorException("Vertex AI (ricerca online)", response.code, bodyString, json)
             }
             val text = extractText(bodyString)
             val sources = extractGeminiGroundingSources(json, bodyString)
-            enrichResearchJsonWithGroundingSources(json, text, sources)
+            AiCompletionResponse(
+                text = enrichResearchJsonWithGroundingSources(json, text, sources),
+                usage = extractGeminiUsage(json, bodyString),
+            )
         }
     }
 }

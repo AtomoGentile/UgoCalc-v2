@@ -2,6 +2,21 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.5] - 2026-12-23
+
+### Fixed & Improved
+- **Protezione anti-salasso e timeout AI per modelli reasoning (Gemini 4 Neon, Gemini Helium, Opus, GPT-5 Pro)**:
+  - Client HTTP dedicato all'inferenza AI (`@Named("ai_inference")`) con `readTimeout` portato da 90s a **6 minuti (360s)**, `writeTimeout` 120s, keepalive HTTP/2 (`pingInterval(20s)`) e `retryOnConnectionFailure(false)`.
+  - **Mai più retry automatici sui timeout o connessioni interrotte a metà risposta** (incluso HTTP 504): i retry automatici restano attivi solo su errori pre-richiesta a costo 0€ (`ConnectException`, connect timeout, max 1 retry su DNS), HTTP 429/500/502/503 e max 1 retry su JSON malformato.
+  - **Stop ai doppi fallback V2 → V1 e Shadow V2**: su errori di rete/timeout/HTTP la V2 non rilancia più silenziosamente V1 sugli stessi modelli e la Shadow V2 parte solo sui modelli riusciti.
+- **Connessione stabile in background (`AnalysisForegroundService`)**:
+  - Nuovo Foreground Service (`dataSync`) attivo per la sola durata dell'analisi fotografica e del calcolo CHO, così Android/Samsung non sospendono più rete e DNS (`Unable to resolve host`) quando si cambia app o si spegne lo schermo.
+- **Controllo e velocità durante l'analisi**:
+  - Nuovo pulsante **Annulla analisi / Annulla calcolo** con cronometro trascorso in `LoadingOverlay` e chiusura immediata dei socket OkHttp in volo (`Call.awaitExecute`).
+  - Ridimensionamento foto AI ottimizzato a max `1024px` / `1,2 MB` ed Effort di default su `LOW` per risposte più rapide ed economiche.
+- **Tracciamento costi reale dai token API**:
+  - Lettura diretta di `usageMetadata` Gemini/Vertex (incluso `thoughtsTokenCount`), `usage` OpenAI (senza doppio conteggio di `reasoning_tokens`) e Anthropic, con listino aggiornato anche per Gemini 3/4/Helium, Claude 4.x e GPT-5/o3.
+
 ## [1.0.0-beta.4] - 2026-12-23
 
 ### Added & Changed
