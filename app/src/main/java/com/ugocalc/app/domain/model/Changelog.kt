@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.4",
+            categories = listOf("Redesign UI", "Home Bento", "Chiaro & Scuro"),
+            highlights = listOf(
+                "Nuovo design pulito ispirato a Cal AI, Lifesum e Apple Health: canvas alabastro/slate profondo, card bianco puro elevate senza doppi bordi, smeraldo vivido e cifre tabulari ferme.",
+                "Home senza doppia barra inferiore: header Oggi + data, hero card CHO con anello e 3 barre macro, CTA Scansiona piatto con cambio modello inline, card Manuale/Barcode e Ultimi pasti raggruppati.",
+                "Schermata Risultato snellita senza grafico/pillole duplicate e nuovo stepper compatto a pillola (− / g / +) su ogni alimento.",
+                "Cronologia con controlli grafico unificati su una riga segmentata (7g | 30g | Tutto · Barre | Linea), pasti raggruppati per giorno e bottom bar più snella.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.0",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.3",
             categories = listOf("UI Pulita", "Misurazioni", "Curva & Search"),
             highlights = listOf(

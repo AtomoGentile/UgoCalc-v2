@@ -2,6 +2,16 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.4] - 2026-12-23
+
+### Added & Changed
+- **Redesign UI moderno (ispirato a Cal AI, Lifesum, MacroFactor e Apple Health)**:
+  - Nuova palette ad alto contrasto: canvas alabastro (`#F4F6F8`) / slate profondo (`#0B0F14`) con card bianco puro elevate (`#FFFFFF` / `#141A22`), smeraldo più vivido (`#059669`), variante *Ristorante* porcellana/burgundy (`#BE123C`) e cifre tabulari (`tnum`).
+  - Eliminati i doppi riquadri bordati in `EditorialCanvasShell` e `EditorialDetailScaffold`; `UgoCard` riprogettata con angoli ampi (`22.dp`), hairline `0.5.dp` e ombra soffusa.
+  - Home bento senza doppia barra flottante inferiore: header `Oggi` + data, hero card unificata (numero CHO + anello + 3 barre `MacroProgressBarRow`), CTA smeraldo **Scansiona piatto** con cambio modello inline, card affiancate **Manuale** / **Barcode**, toggle **Nota AI** espandibile al tocco e **Ultimi pasti** raggruppati in una card elevata.
+  - Risultato finale più pulito senza grafico/pillole duplicate e nuovo stepper a pillola **`−  g  +`** per correggere le porzioni.
+  - Cronologia con controlli grafico unificati in un'unica barra segmentata (`7g | 30g | Tutto` + `Barre | Linea`), pasti raggruppati per giorno e bottom pill più snella (`60.dp`).
+
 ## [1.0.0-beta.3] - 2026-12-22
 
 ### Added & Changed
