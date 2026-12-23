@@ -27,6 +27,7 @@ import com.ugocalc.app.data.remote.ai.client.ServiceUnavailableException
 import com.ugocalc.app.data.remote.ai.client.VertexAiCompletionClient
 import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.AiProviderType
+import com.ugocalc.app.domain.model.AiTokenUsage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
@@ -34,6 +35,10 @@ import kotlinx.serialization.json.Json
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.time.Duration.Companion.milliseconds
@@ -227,7 +232,7 @@ class AiCallExecutor @Inject constructor(
     }
 
     private fun compressJpegWithinCap(bitmap: Bitmap): ByteArray {
-        val qualities = intArrayOf(85, 75, 65)
+        val qualities = intArrayOf(82, 72, 62)
         var result = ByteArray(0)
         for (quality in qualities) {
             val out = ByteArrayOutputStream()
@@ -239,8 +244,8 @@ class AiCallExecutor @Inject constructor(
     }
 
     companion object {
-        private const val MAX_AI_IMAGE_DIMENSION_PX = 1568
-        private const val MAX_AI_IMAGE_BYTES = 2_800_000
+        private const val MAX_AI_IMAGE_DIMENSION_PX = 1024
+        private const val MAX_AI_IMAGE_BYTES = 1_200_000
         private val CODE_FENCE_REGEX = Regex("```([a-zA-Z0-9_-]*)\\s*\\r?\\n?([\\s\\S]*?)```")
 
         /**
@@ -385,10 +390,30 @@ class AiCallExecutor @Inject constructor(
             return null
         }
 
+        /**
+         * Restituisce `true` solo per errori di rete avvenuti PRIMA che il server AI riceva il body
+         * della richiesta (costo API garantito 0€): DNS fallito, connessione rifiutata/non
+         * instradabile, o timeout esplicito in fase di connessione TCP.
+         *
+         * Read timeout (`SocketTimeoutException("timeout")` / `"read timed out"`), `EOFException`
+         * e `Connection reset` avvengono DOPO l'invio del prompt/immagini: il provider potrebbe aver
+         * già elaborato e addebitato i token di input e ragionamento, quindi NON vanno mai ritentati
+         * automaticamente.
+         */
+        internal fun isPreRequestIoException(error: IOException): Boolean = when (error) {
+            is ConnectException, is NoRouteToHostException, is UnknownHostException -> true
+            is SocketTimeoutException -> {
+                val msg = error.message.orEmpty().lowercase()
+                "connect timed out" in msg || "failed to connect" in msg
+            }
+            else -> false
+        }
+
         internal fun defaultRetryDelayMs(attempt: Int, error: Throwable): Long = when (error) {
             is MalformedJsonException -> 1500.milliseconds.inWholeMilliseconds
             is ServiceUnavailableException -> 3.seconds.inWholeMilliseconds
             is RateLimitException -> (5 * (attempt + 1)).seconds.inWholeMilliseconds
+            is UnknownHostException -> 2.seconds.inWholeMilliseconds
             is IOException -> (1500L * (attempt + 1))
             else -> 1500L
         }
@@ -401,14 +426,20 @@ class AiCallExecutor @Inject constructor(
             crossinline block: suspend () -> T,
         ): T {
             var lastError: Throwable? = null
-            repeat(maxAttempts) { attempt ->
+            for (attempt in 0 until maxAttempts) {
                 try {
                     return block()
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: MalformedJsonException) {
                     lastError = e
-                    if (attempt < (maxAttempts - 1)) delay(delayProvider(attempt, e))
+                    // Al massimo 1 tentativo di recupero (2 chiamate totali) per contenere i costi API.
+                    val allowedAttempts = minOf(maxAttempts, 2)
+                    if (attempt < (allowedAttempts - 1)) {
+                        delay(delayProvider(attempt, e))
+                    } else {
+                        break
+                    }
                 } catch (e: ServiceUnavailableException) {
                     lastError = e
                     if (attempt < (maxAttempts - 1)) delay(delayProvider(attempt, e))
@@ -417,19 +448,61 @@ class AiCallExecutor @Inject constructor(
                     if (attempt < (maxAttempts - 1)) delay(delayProvider(attempt, e))
                 } catch (e: IOException) {
                     lastError = e
-                    if (attempt < (maxAttempts - 1)) delay(delayProvider(attempt, e))
+                    if (!isPreRequestIoException(e)) {
+                        // Mai ritentare read timeout o socket chiusi a metà risposta: evitiamo addebiti doppi/tripli.
+                        break
+                    }
+                    val allowedAttempts = if (e is UnknownHostException) minOf(maxAttempts, 2) else maxAttempts
+                    if (attempt < (allowedAttempts - 1)) {
+                        delay(delayProvider(attempt, e))
+                    } else {
+                        break
+                    }
                 }
             }
             val error = lastError!!
             if (error is IOException) {
                 val detail = error.message?.takeIf { it.isNotBlank() } ?: error.javaClass.simpleName
-                throw AiCallException(
-                    "Errore di rete o timeout durante la chiamata AI ($detail). Verifica la connessione e riprova.",
-                    error,
-                )
+                val message = when {
+                    error is UnknownHostException ->
+                        "Impossibile raggiungere il server AI (connessione assente o DNS sospeso: $detail). Verifica la rete e riprova."
+                    error is SocketTimeoutException && !isPreRequestIoException(error) ->
+                        "Timeout in attesa della risposta AI ($detail). La richiesta non è stata ripetuta automaticamente per evitare costi API doppi: prova a ridurre l'Effort o usa un modello più veloce."
+                    !isPreRequestIoException(error) ->
+                        "Connessione interrotta durante la chiamata AI ($detail). La richiesta non è stata ripetuta automaticamente per evitare addebiti doppi."
+                    else ->
+                        "Errore di connessione verso il server AI ($detail). Verifica la connessione e riprova."
+                }
+                throw AiCallException(message, error)
             }
             throw error
         }
+    }
+
+    /** Chiama [AiTextCompletionClient.completeJsonWithUsage] con retry, decodifica in [T] e somma i token reali usati. */
+    internal suspend inline fun <reified T> completeJsonWithUsage(
+        model: AiModel,
+        userText: String,
+        images: List<ImagePart> = emptyList(),
+    ): Pair<T, AiTokenUsage?> {
+        val client = clientFor(model.provider)
+        val apiKey = apiKeyFor(model)
+        val effort = runCatching { settingsRepository.settings.first().aiEffort }.getOrDefault(AiEffort.LOW)
+        var accumulatedUsage: AiTokenUsage? = null
+        val decoded = withRetry {
+            val response = client.completeJsonWithUsage(
+                apiKey = apiKey,
+                modelId = model.id,
+                userText = userText,
+                images = images,
+                effort = effort,
+            )
+            response.usage?.let { usage ->
+                accumulatedUsage = accumulatedUsage?.let { it + usage } ?: usage
+            }
+            decodeDto<T>(response.text)
+        }
+        return decoded to accumulatedUsage
     }
 
     /** Chiama [AiTextCompletionClient.completeJson] con retry e decodifica la risposta in [T]. */
@@ -437,40 +510,40 @@ class AiCallExecutor @Inject constructor(
         model: AiModel,
         userText: String,
         images: List<ImagePart> = emptyList(),
-    ): T {
+    ): T = completeJsonWithUsage<T>(model, userText, images).first
+
+    /** Chiama [AiTextCompletionClient.searchOnlineWithUsage] con retry, decodifica in [T] e somma i token reali usati. */
+    internal suspend inline fun <reified T> searchOnlineWithUsage(
+        model: AiModel,
+        userText: String,
+    ): Pair<T, AiTokenUsage?> {
         val client = clientFor(model.provider)
         val apiKey = apiKeyFor(model)
-        val effort = runCatching { settingsRepository.settings.first().aiEffort }.getOrDefault(AiEffort.MEDIUM)
-        return withRetry {
-            val raw = client.completeJson(
-                apiKey = apiKey,
-                modelId = model.id,
-                userText = userText,
-                images = images,
-                effort = effort,
-            )
-            decodeDto(raw)
+        var accumulatedUsage: AiTokenUsage? = null
+        val decoded = withRetry {
+            val response = client.searchOnlineWithUsage(apiKey = apiKey, modelId = model.id, userText = userText)
+            response.usage?.let { usage ->
+                accumulatedUsage = accumulatedUsage?.let { it + usage } ?: usage
+            }
+            decodeDto<T>(response.text)
         }
+        return decoded to accumulatedUsage
     }
 
     /** Chiama [AiTextCompletionClient.searchOnline] con retry e decodifica la risposta in [T]. */
-    internal suspend inline fun <reified T> searchOnline(model: AiModel, userText: String): T {
-        val client = clientFor(model.provider)
-        val apiKey = apiKeyFor(model)
-        return withRetry {
-            val raw = client.searchOnline(apiKey = apiKey, modelId = model.id, userText = userText)
-            decodeDto(raw)
-        }
-    }
+    internal suspend inline fun <reified T> searchOnline(model: AiModel, userText: String): T =
+        searchOnlineWithUsage<T>(model, userText).first
 
     /**
-     * Ritenta solo su errori transitori o recuperabili:
-     * - [MalformedJsonException] (JSON malformato / troncato);
-     * - [ServiceUnavailableException] (HTTP 500/502/503/504);
+     * Ritenta solo su errori sicuri dal punto di vista dei costi o esplicitamente recuperabili:
+     * - [MalformedJsonException] (max 1 retry = 2 tentativi totali);
+     * - [ServiceUnavailableException] (HTTP 500/502/503 — escluso 504);
      * - [RateLimitException] (HTTP 429);
-     * - [IOException] / `SocketTimeoutException` (rete instabile o timeout temporaneo).
+     * - [IOException] pre-richiesta (`ConnectException`, `NoRouteToHostException`, connect timeout,
+     *   e max 1 retry su `UnknownHostException` per handover Wi-Fi/5G).
      *
-     * NON cattura mai [CancellationException] e NON ritenta errori definitivi come HTTP 400/401/403/404.
+     * NON ritenta MAI read timeout (`SocketTimeoutException("timeout")`), connessioni interrotte
+     * a metà risposta, [CancellationException] o errori definitivi HTTP 400/401/403/404/504.
      */
     internal suspend inline fun <T> withRetry(
         maxAttempts: Int = 3,

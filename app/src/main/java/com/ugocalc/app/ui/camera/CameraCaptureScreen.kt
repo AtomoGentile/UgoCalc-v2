@@ -331,7 +331,10 @@ fun CameraCaptureScreen(
         }
 
         if (uiState.isAnalyzing) {
-            LoadingOverlay(statusText = "Analisi fotografica AI in corso...")
+            LoadingOverlay(
+                statusText = "Analisi fotografica AI in corso...",
+                onCancel = viewModel::cancelAnalysis,
+            )
         }
 
         val qualityWarning = uiState.qualityWarning

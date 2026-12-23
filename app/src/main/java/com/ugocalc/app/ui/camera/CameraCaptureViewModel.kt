@@ -40,6 +40,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -391,6 +392,15 @@ class CameraCaptureViewModel @Inject constructor(
         sessionStore.setUserPromptNote(note)
     }
 
+    private var activeAnalysisJob: Job? = null
+
+    /** Annulla l'analisi in corso: interrompe subito i socket OkHttp attivi e ferma il Foreground Service. */
+    fun cancelAnalysis() {
+        activeAnalysisJob?.cancel()
+        activeAnalysisJob = null
+        _uiState.update { it.copy(isAnalyzing = false) }
+    }
+
     /** Tutte le foto confermate → controllo qualità su [Dispatchers.Default] → Passaggio 1 (§2.4 punto 3). */
     fun confirmPhotos(models: List<AiModel>) {
         if (_uiState.value.isAnalyzing) return
@@ -398,7 +408,7 @@ class CameraCaptureViewModel @Inject constructor(
         if (capturedPhotos.isEmpty()) return
         val effectiveModels = resolveEffectiveModels(models)
 
-        viewModelScope.launch {
+        activeAnalysisJob = viewModelScope.launch {
             val assessment = withContext(Dispatchers.Default) {
                 val qualityPhotos = buildQualityPhotos(capturedPhotos)
                 QualityGate().assess(qualityPhotos)
@@ -423,7 +433,7 @@ class CameraCaptureViewModel @Inject constructor(
         if (capturedPhotos.isEmpty()) return
         val effectiveModels = resolveEffectiveModels(models)
 
-        viewModelScope.launch {
+        activeAnalysisJob = viewModelScope.launch {
             runAnalysisGuarded(capturedPhotos, effectiveModels)
         }
     }
@@ -432,6 +442,7 @@ class CameraCaptureViewModel @Inject constructor(
         try {
             confirmPhotosAfterQualityCheck(capturedPhotos, models)
         } catch (e: CancellationException) {
+            _uiState.update { it.copy(isAnalyzing = false) }
             throw e
         } catch (e: Exception) {
             Log.e("CameraCaptureVM", "Analysis failed unexpectedly", e)
@@ -441,6 +452,8 @@ class CameraCaptureViewModel @Inject constructor(
                     analysisError = e.message ?: "Errore imprevisto durante l'analisi.",
                 )
             }
+        } finally {
+            activeAnalysisJob = null
         }
     }
 
@@ -486,71 +499,121 @@ class CameraCaptureViewModel @Inject constructor(
             }
         }
 
+    private sealed interface V2VisibleAttempt {
+        data class Success(val result: V2AnalysisResultInternal) : V2VisibleAttempt
+        data class FallbackToV1(val model: AiModel, val reason: String) : V2VisibleAttempt
+        data class FatalFailure(val model: AiModel, val reason: String) : V2VisibleAttempt
+    }
+
     private suspend fun confirmPhotosAfterQualityCheck(capturedPhotos: List<CapturedPhoto>, models: List<AiModel>) {
         val images = capturedPhotos.map { it.bytes }
         sessionStore.setCapturedImages(images, CAPTURED_IMAGE_MIME_TYPE)
         _uiState.update { it.copy(isAnalyzing = true, analysisError = null) }
-        val settings = settingsRepository.settings.first()
-        val session = sessionStore.session.value
-        val sessionId = session.sessionId
-        val userPromptNote = session.userPromptNote.takeIf { it.isNotBlank() }
+        val label = if (models.size > 1) {
+            "Analisi pasto in corso (${models.size} modelli)…"
+        } else {
+            "Analisi pasto in corso…"
+        }
+        notificationHelper.beginActiveAnalysis(label)
+        try {
+            val settings = settingsRepository.settings.first()
+            val session = sessionStore.session.value
+            val sessionId = session.sessionId
+            val userPromptNote = session.userPromptNote.takeIf { it.isNotBlank() }
 
-        // Calcola una sola volta le metriche ottiche/qualità e popola la pillola telemetrica di sessione
-        val qualityPhotos = buildQualityPhotos(capturedPhotos)
-        sessionStore.setPhotoTelemetrySummary(OpticalGeometryCalculator.formatCompactSessionSummary(qualityPhotos))
-        val photoTelemetryBlock = OpticalGeometryCalculator.formatTelemetryPromptBlock(qualityPhotos)
+            // Calcola una sola volta le metriche ottiche/qualità e popola la pillola telemetrica di sessione
+            val qualityPhotos = buildQualityPhotos(capturedPhotos)
+            sessionStore.setPhotoTelemetrySummary(OpticalGeometryCalculator.formatCompactSessionSummary(qualityPhotos))
+            val photoTelemetryBlock = OpticalGeometryCalculator.formatTelemetryPromptBlock(qualityPhotos)
 
-        // Il benchmark pesato decide se la V2 ha già superato la V1 sul CHO (§13 punto 1, §20).
-        val v2VisibleEnabled = benchmarkRepository.evaluatePromotion(forceV2 = settings.v2VisibleModeEnabled).promoteV2
+            // Il benchmark pesato decide se la V2 ha già superato la V1 sul CHO (§13 punto 1, §20).
+            val v2VisibleEnabled = benchmarkRepository.evaluatePromotion(forceV2 = settings.v2VisibleModeEnabled).promoteV2
 
-        if (v2VisibleEnabled && models.isNotEmpty()) {
-            val v2Results = coroutineScope {
-                models.map { model ->
-                    async { runV2Visible(capturedPhotos, qualityPhotos, model, userPromptNote) }
-                }.awaitAll().filterNotNull()
-            }
-            if (v2Results.isNotEmpty()) {
-                sessionStore.setV2Results(
-                    v2Results.map {
-                        AnalysisSessionStore.V2VisibleResult(it.outcome, it.totals, it.stime, it.ambiguita)
+            if (v2VisibleEnabled && models.isNotEmpty()) {
+                val attempts = coroutineScope {
+                    models.map { model ->
+                        async { runV2Visible(capturedPhotos, qualityPhotos, model, userPromptNote) }
+                    }.awaitAll()
+                }
+                val v2Results = attempts.filterIsInstance<V2VisibleAttempt.Success>().map { it.result }
+                if (v2Results.isNotEmpty()) {
+                    sessionStore.setV2Results(
+                        v2Results.map {
+                            AnalysisSessionStore.V2VisibleResult(it.outcome, it.totals, it.stime, it.ambiguita)
+                        }
+                    )
+                    _uiState.update { it.copy(isAnalyzing = false, analysisDone = true) }
+                    notificationHelper.notifyAnalysisCompletedIfBackgrounded()
+
+                    if (settings.v2ShadowModeEnabled || settings.globalBiasEnabled) {
+                        val succeededModels = v2Results.map { it.outcome.model }
+                        viewModelScope.launch {
+                            val outcomes = runVisionForModels(
+                                models = succeededModels,
+                                images = images,
+                                imageMimeType = CAPTURED_IMAGE_MIME_TYPE,
+                                sessionId = sessionId,
+                                photoTelemetryBlock = photoTelemetryBlock,
+                                userPromptNote = userPromptNote,
+                            )
+                            recordV1EstimateForBenchmarkIfEnabled(outcomes, succeededModels)
+                        }
                     }
+                    return
+                }
+
+                // Se tutti o alcuni modelli V2 hanno fallito per errore di rete/timeout/HTTP (non per
+                // schema JSON), NON rilanciamo V1 su quei modelli: raddoppieremmo i costi API a vuoto.
+                val fatalFailures = attempts.filterIsInstance<V2VisibleAttempt.FatalFailure>()
+                    .map { ModelVisionOutcome.Failure(it.model, it.reason) }
+                val fallbackModels = attempts.filterIsInstance<V2VisibleAttempt.FallbackToV1>()
+                    .map { it.model }
+
+                if (fallbackModels.isEmpty()) {
+                    sessionStore.setVisionOutcomes(fatalFailures)
+                    _uiState.update { it.copy(isAnalyzing = false, analysisDone = true) }
+                    notificationHelper.notifyAnalysisCompletedIfBackgrounded()
+                    return
+                }
+
+                val v1FallbackOutcomes = runVisionForModels(
+                    models = fallbackModels,
+                    images = images,
+                    imageMimeType = CAPTURED_IMAGE_MIME_TYPE,
+                    sessionId = sessionId,
+                    photoTelemetryBlock = photoTelemetryBlock,
+                    userPromptNote = userPromptNote,
                 )
+                val combinedOutcomes = fatalFailures + v1FallbackOutcomes
+                sessionStore.setVisionOutcomes(combinedOutcomes)
                 _uiState.update { it.copy(isAnalyzing = false, analysisDone = true) }
                 notificationHelper.notifyAnalysisCompletedIfBackgrounded()
-
-                if (settings.v2ShadowModeEnabled || settings.globalBiasEnabled) {
-                    viewModelScope.launch {
-                        val outcomes = runVisionForModels(
-                            models = models,
-                            images = images,
-                            imageMimeType = CAPTURED_IMAGE_MIME_TYPE,
-                            sessionId = sessionId,
-                            photoTelemetryBlock = photoTelemetryBlock,
-                            userPromptNote = userPromptNote,
-                        )
-                        recordV1EstimateForBenchmarkIfEnabled(outcomes, models)
-                    }
-                }
+                recordV1EstimateForBenchmarkIfEnabled(combinedOutcomes, fallbackModels)
                 return
             }
-        }
 
-        // La V1 resta sempre la rete di sicurezza (§13 punto 1), ora arricchita con telemetria ottica CameraX/EXIF e note utente.
-        val outcomes = runVisionForModels(
-            models = models,
-            images = images,
-            imageMimeType = CAPTURED_IMAGE_MIME_TYPE,
-            sessionId = sessionId,
-            photoTelemetryBlock = photoTelemetryBlock,
-            userPromptNote = userPromptNote,
-        )
-        sessionStore.setVisionOutcomes(outcomes)
-        _uiState.update { it.copy(isAnalyzing = false, analysisDone = true) }
-        notificationHelper.notifyAnalysisCompletedIfBackgrounded()
-        recordV1EstimateForBenchmarkIfEnabled(outcomes, models)
+            // La V1 resta sempre la rete di sicurezza (§13 punto 1), ora arricchita con telemetria ottica CameraX/EXIF e note utente.
+            val outcomes = runVisionForModels(
+                models = models,
+                images = images,
+                imageMimeType = CAPTURED_IMAGE_MIME_TYPE,
+                sessionId = sessionId,
+                photoTelemetryBlock = photoTelemetryBlock,
+                userPromptNote = userPromptNote,
+            )
+            sessionStore.setVisionOutcomes(outcomes)
+            _uiState.update { it.copy(isAnalyzing = false, analysisDone = true) }
+            notificationHelper.notifyAnalysisCompletedIfBackgrounded()
+            recordV1EstimateForBenchmarkIfEnabled(outcomes, models)
 
-        if (!v2VisibleEnabled) {
-            runV2ShadowAnalysisIfEnabled(capturedPhotos, qualityPhotos, models, userPromptNote)
+            if (!v2VisibleEnabled) {
+                val succeededV1Models = outcomes.filterIsInstance<ModelVisionOutcome.Success>().map { it.model }
+                if (succeededV1Models.isNotEmpty()) {
+                    runV2ShadowAnalysisIfEnabled(capturedPhotos, qualityPhotos, succeededV1Models, userPromptNote)
+                }
+            }
+        } finally {
+            notificationHelper.endActiveAnalysis()
         }
     }
 
@@ -559,33 +622,52 @@ class CameraCaptureViewModel @Inject constructor(
         qualityPhotos: List<PhotoQuality>,
         model: AiModel,
         userPromptNote: String? = null,
-    ): V2AnalysisResultInternal? {
+    ): V2VisibleAttempt {
         val sessionId = sessionStore.session.value.sessionId
         val sessionMode = sessionStore.session.value.sessionMode
-        return runCatching {
+        return try {
             val photos = qualityPhotos.zip(capturedPhotos) { quality, raw -> SessionPhoto(quality, raw.bytes) }
             val selectedIds = sessionStore.session.value.selectedCalibrationIds
             val calibrations = if (selectedIds.isEmpty()) null else {
                 scaleCalibrationRepository.observeAll(sessionMode).first().filter { it.id in selectedIds }
             }
-            val outcome = v2PipelineFactory.create(sessionId, userPromptNote).run(photos, CAPTURED_IMAGE_MIME_TYPE, sessionMode, model, calibrations, sessionId)
-            if (outcome !is PipelineOutcome.Verificato) {
-                Log.w("CameraCaptureVM", "V2 failed or requested fallback: $outcome")
-                return@runCatching null
+            when (val outcome = v2PipelineFactory.create(sessionId, userPromptNote).run(photos, CAPTURED_IMAGE_MIME_TYPE, sessionMode, model, calibrations, sessionId)) {
+                is PipelineOutcome.Verificato -> {
+                    if (outcome.telemetryId >= 0) {
+                        benchmarkRepository.linkV2Record(sessionId, outcome.telemetryId)
+                    }
+                    V2VisibleAttempt.Success(
+                        V2AnalysisResultInternal(
+                            outcome = outcome.toModelVisionSuccess(model),
+                            totals = outcome.toAnalysisTotals(),
+                            stime = outcome.stime,
+                            ambiguita = outcome.verifica.ambiguitaRisolta,
+                        )
+                    )
+                }
+                is PipelineOutcome.FallbackAV1 -> {
+                    Log.w("CameraCaptureVM", "V2 failed for ${model.displayName} (retryableWithV1=${outcome.retryableWithV1}): ${outcome.motivo}")
+                    if (outcome.retryableWithV1) {
+                        V2VisibleAttempt.FallbackToV1(model, outcome.motivo)
+                    } else {
+                        V2VisibleAttempt.FatalFailure(model, outcome.motivo)
+                    }
+                }
+                is PipelineOutcome.SchemaNonSupportato -> {
+                    Log.w("CameraCaptureVM", "V2 schema mismatch for ${model.displayName}: v${outcome.trovata} != v${outcome.attesa}")
+                    V2VisibleAttempt.FallbackToV1(model, "Schema V2 non supportato (v${outcome.trovata})")
+                }
+                is PipelineOutcome.NessunaFotoValida -> {
+                    Log.w("CameraCaptureVM", "V2 rejected all photos for ${model.displayName}")
+                    V2VisibleAttempt.FallbackToV1(model, "Nessuna foto valida per V2")
+                }
             }
-            if (outcome.telemetryId >= 0) {
-                benchmarkRepository.linkV2Record(sessionId, outcome.telemetryId)
-            }
-            V2AnalysisResultInternal(
-                outcome = outcome.toModelVisionSuccess(model),
-                totals = outcome.toAnalysisTotals(),
-                stime = outcome.stime,
-                ambiguita = outcome.verifica.ambiguitaRisolta,
-            )
-        }.onFailure { e ->
-            if (e is CancellationException) throw e
-            Log.e("CameraCaptureVM", "V2 exception", e)
-        }.getOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e("CameraCaptureVM", "V2 exception for ${model.displayName}", e)
+            V2VisibleAttempt.FatalFailure(model, e.message?.takeIf { it.isNotBlank() } ?: "Analisi non riuscita")
+        }
     }
 
     private suspend fun recordV1EstimateForBenchmarkIfEnabled(outcomes: List<ModelVisionOutcome>, models: List<AiModel>) {

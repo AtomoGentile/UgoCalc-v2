@@ -42,19 +42,25 @@ class SelectiveArbitrationEngine @Inject constructor(
         val imageParts = executor.encodeImages(images, imageMimeType)
         val prompt = ArbitrationPrompt.build(scene, flaggati)
         return try {
-            val response = executor.completeJson<ArbitrationResponse>(model, prompt, imageParts)
+            val (response, usage) = executor.completeJsonWithUsage<ArbitrationResponse>(model, prompt, imageParts)
 
-            // Registra il costo di questa chiamata (M5)
+            // Registra il costo reale (se disponibile) o stimato di questa chiamata (M5)
             coroutineScope {
                 launch {
                     try {
-                        val responseJson = executor.json.encodeToString(response)
-                        val costUsd = ModelPricingCatalog.estimateCost(model, prompt, responseJson, images.size)
+                        val costUsd = if (usage != null) {
+                            ModelPricingCatalog.calculateCost(model, usage)
+                        } else {
+                            val responseJson = executor.json.encodeToString(response)
+                            ModelPricingCatalog.estimateCost(model, prompt, responseJson, images.size)
+                        }
+                        val baseDesc = "M5 Arbitrato selettivo - ${flaggati.size} alimenti flaggati"
+                        val description = if (usage != null) "$baseDesc · ${usage.formatCompact()}" else baseDesc
                         costManagementRepository.recordCost(
                             stage = "arbitration",
                             modelId = model.id,
                             costUsd = costUsd,
-                            description = "M5 Arbitrato selettivo - ${flaggati.size} alimenti flaggati",
+                            description = description,
                             sessionId = sessionId
                         )
                     } catch (e: Exception) {

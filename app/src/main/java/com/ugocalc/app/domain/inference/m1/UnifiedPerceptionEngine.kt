@@ -71,19 +71,25 @@ class UnifiedPerceptionEngine @Inject constructor(
             userPromptNote = userPromptNote,
         )
         return try {
-            val sceneGraph = executor.completeJson<SceneGraph>(model, prompt, allImageParts)
+            val (sceneGraph, usage) = executor.completeJsonWithUsage<SceneGraph>(model, prompt, allImageParts)
 
-            // Registra il costo di questa chiamata (M1)
+            // Registra il costo reale (se disponibile) o stimato di questa chiamata (M1)
             coroutineScope {
                 launch {
                     try {
-                        val responseJson = executor.json.encodeToString(sceneGraph)
-                        val costUsd = ModelPricingCatalog.estimateCost(model, prompt, responseJson, images.size + calibrations.size)
+                        val costUsd = if (usage != null) {
+                            ModelPricingCatalog.calculateCost(model, usage)
+                        } else {
+                            val responseJson = executor.json.encodeToString(sceneGraph)
+                            ModelPricingCatalog.estimateCost(model, prompt, responseJson, images.size + calibrations.size)
+                        }
+                        val baseDesc = "M1 Percezione unificata - ${images.size} foto"
+                        val description = if (usage != null) "$baseDesc · ${usage.formatCompact()}" else baseDesc
                         costManagementRepository.recordCost(
                             stage = "perception",
                             modelId = model.id,
                             costUsd = costUsd,
-                            description = "M1 Percezione unificata - ${images.size} foto",
+                            description = description,
                             sessionId = sessionId
                         )
                     } catch (e: Exception) {
@@ -100,7 +106,13 @@ class UnifiedPerceptionEngine @Inject constructor(
 
             PerceptionOutcome.Riuscita(sceneGraph)
         } catch (e: AiCallException) {
-            PerceptionOutcome.FallbackAV1(motivo = e.message ?: "errore sconosciuto nella chiamata al modello")
+            // Solo un JSON malformato / incompatibile con lo schema V2 giustifica un fallback a V1:
+            // su timeout, rete/DNS o errori HTTP (401/403/404/429/5xx) richiamare V1 raddoppierebbe
+            // i costi API senza risolvere il problema.
+            PerceptionOutcome.FallbackAV1(
+                motivo = e.message ?: "errore sconosciuto nella chiamata al modello",
+                retryableWithV1 = e is com.ugocalc.app.data.remote.ai.client.MalformedJsonException,
+            )
         }
     }
 }
@@ -109,8 +121,14 @@ class UnifiedPerceptionEngine @Inject constructor(
  * Esito di M1. [FallbackAV1] non è un errore silenzioso: il motivo va mostrato come tale
  * all'utente e l'analisi risultante va dichiarata "stima diretta" (stile V1), mai presentata come
  * una stima V2 completa (§5 M1 "Fallimento gestito").
+ *
+ * [retryableWithV1] è `false` per errori di rete/timeout/autenticazione/quota: in quei casi
+ * rilanciare automaticamente V1 sullo stesso modello brucerebbe un'altra chiamata a pagamento.
  */
 sealed interface PerceptionOutcome {
     data class Riuscita(val sceneGraph: SceneGraph) : PerceptionOutcome
-    data class FallbackAV1(val motivo: String) : PerceptionOutcome
+    data class FallbackAV1(
+        val motivo: String,
+        val retryableWithV1: Boolean = true,
+    ) : PerceptionOutcome
 }

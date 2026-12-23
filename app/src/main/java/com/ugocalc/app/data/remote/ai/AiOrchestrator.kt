@@ -7,6 +7,7 @@ import com.ugocalc.app.data.remote.ai.dto.VisionAnalysisDto
 import com.ugocalc.app.data.remote.ai.dto.toDomain
 import com.ugocalc.app.data.repository.CostManagementRepository
 import com.ugocalc.app.domain.model.AiModel
+import com.ugocalc.app.domain.model.AiTokenUsage
 import com.ugocalc.app.domain.model.MatchingResult
 import com.ugocalc.app.domain.model.ModelPricingCatalog
 import com.ugocalc.app.domain.model.NormalizationResult
@@ -46,10 +47,10 @@ class AiOrchestrator @Inject constructor(
     ): VisionAnalysisResult {
         val prompt = PromptTemplates.visionPrompt(photoTelemetryBlock, userPromptNote)
         val imageParts = executor.encodeImages(images, imageMimeType)
-        val responseDto = executor.completeJson<VisionAnalysisDto>(model, prompt, imageParts)
+        val (responseDto, usage) = executor.completeJsonWithUsage<VisionAnalysisDto>(model, prompt, imageParts)
 
         scope.launch {
-            recordCost(model, prompt, executor.json.encodeToString(responseDto), images.size, "vision", "Vision API (V1) - ${images.size} foto", sessionId)
+            recordCost(model, prompt, executor.json.encodeToString(responseDto), images.size, "vision", "Vision API (V1) - ${images.size} foto", sessionId, usage)
         }
 
         return responseDto.toDomain()
@@ -61,10 +62,10 @@ class AiOrchestrator @Inject constructor(
         sessionId: String? = null
     ): NormalizationResult {
         val prompt = PromptTemplates.normalizationPrompt(extractedText)
-        val responseDto = executor.completeJson<NormalizationDto>(model, prompt)
+        val (responseDto, usage) = executor.completeJsonWithUsage<NormalizationDto>(model, prompt)
 
         scope.launch {
-            recordCost(model, prompt, executor.json.encodeToString(responseDto), 0, "normalization", "Normalizzazione Tabella", sessionId)
+            recordCost(model, prompt, executor.json.encodeToString(responseDto), 0, "normalization", "Normalizzazione Tabella", sessionId, usage)
         }
 
         return responseDto.toDomain()
@@ -77,10 +78,10 @@ class AiOrchestrator @Inject constructor(
         sessionId: String? = null
     ): MatchingResult {
         val prompt = PromptTemplates.matchingPrompt(listaAlimentiJson, tabellaNormalizzataJson)
-        val responseDto = executor.completeJson<MatchingDto>(model, prompt)
+        val (responseDto, usage) = executor.completeJsonWithUsage<MatchingDto>(model, prompt)
 
         scope.launch {
-            recordCost(model, prompt, executor.json.encodeToString<MatchingDto>(responseDto), 0, "matching", "Matching (M6/V1)", sessionId)
+            recordCost(model, prompt, executor.json.encodeToString<MatchingDto>(responseDto), 0, "matching", "Matching (M6/V1)", sessionId, usage)
         }
 
         return responseDto.toDomain()
@@ -93,10 +94,10 @@ class AiOrchestrator @Inject constructor(
         sessionId: String? = null
     ): OnlineFoodResearchResult {
         val prompt = PromptTemplates.onlineFoodResearchPrompt(foodName)
-        val responseDto = executor.searchOnline<OnlineFoodResearchDto>(model, prompt)
+        val (responseDto, usage) = executor.searchOnlineWithUsage<OnlineFoodResearchDto>(model, prompt)
 
         scope.launch {
-            recordCost(model, prompt, executor.json.encodeToString(responseDto), 0, "online_research", "Ricerca Online: $foodName", sessionId)
+            recordCost(model, prompt, executor.json.encodeToString(responseDto), 0, "online_research", "Ricerca Online: $foodName", sessionId, usage)
         }
 
         val domain = responseDto.toDomain()
@@ -110,15 +111,21 @@ class AiOrchestrator @Inject constructor(
         imageCount: Int,
         stage: String,
         description: String,
-        sessionId: String?
+        sessionId: String?,
+        usage: AiTokenUsage? = null,
     ) {
         try {
-            val costUsd = ModelPricingCatalog.estimateCost(model, prompt, responseJson, imageCount)
+            val costUsd = if (usage != null) {
+                ModelPricingCatalog.calculateCost(model, usage)
+            } else {
+                ModelPricingCatalog.estimateCost(model, prompt, responseJson, imageCount)
+            }
+            val fullDescription = if (usage != null) "$description · ${usage.formatCompact()}" else description
             costManagementRepository.recordCost(
                 stage = stage,
                 modelId = model.id,
                 costUsd = costUsd,
-                description = description,
+                description = fullDescription,
                 sessionId = sessionId
             )
         } catch (e: Exception) {

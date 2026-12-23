@@ -153,7 +153,7 @@ class V2AnalysisPipeline(
 
         val activeCalibrations = calibrations ?: getCalibrations(sessionMode)
         val sceneGraph = when (val esito = perceive(model, immaginiValide, imageMimeType, sessionMode, angoliValidi, metadataValidi, activeCalibrations)) {
-            is PerceptionOutcome.FallbackAV1 -> return PipelineOutcome.FallbackAV1(esito.motivo)
+            is PerceptionOutcome.FallbackAV1 -> return PipelineOutcome.FallbackAV1(esito.motivo, esito.retryableWithV1)
             is PerceptionOutcome.Riuscita -> esito.sceneGraph
         }
 
@@ -394,7 +394,10 @@ sealed interface PipelineOutcome {
     data class NessunaFotoValida(val scartate: List<PhotoAssessment>) : PipelineOutcome
 
     /** M1 ha esaurito il retry: si dichiara esplicitamente la necessità di ripiegare sulla V1 (§5 M1). */
-    data class FallbackAV1(val motivo: String) : PipelineOutcome
+    data class FallbackAV1(
+        val motivo: String,
+        val retryableWithV1: Boolean = true,
+    ) : PipelineOutcome
 
     /** M2 ha rifiutato uno SceneGraph con schema_version non riconosciuta (§7). */
     data class SchemaNonSupportato(val trovata: Int, val attesa: Int) : PipelineOutcome

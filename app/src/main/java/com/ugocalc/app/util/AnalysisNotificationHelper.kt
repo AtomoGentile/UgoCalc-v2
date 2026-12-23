@@ -55,6 +55,14 @@ class AnalysisNotificationHelper @Inject constructor(
         )
     }
 
+    fun beginActiveAnalysis(label: String = "Analisi pasto in corso…") {
+        AnalysisForegroundService.acquire(context, label)
+    }
+
+    fun endActiveAnalysis() {
+        AnalysisForegroundService.release(context)
+    }
+
     companion object {
         private const val ANALYSIS_NOTIFICATION_ID = 1001
     }
