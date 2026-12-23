@@ -595,16 +595,16 @@ private fun UgoBottomNavigationBar(
     val activeDestination = TOP_LEVEL_DESTINATIONS[displayedIndex]
 
     val containerColor = if (isDark) {
-        MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.96f)
+        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.96f)
     } else {
-        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.97f)
+        MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.98f)
     }
     val pillColor = if (isDark) {
         MaterialTheme.colorScheme.primary.copy(alpha = 0.20f)
     } else {
-        MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
+        MaterialTheme.colorScheme.primary.copy(alpha = 0.11f)
     }
-    val scrimSurface = MaterialTheme.colorScheme.surface
+    val scrimSurface = MaterialTheme.colorScheme.background
 
     fun indexForX(x: Float): Int {
         val count = TOP_LEVEL_DESTINATIONS.size
@@ -619,34 +619,33 @@ private fun UgoBottomNavigationBar(
             .background(
                 Brush.verticalGradient(
                     0f to Color.Transparent,
-                    0.35f to scrimSurface.copy(alpha = 0.86f),
-                    0.75f to scrimSurface.copy(alpha = 0.97f),
-                    1f to scrimSurface,
+                    0.45f to scrimSurface.copy(alpha = 0.72f),
+                    1f to scrimSurface.copy(alpha = 0.96f),
                 ),
             )
             .navigationBarsPadding(),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        // Barra inferiore a PILLOLA FLOTTANTE con icona + etichetta chiara,
+        // Barra inferiore a PILLOLA FLOTTANTE compatta e leggera con icona + etichetta chiara,
         // pillola attiva elastica e scrub orizzontale con feedback tattile.
         Surface(
             modifier = Modifier
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(horizontal = 20.dp, vertical = 10.dp)
                 .fillMaxWidth()
-                .height(64.dp),
-            shape = RoundedCornerShape(32.dp),
+                .height(60.dp),
+            shape = RoundedCornerShape(30.dp),
             color = containerColor,
-            shadowElevation = if (isDark) 6.dp else 10.dp,
+            shadowElevation = if (isDark) 6.dp else 12.dp,
             tonalElevation = 0.dp,
             border = BorderStroke(
-                width = 0.85.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.70f else 0.80f),
+                width = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.50f),
             ),
         ) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 6.dp, vertical = 5.dp)
+                    .padding(horizontal = 6.dp, vertical = 4.dp)
                     .onSizeChanged { barWidthPx = it.width.coerceAtLeast(1) }
                     .pointerInput(selectedIndex) {
                         detectHorizontalDragGestures(
@@ -677,7 +676,7 @@ private fun UgoBottomNavigationBar(
             ) {
                 val slotWidth = maxWidth / TOP_LEVEL_DESTINATIONS.size
                 val pillWidth = (slotWidth - 4.dp).coerceIn(58.dp, 88.dp)
-                val pillHeight = 52.dp
+                val pillHeight = 48.dp
                 val pillTargetX = slotWidth * displayedIndex + (slotWidth - pillWidth) / 2
                 val animatedPillX by animateDpAsState(
                     targetValue = pillTargetX,
@@ -694,7 +693,7 @@ private fun UgoBottomNavigationBar(
                         .offset(x = animatedPillX)
                         .align(Alignment.CenterStart)
                         .size(width = pillWidth, height = pillHeight)
-                        .clip(RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(pillColor),
                 )
 
@@ -810,7 +809,7 @@ private fun UgoBottomNavigationBar(
                 slideOutVertically(tween(120)) { it / 3 },
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 84.dp)
+                .padding(bottom = 78.dp)
                 .offset { IntOffset(animatedTooltipOffsetX.roundToInt(), 0) },
         ) {
             Surface(

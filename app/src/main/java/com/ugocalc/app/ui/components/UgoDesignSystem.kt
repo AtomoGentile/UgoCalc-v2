@@ -74,18 +74,14 @@ fun isDarkSurfaceTheme(): Boolean = MaterialTheme.colorScheme.background.luminan
 fun UgoCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    shape: Shape = MaterialTheme.shapes.large,
-    containerColor: Color = if (isDarkSurfaceTheme()) {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerLow
-    },
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.50f),
-    elevation: Dp = 0.dp,
+    shape: Shape = RoundedCornerShape(22.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkSurfaceTheme()) 0.45f else 0.35f),
+    elevation: Dp = if (isDarkSurfaceTheme()) 0.dp else 1.5.dp,
     contentPadding: PaddingValues = PaddingValues(0.dp),
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val border = BorderStroke(1.dp, borderColor)
+    val border = BorderStroke(0.5.dp, borderColor)
     if (onClick != null) {
         Surface(
             onClick = onClick,
@@ -285,12 +281,110 @@ private fun CompactMacroToken(
         )
         Text(
             text = value,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             softWrap = false,
         )
+    }
+}
+
+/**
+ * Barra orizzontale pulita per il riepilogo macronutrienti (stile Cal AI / Lifesum / MacroFactor):
+ * pallino semantico + etichetta + valore tabulare + barra arrotondata animata.
+ */
+@Composable
+fun MacroProgressBarRow(
+    label: String,
+    grams: Double,
+    fraction: Float,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+    decimals: Int = 0,
+    percentLabel: String? = null,
+) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = fraction.coerceIn(0f, 1f),
+        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
+        label = "macro_bar_$label",
+    )
+    val valueText = if (decimals <= 0) {
+        formatCompactGrams(grams)
+    } else {
+        "${"%.${decimals}f".format(Locale.ITALIAN, grams.coerceAtLeast(0.0))}g"
+    }
+    val trackColor = if (isDarkSurfaceTheme()) {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerLow
+    }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(accentColor),
+                )
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (!percentLabel.isNullOrBlank()) {
+                    Text(
+                        text = percentLabel,
+                        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                Text(
+                    text = valueText,
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(6.dp)
+                .clip(RoundedCornerShape(50))
+                .background(trackColor),
+        ) {
+            if (animatedProgress > 0.005f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animatedProgress.coerceAtLeast(0.03f))
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(accentColor),
+                )
+            }
+        }
     }
 }
 
@@ -598,7 +692,7 @@ fun AnimatedMetricValue(
     Text(
         text = "$prefix$formattedNumber$suffix",
         modifier = modifier,
-        style = style,
+        style = style.copy(fontFeatureSettings = "tnum"),
         fontWeight = fontWeight,
         color = color,
         maxLines = maxLines,
