@@ -31,6 +31,22 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.8",
+            categories = listOf("Costi & Velocità AI", "Modello per passaggio"),
+            highlights = listOf(
+                "Nuove impostazioni \"Modello & effort per passaggio\": scegli modello ed effort in modo indipendente per percezione foto, arbitrato, matching tabelle, normalizzazione e ricerca online.",
+                "Matching tabelle e normalizzazione non ereditano più l'effort alto del selettore globale: di default sono limitati a Low (meno token di ragionamento, meno costi e risposte più rapide). Puoi comunque alzarli dalle nuove impostazioni.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.7",
             categories = listOf("Animazioni iOS/OriginOS", "Switch & Dialoghi", "Fix Modelli"),
             highlights = listOf(

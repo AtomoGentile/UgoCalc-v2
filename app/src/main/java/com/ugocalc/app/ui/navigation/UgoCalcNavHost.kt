@@ -128,6 +128,7 @@ import com.ugocalc.app.ui.settings.HistoryChartSettingsScreen
 import com.ugocalc.app.ui.settings.NormalizationModelSettingsScreen
 import com.ugocalc.app.ui.settings.PermissionsSettingsScreen
 import com.ugocalc.app.ui.settings.PreferredModelSettingsScreen
+import com.ugocalc.app.ui.settings.StageModelSettingsScreen
 import com.ugocalc.app.ui.settings.ScaleCalibrationScreen
 import com.ugocalc.app.ui.settings.SettingsScreen
 import com.ugocalc.app.ui.settings.SettingsViewModel
@@ -580,6 +581,7 @@ fun UgoCalcNavHost(
             composable(Routes.SETTINGS_PERMISSIONS) { PermissionsSettingsScreen(onBack = safeBack) }
             composable(Routes.SETTINGS_ACCESSIBILITY) { AccessibilitySettingsScreen(onBack = safeBack) }
             composable(Routes.SETTINGS_PREFERRED_MODEL) { PreferredModelSettingsScreen(onBack = safeBack) }
+            composable(Routes.SETTINGS_STAGE_MODELS) { StageModelSettingsScreen(onBack = safeBack) }
             composable(Routes.SETTINGS_NORMALIZATION_MODEL) { NormalizationModelSettingsScreen(onBack = safeBack) }
             composable(Routes.SETTINGS_SHADOW_MODEL) { ShadowModelSettingsScreen(onBack = safeBack) }
             composable(Routes.SETTINGS_CONFIDENCE) { ConfidenceSettingsScreen(onBack = safeBack) }
@@ -593,6 +595,7 @@ fun UgoCalcNavHost(
                     onOpenPermissions = { navController.navigate(Routes.SETTINGS_PERMISSIONS) },
                     onOpenAccessibility = { navController.navigate(Routes.SETTINGS_ACCESSIBILITY) },
                     onOpenPreferredModel = { navController.navigate(Routes.SETTINGS_PREFERRED_MODEL) },
+                    onOpenStageModels = { navController.navigate(Routes.SETTINGS_STAGE_MODELS) },
                     onOpenNormalizationModel = { navController.navigate(Routes.SETTINGS_NORMALIZATION_MODEL) },
                     onOpenShadowModel = { navController.navigate(Routes.SETTINGS_SHADOW_MODEL) },
                     onOpenConfidence = { navController.navigate(Routes.SETTINGS_CONFIDENCE) },

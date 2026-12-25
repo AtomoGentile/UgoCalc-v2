@@ -2,6 +2,12 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.8] - 2026-12-25
+
+### Added & Changed
+- **Modello & effort per passaggio**: nuova schermata in Impostazioni per scegliere modello ed effort di percezione, arbitrato (M5), matching (M6), normalizzazione e ricerca online.
+- **Meno costi e più velocità**: matching e normalizzazione tabelle sono limitati di default a effort Low invece di ereditare l'effort globale (override disponibile).
+
 ## [1.0.0-beta.5] - 2026-12-23
 
 ### Fixed & Improved

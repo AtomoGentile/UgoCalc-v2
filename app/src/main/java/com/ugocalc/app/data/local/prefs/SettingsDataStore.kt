@@ -116,6 +116,9 @@ data class UserSettings(
     val includeFpuInBolus: Boolean = true,
     val aiEffort: com.ugocalc.app.domain.model.AiEffort = com.ugocalc.app.domain.model.AiEffort.LOW,
     val showGlycemicCurve: Boolean = true,
+    /** Override per passaggio AI (chiave = [com.ugocalc.app.domain.model.AiStage.name]); assente = predefinito. */
+    val stageModelUids: Map<String, String> = emptyMap(),
+    val stageEfforts: Map<String, com.ugocalc.app.domain.model.AiEffort> = emptyMap(),
 ) {
     fun toGlycemicProfile(): GlycemicProfile {
         val preset = runCatching { GlycemicProfilePreset.valueOf(glycemicProfilePreset) }
@@ -181,6 +184,8 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         val INSULIN_TYPE = stringPreferencesKey("insulin_type")
         val INCLUDE_FPU_IN_BOLUS = booleanPreferencesKey("include_fpu_in_bolus")
         val AI_EFFORT = stringPreferencesKey("ai_effort")
+        fun stageModel(stage: String) = stringPreferencesKey("stage_model_$stage")
+        fun stageEffort(stage: String) = stringPreferencesKey("stage_effort_$stage")
         val SHOW_GLYCEMIC_CURVE = booleanPreferencesKey("show_glycemic_curve")
     }
 
@@ -230,6 +235,14 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
                 runCatching { com.ugocalc.app.domain.glycemic.InsulinType.valueOf(it) }.getOrNull()
             } ?: com.ugocalc.app.domain.glycemic.InsulinType.RAPIDA,
             includeFpuInBolus = prefs[Keys.INCLUDE_FPU_IN_BOLUS] ?: true,
+            stageModelUids = com.ugocalc.app.domain.model.AiStage.entries.mapNotNull { st ->
+                prefs[Keys.stageModel(st.name)]?.takeIf { it.isNotBlank() }?.let { st.name to it }
+            }.toMap(),
+            stageEfforts = com.ugocalc.app.domain.model.AiStage.entries.mapNotNull { st ->
+                prefs[Keys.stageEffort(st.name)]
+                    ?.let { runCatching { com.ugocalc.app.domain.model.AiEffort.valueOf(it) }.getOrNull() }
+                    ?.let { st.name to it }
+            }.toMap(),
             aiEffort = prefs[Keys.AI_EFFORT]?.let {
                 runCatching { com.ugocalc.app.domain.model.AiEffort.valueOf(it) }.getOrNull()
             } ?: com.ugocalc.app.domain.model.AiEffort.LOW,
@@ -343,6 +356,14 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
     }
     suspend fun setAiEffort(effort: com.ugocalc.app.domain.model.AiEffort) =
         context.dataStore.edit { it[Keys.AI_EFFORT] = effort.name }
+    suspend fun setStageModel(stage: com.ugocalc.app.domain.model.AiStage, uid: String?) =
+        context.dataStore.edit {
+            if (uid.isNullOrBlank()) it.remove(Keys.stageModel(stage.name)) else it[Keys.stageModel(stage.name)] = uid
+        }
+    suspend fun setStageEffort(stage: com.ugocalc.app.domain.model.AiStage, effort: com.ugocalc.app.domain.model.AiEffort?) =
+        context.dataStore.edit {
+            if (effort == null) it.remove(Keys.stageEffort(stage.name)) else it[Keys.stageEffort(stage.name)] = effort.name
+        }
     suspend fun setShowGlycemicCurve(enabled: Boolean) =
         context.dataStore.edit { it[Keys.SHOW_GLYCEMIC_CURVE] = enabled }
 
