@@ -1,5 +1,6 @@
 package com.ugocalc.app.ui.settings
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -22,17 +24,14 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,13 +46,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.data.local.db.entity.FavoriteShortcutEntity
 import com.ugocalc.app.ui.components.AddComboFavoriteDialog
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
-import com.ugocalc.app.ui.components.FloatingCircleIconButton
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.EmptyStateMessage
+import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +99,9 @@ fun FavoritesSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 Row(
@@ -129,64 +130,75 @@ fun FavoritesSettingsScreen(
             UgoSectionHeader(
                 title = "Scorciatoie salvate",
                 subtitle = "${state.favorites.size} preferiti",
+                modifier = Modifier.fluidReveal(index = 1),
             )
 
-            if (state.favorites.isEmpty()) {
-                EmptyStateMessage(
-                    icon = Icons.Default.Star,
-                    title = "Nessun preferito salvato",
-                    message = "Tocca + per aggiungere un pasto dalla cronologia o un alimento dal database.",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(state.favorites, key = { it.id }) { favorite ->
-                        UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
+            AnimatedContent(
+                targetState = state.favorites.isEmpty(),
+                transitionSpec = { UgoMotion.stateCrossfade() },
+                modifier = Modifier.weight(1f),
+                label = "favorites_list_state",
+            ) { isEmpty ->
+                if (isEmpty) {
+                    EmptyStateMessage(
+                        icon = Icons.Default.Star,
+                        title = "Nessun preferito salvato",
+                        message = "Tocca + per aggiungere un pasto dalla cronologia o un alimento dal database.",
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp),
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        itemsIndexed(state.favorites, key = { _, it -> it.id }) { idx, favorite ->
+                            UgoCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .fluidReveal(index = idx),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Star,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.tertiary,
-                                    modifier = Modifier.padding(end = 10.dp),
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = favorite.label,
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.Medium,
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Star,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.tertiary,
+                                        modifier = Modifier.padding(end = 10.dp),
                                     )
-                                    val comboCho = favorite.comboChoPer100g
-                                    val comboGrassi = favorite.comboGrassiPer100g
-                                    if (comboCho != null && comboGrassi != null) {
-                                        val protText = favorite.comboProteinePer100g
-                                            ?.takeIf { it > 0.0 }
-                                            ?.let { " · Prot ${"%.1f".format(it)}g" }
-                                            .orEmpty()
-                                        val giText = favorite.comboIndiceGlicemico
-                                            ?.let { " · IG $it" }
-                                            .orEmpty()
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = "Per 100g: CHO ${"%.1f".format(comboCho)}g$protText · Grassi ${"%.1f".format(comboGrassi)}g$giText",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = favorite.label,
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            fontWeight = FontWeight.Medium,
+                                        )
+                                        val comboCho = favorite.comboChoPer100g
+                                        val comboGrassi = favorite.comboGrassiPer100g
+                                        if (comboCho != null && comboGrassi != null) {
+                                            val protText = favorite.comboProteinePer100g
+                                                ?.takeIf { it > 0.0 }
+                                                ?.let { " · Prot ${"%.1f".format(it)}g" }
+                                                .orEmpty()
+                                            val giText = favorite.comboIndiceGlicemico
+                                                ?.let { " · IG $it" }
+                                                .orEmpty()
+                                            Text(
+                                                text = "Per 100g: CHO ${"%.1f".format(comboCho)}g$protText · Grassi ${"%.1f".format(comboGrassi)}g$giText",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { pendingDeleteFavorite = favorite }) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Rimuovi",
+                                            tint = MaterialTheme.colorScheme.error,
                                         )
                                     }
-                                }
-                                IconButton(onClick = { pendingDeleteFavorite = favorite }) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = "Rimuovi",
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
                                 }
                             }
                         }

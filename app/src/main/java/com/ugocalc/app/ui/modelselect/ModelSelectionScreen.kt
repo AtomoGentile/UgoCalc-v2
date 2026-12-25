@@ -1,10 +1,12 @@
 package com.ugocalc.app.ui.modelselect
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +82,9 @@ import com.ugocalc.app.ui.components.ModelLogoBox
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.TactilePillEffortSlider
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidPopOnChange
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
 /** Schermata di selezione modello ed effort AI: lista guidata con badge Consigliato / Veloce / Preciso. */
@@ -170,11 +175,17 @@ fun ModelSelectionScreen(
                             selectedCount == 1 -> "Continua · ${selectedModels.firstOrNull()?.effectiveEffort(uiState.effort)?.label ?: uiState.effort.label}"
                             else -> "Continua ($selectedCount modelli) · ${uiState.effort.label}"
                         }
-                        Text(
-                            text = ctaLabel,
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        AnimatedContent(
+                            targetState = ctaLabel,
+                            transitionSpec = { UgoMotion.verticalLabelSwap(upward = true) },
+                            label = "model_select_cta",
+                        ) { label ->
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
                 }
             }
@@ -309,6 +320,7 @@ fun ModelSelectionScreen(
                                 model = model,
                                 isSelected = model.uid in uiState.selectedModelUids,
                                 onClick = onClick,
+                                modifier = Modifier.animateItem(),
                             )
                         }
                     }
@@ -413,6 +425,7 @@ fun ModelGuidanceRow(
     model: AiModel,
     isSelected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val tier = remember(model.id) { model.recommendedTier() }
     val efforts = remember(model.id, model.provider) { model.supportedEfforts() }
@@ -425,24 +438,38 @@ fun ModelGuidanceRow(
         AiModelTier.ACCURATE -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         AiModelTier.STANDARD -> MaterialTheme.colorScheme.surfaceContainerHigh to MaterialTheme.colorScheme.onSurfaceVariant
     }
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
-        color = if (isSelected) {
+    val interaction = remember { MutableInteractionSource() }
+    val cardBg by animateColorAsState(
+        targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
+        animationSpec = UgoMotion.colorTween(200),
+        label = "model_row_bg_${model.uid}",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+        },
+        animationSpec = UgoMotion.colorTween(200),
+        label = "model_row_border_${model.uid}",
+    )
+
+    Surface(
+        onClick = onClick,
+        interactionSource = interaction,
+        shape = RoundedCornerShape(16.dp),
+        color = cardBg,
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-            },
+            color = borderColor,
         ),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .springPressScale(interaction, pressedScale = 0.975f),
     ) {
         Row(
             modifier = Modifier
@@ -504,6 +531,7 @@ fun ModelGuidanceRow(
             Box(
                 modifier = Modifier
                     .size(24.dp)
+                    .fluidPopOnChange(isSelected, popScale = 1.18f)
                     .clip(CircleShape)
                     .background(
                         if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,

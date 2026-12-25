@@ -89,7 +89,11 @@ import com.ugocalc.app.ui.components.EditorialTopBar
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingTopBarPill
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
+import com.ugocalc.app.ui.components.springChevronRotation
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
 private data class SettingsMenuItemData(
@@ -386,12 +390,16 @@ fun SettingsScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
-            mainSections.forEach { section ->
+            mainSections.forEachIndexed { sectionIndex, section ->
                 item(key = "section_${section.title}", contentType = "settings_section") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fluidReveal(index = sectionIndex),
+                    ) {
                         EditorialSectionLabel(title = section.title)
                         UgoCard(modifier = Modifier.fillMaxWidth()) {
                             section.items.forEachIndexed { index, item ->
@@ -409,11 +417,22 @@ fun SettingsScreen(
             }
 
             item(key = "advanced_section") {
-                UgoCard(modifier = Modifier.fillMaxWidth()) {
+                UgoCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = mainSections.size),
+                ) {
+                    val advInteraction = androidx.compose.runtime.remember {
+                        androidx.compose.foundation.interaction.MutableInteractionSource()
+                    }
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { advancedExpanded = !advancedExpanded }
+                            .springPressScale(advInteraction, pressedScale = 0.985f)
+                            .clickable(
+                                interactionSource = advInteraction,
+                                indication = androidx.compose.foundation.LocalIndication.current,
+                            ) { advancedExpanded = !advancedExpanded }
                             .padding(horizontal = 16.dp, vertical = 14.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -444,23 +463,18 @@ fun SettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        val chevronRotation by animateFloatAsState(
-                            targetValue = if (advancedExpanded) 180f else 0f,
-                            animationSpec = spring(stiffness = Spring.StiffnessMedium),
-                            label = "settings_adv_chevron",
-                        )
                         Icon(
                             imageVector = Icons.Filled.KeyboardArrowDown,
                             contentDescription = if (advancedExpanded) "Comprimi" else "Espandi",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.graphicsLayer { rotationZ = chevronRotation },
+                            modifier = Modifier.springChevronRotation(advancedExpanded),
                         )
                     }
 
                     AnimatedVisibility(
                         visible = advancedExpanded,
-                        enter = expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy)) + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
+                        enter = UgoMotion.expandEnter(),
+                        exit = UgoMotion.expandExit(),
                     ) {
                         Column {
                             HorizontalDivider(
@@ -484,6 +498,7 @@ fun SettingsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .fluidReveal(index = mainSections.size + 1)
                         .padding(top = 8.dp, bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
@@ -513,10 +528,18 @@ fun SettingsScreen(
 
 @Composable
 private fun SettingsMenuItemRow(item: SettingsMenuItemData) {
+    val interaction = androidx.compose.runtime.remember {
+        androidx.compose.foundation.interaction.MutableInteractionSource()
+    }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = item.onClick)
+            .springPressScale(interaction, pressedScale = 0.982f, pressedAlpha = 0.94f)
+            .clickable(
+                interactionSource = interaction,
+                indication = androidx.compose.foundation.LocalIndication.current,
+                onClick = item.onClick,
+            )
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),

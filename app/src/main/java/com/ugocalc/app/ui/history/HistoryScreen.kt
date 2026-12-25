@@ -86,8 +86,12 @@ import com.ugocalc.app.ui.components.HistoryLineChart
 import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.UgoSegmentedControl
 import com.ugocalc.app.ui.components.buildHighlightedMatchText
+import com.ugocalc.app.ui.components.fluidPopOnChange
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatCompactGrams
 import com.ugocalc.app.ui.components.formatMealDisplayTitle
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
@@ -143,7 +147,7 @@ fun HistoryScreen(
         topBar = {
             AnimatedContent(
                 targetState = isSearchActive || searchQuery.isNotEmpty(),
-                transitionSpec = { fadeIn(tween(150)) togetherWith fadeOut(tween(120)) },
+                transitionSpec = { UgoMotion.stateCrossfade() },
                 label = "history_topbar_mode",
             ) { searching ->
                 if (searching) {
@@ -220,11 +224,9 @@ fun HistoryScreen(
             }
         },
     ) {
-        val modeTabs: List<Pair<SessionMode?, String>> = listOf(
-            null to "Tutti",
-            SessionMode.CASA to "Casa",
-            SessionMode.RISTORANTE to "Ristorante",
-        )
+        val modeOptions: List<SessionMode?> = remember {
+            listOf(null, SessionMode.CASA, SessionMode.RISTORANTE)
+        }
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -238,88 +240,65 @@ fun HistoryScreen(
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.fluidReveal(index = 0),
                     )
                 }
             }
 
             item(key = "mode_segmented_bar") {
-                Row(
+                UgoSegmentedControl(
+                    options = modeOptions,
+                    selectedOption = selectedMode,
+                    onSelect = viewModel::setSelectedMode,
+                    labelFor = { mode ->
+                        when (mode) {
+                            null -> "Tutti"
+                            SessionMode.CASA -> "Casa"
+                            SessionMode.RISTORANTE -> "Ristorante"
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(50))
-                        .background(MaterialTheme.colorScheme.surfaceContainer)
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    modeTabs.forEach { (mode, label) ->
-                        val isSelected = selectedMode == mode
-                        val pillBg by animateColorAsState(
-                            targetValue = if (isSelected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                            animationSpec = tween(150),
-                            label = "hist_mode_bg_$label",
-                        )
-                        val textColor by animateColorAsState(
-                            targetValue = if (isSelected) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            animationSpec = tween(150),
-                            label = "hist_mode_fg_$label",
-                        )
-                        Surface(
-                            onClick = { viewModel.setSelectedMode(mode) },
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(50),
-                            color = pillBg,
-                            shadowElevation = if (isSelected) 1.dp else 0.dp,
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = textColor,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-                    }
-                }
+                        .fluidReveal(index = 0),
+                )
             }
 
-            if (showFilters) {
-                item(key = "filter_panel") {
-                    AnimatedVisibility(visible = showFilters) {
-                        HistoryFilterPanel(
-                            filters = filters,
-                            onDateFromSelected = viewModel::setDateFrom,
-                            onDateToSelected = viewModel::setDateTo,
-                            onChoRangeChange = viewModel::setChoRange,
-                            onHourRangeChange = viewModel::setHourRange,
-                            onReset = viewModel::resetFilters,
-                        )
-                    }
+            item(key = "filter_panel") {
+                AnimatedVisibility(
+                    visible = showFilters,
+                    enter = UgoMotion.expandEnter(),
+                    exit = UgoMotion.expandExit(),
+                ) {
+                    HistoryFilterPanel(
+                        filters = filters,
+                        onDateFromSelected = viewModel::setDateFrom,
+                        onDateToSelected = viewModel::setDateTo,
+                        onChoRangeChange = viewModel::setChoRange,
+                        onHourRangeChange = viewModel::setHourRange,
+                        onReset = viewModel::resetFilters,
+                    )
                 }
             }
 
             if (!isSearchActive && searchQuery.isEmpty()) {
                 todayTimeline?.let { timeline ->
                     item(key = "today_glycemic_timeline") {
-                        DailyGlycemicTimelineCard(
-                            timeline = timeline,
-                            onOpenSettings = onOpenGlycemicSettings,
-                        )
+                        Box(modifier = Modifier.animateItem().fluidReveal(index = 1)) {
+                            DailyGlycemicTimelineCard(
+                                timeline = timeline,
+                                onOpenSettings = onOpenGlycemicSettings,
+                            )
+                        }
                     }
                 }
 
                 if (chartEnabled && history.isNotEmpty()) {
                     item(key = "history_chart") {
                         UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .fluidReveal(index = 1),
                             contentPadding = PaddingValues(16.dp),
                         ) {
                             UgoSectionHeader(
@@ -332,74 +311,44 @@ fun HistoryScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Row(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                        .padding(3.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    HistoryChartInterval.entries.forEach { interval ->
-                                        val selected = chartInterval == interval
-                                        Surface(
-                                            onClick = { viewModel.setChartInterval(interval) },
-                                            modifier = Modifier.weight(1f),
-                                            shape = RoundedCornerShape(50),
-                                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                                            shadowElevation = if (selected) 1.dp else 0.dp,
-                                        ) {
-                                            Box(
-                                                modifier = Modifier.padding(vertical = 6.dp),
-                                                contentAlignment = Alignment.Center,
-                                            ) {
-                                                Text(
-                                                    text = interval.label,
-                                                    style = MaterialTheme.typography.labelSmall,
-                                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                    color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    maxLines = 1,
-                                                )
-                                            }
-                                        }
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(50))
-                                        .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                                        .padding(3.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                                ) {
-                                    HistoryChartType.entries.forEach { type ->
-                                        val selected = chartType == type
-                                        Surface(
-                                            onClick = { viewModel.setChartType(type) },
-                                            shape = RoundedCornerShape(50),
-                                            color = if (selected) MaterialTheme.colorScheme.surfaceContainerLowest else Color.Transparent,
-                                            shadowElevation = if (selected) 1.dp else 0.dp,
-                                        ) {
-                                            Text(
-                                                text = type.label,
-                                                style = MaterialTheme.typography.labelSmall,
-                                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                                color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                            )
-                                        }
-                                    }
-                                }
+                                UgoSegmentedControl(
+                                    options = HistoryChartInterval.entries,
+                                    selectedOption = chartInterval,
+                                    onSelect = viewModel::setChartInterval,
+                                    labelFor = { it.label },
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    height = 34.dp,
+                                    textStyle = MaterialTheme.typography.labelSmall,
+                                    horizontalItemPadding = 4.dp,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                UgoSegmentedControl(
+                                    options = HistoryChartType.entries,
+                                    selectedOption = chartType,
+                                    onSelect = viewModel::setChartType,
+                                    labelFor = { it.label },
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    height = 34.dp,
+                                    textStyle = MaterialTheme.typography.labelSmall,
+                                    horizontalItemPadding = 8.dp,
+                                    modifier = Modifier.width(124.dp),
+                                )
                             }
-                            when (chartType) {
-                                HistoryChartType.COLUMNS -> HistoryColumnChart(
-                                    entries = chartEntries,
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
-                                HistoryChartType.LINE -> HistoryLineChart(
-                                    entries = chartEntries,
-                                    modifier = Modifier.padding(top = 12.dp),
-                                )
+                            AnimatedContent(
+                                targetState = chartType,
+                                transitionSpec = { UgoMotion.stateCrossfade() },
+                                label = "history_chart_type_anim",
+                            ) { activeType ->
+                                when (activeType) {
+                                    HistoryChartType.COLUMNS -> HistoryColumnChart(
+                                        entries = chartEntries,
+                                        modifier = Modifier.padding(top = 12.dp),
+                                    )
+                                    HistoryChartType.LINE -> HistoryLineChart(
+                                        entries = chartEntries,
+                                        modifier = Modifier.padding(top = 12.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -423,20 +372,28 @@ fun HistoryScreen(
                         } else null,
                         modifier = Modifier
                             .fillMaxWidth()
+                            .animateItem()
                             .padding(vertical = 28.dp),
                     )
                 }
             } else {
+                var groupIdx = 0
                 groupedHistory.forEach { (dateLabel, entries) ->
+                    val currentRevealIdx = (groupIdx++ + 2).coerceAtMost(5)
                     item(key = "header_$dateLabel") {
                         EditorialSectionLabel(
                             title = "$dateLabel · ${if (entries.size == 1) "1 pasto" else "${entries.size} pasti"}",
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(top = 6.dp),
                         )
                     }
                     item(key = "group_$dateLabel") {
                         UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem()
+                                .fluidReveal(index = currentRevealIdx),
                             shape = RoundedCornerShape(22.dp),
                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                         ) {
@@ -546,6 +503,11 @@ private fun HistoryEntryRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    val starTint by animateColorAsState(
+                        targetValue = if (isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                        animationSpec = UgoMotion.colorTween(180),
+                        label = "hist_fav_tint_${entry.id}",
+                    )
                     IconButton(
                         onClick = onToggleFavorite,
                         modifier = Modifier.size(32.dp),
@@ -553,8 +515,10 @@ private fun HistoryEntryRow(
                         Icon(
                             imageVector = if (isFavorite) Icons.Default.Star else Icons.Default.StarBorder,
                             contentDescription = if (isFavorite) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
-                            tint = if (isFavorite) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                            modifier = Modifier.size(18.dp),
+                            tint = starTint,
+                            modifier = Modifier
+                                .size(18.dp)
+                                .fluidPopOnChange(isFavorite, popScale = 1.28f),
                         )
                     }
                     IconButton(

@@ -3,6 +3,9 @@ package com.ugocalc.app.ui.auth
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,8 +41,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -65,8 +66,12 @@ import androidx.fragment.app.FragmentActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.UgoSegmentedControl
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 
 internal tailrec fun Context.findActivity(): Activity? = when (this) {
@@ -102,7 +107,7 @@ fun AuthScreen(
         }
     }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Cloud Sync opzionale",
         onBack = onBack,
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -123,32 +128,37 @@ fun AuthScreen(
                 title = "Cloud Sync opzionale",
                 subtitle = "UgoCalc funziona interamente sul dispositivo senza account. Accedi solo se vuoi sincronizzare o condividere il profilo su più telefoni.",
                 tone = BannerTone.INFO,
+                modifier = Modifier.fluidReveal(index = 0),
             )
 
             run {
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 1)
+                        .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
                     contentPadding = PaddingValues(20.dp),
                 ) {
-                    Text(
-                        text = if (selectedTab == 0) "Accedi al tuo account" else "Crea un account",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    TabRow(selectedTabIndex = selectedTab) {
-                        Tab(
-                            selected = selectedTab == 0,
-                            onClick = { selectedTab = 0 },
-                            text = { Text("Accedi") },
-                        )
-                        Tab(
-                            selected = selectedTab == 1,
-                            onClick = { selectedTab = 1 },
-                            text = { Text("Registrati") },
+                    AnimatedContent(
+                        targetState = selectedTab == 0,
+                        transitionSpec = { UgoMotion.verticalLabelSwap(upward = selectedTab == 1) },
+                        label = "auth_card_title",
+                    ) { isSignIn ->
+                        Text(
+                            text = if (isSignIn) "Accedi al tuo account" else "Crea un account",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
                         )
                     }
+                    Spacer(Modifier.height(14.dp))
+
+                    UgoSegmentedControl(
+                        options = listOf(0, 1),
+                        selectedOption = selectedTab,
+                        onSelect = { selectedTab = it },
+                        labelFor = { if (it == 0) "Accedi" else "Registrati" },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
 
                     Spacer(Modifier.height(18.dp))
 
@@ -181,26 +191,32 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
 
-                    if (selectedTab == 1) {
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = confirmPassword,
-                            onValueChange = { confirmPassword = it },
-                            label = { Text("Conferma password") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            trailingIcon = {
-                                IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
-                                    Icon(
-                                        imageVector = if (showConfirmPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                        contentDescription = if (showConfirmPassword) "Nascondi password" else "Mostra password",
-                                    )
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                    AnimatedVisibility(
+                        visible = selectedTab == 1,
+                        enter = UgoMotion.expandEnter(),
+                        exit = UgoMotion.expandExit(),
+                    ) {
+                        Column {
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedTextField(
+                                value = confirmPassword,
+                                onValueChange = { confirmPassword = it },
+                                label = { Text("Conferma password") },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                visualTransformation = if (showConfirmPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                                trailingIcon = {
+                                    IconButton(onClick = { showConfirmPassword = !showConfirmPassword }) {
+                                        Icon(
+                                            imageVector = if (showConfirmPassword) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
+                                            contentDescription = if (showConfirmPassword) "Nascondi password" else "Mostra password",
+                                        )
+                                    }
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
 
                     Spacer(Modifier.height(20.dp))
@@ -223,27 +239,40 @@ fun AuthScreen(
                             .fillMaxWidth()
                             .height(48.dp),
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                        } else {
-                            Text(if (selectedTab == 0) "Accedi" else "Crea account")
+                        AnimatedContent(
+                            targetState = Pair(isLoading, selectedTab),
+                            transitionSpec = { UgoMotion.stateCrossfade() },
+                            label = "auth_cta",
+                        ) { (loading, tab) ->
+                            if (loading) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(if (tab == 0) "Accedi" else "Crea account")
+                            }
                         }
                     }
 
-
-                    if (selectedTab == 0) {
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(
-                            onClick = { selectedTab = 1 },
-                            modifier = Modifier.align(Alignment.CenterHorizontally),
+                    AnimatedVisibility(
+                        visible = selectedTab == 0,
+                        enter = UgoMotion.expandEnter(),
+                        exit = UgoMotion.expandExit(),
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text("Non hai un account? Registrati")
+                            Spacer(Modifier.height(8.dp))
+                            TextButton(onClick = { selectedTab = 1 }) {
+                                Text("Non hai un account? Registrati")
+                            }
                         }
                     }
                 }
 
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 2),
                     containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                     contentPadding = PaddingValues(16.dp),
                 ) {

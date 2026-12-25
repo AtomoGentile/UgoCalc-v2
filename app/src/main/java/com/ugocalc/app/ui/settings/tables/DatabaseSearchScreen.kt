@@ -30,6 +30,7 @@ import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import kotlinx.coroutines.launch
 
@@ -62,11 +63,16 @@ fun DatabaseSearchScreen(
                 title = "Consulta tabelle nutrizionali",
                 subtitle = "Consulta CHO, Proteine, Grassi e IG per 100g, filtra per categoria o fascia CHO. Tocca la stella per salvare nei preferiti.",
                 tone = BannerTone.INFO,
-                modifier = Modifier.padding(bottom = 12.dp),
+                modifier = Modifier
+                    .padding(bottom = 12.dp)
+                    .fluidReveal(index = 0),
             )
 
             UgoCard(
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .fluidReveal(index = 1),
                 contentPadding = PaddingValues(12.dp),
             ) {
                 FoodSearchPicker(

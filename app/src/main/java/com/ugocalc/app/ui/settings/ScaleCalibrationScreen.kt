@@ -60,11 +60,13 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import coil.compose.AsyncImage
 import com.ugocalc.app.data.local.db.entity.ScaleCalibrationEntity
 import com.ugocalc.app.domain.inference.model.ScaleAnchorType
-import com.ugocalc.app.ui.components.BackIconButton
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.UgoSegmentedControl
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.util.parseLocaleDoubleOrNull
 import com.ugocalc.app.util.parsePositiveLocaleDoubleOrNull
 import java.io.File
@@ -121,113 +123,122 @@ fun ScaleCalibrationScreen(
         validationError = null
     }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Calibrazioni scala",
         onBack = onBack,
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
-            if (calibrations.isEmpty()) {
-                Box(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    EmptyStateMessage(
-                        icon = Icons.Default.Straighten,
-                        title = "Nessun riferimento salvato",
-                        message = "Aggiungi una stoviglia o un riferimento corporeo per migliorare la stima delle porzioni.",
-                    )
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    contentPadding = PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    items(calibrations, key = { it.id }) { cal ->
-                        UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(14.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(50),
-                                        color = MaterialTheme.colorScheme.primaryContainer,
-                                    ) {
-                                        Text(
-                                            text = if (cal.type == ScaleAnchorType.STOVIGLIA_CALIBRATA.name) "Stoviglia" else "Rif. Corporeo",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.height(6.dp))
-                                    Text(
-                                        text = cal.name,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                    )
-                                    val dims = buildList {
-                                        add("X: ${cal.valueCm}")
-                                        cal.widthCm?.let { add("Y: $it") }
-                                        cal.heightCm?.let { add("Z: $it") }
-                                    }
-                                    Text(
-                                        text = "Dimensioni: ${dims.joinToString(" × ")} cm",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                    )
-                                    cal.capacityMl?.let { capacity ->
-                                        Text(
-                                            text = "Capacità: $capacity ml",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
-                                }
-
-                                cal.imagePath?.let { path ->
-                                    AsyncImage(
-                                        model = path,
-                                        contentDescription = "Foto di riferimento",
-                                        contentScale = ContentScale.Crop,
-                                        modifier = Modifier
-                                            .padding(horizontal = 8.dp)
-                                            .size(52.dp)
-                                            .clip(RoundedCornerShape(8.dp)),
-                                    )
-                                }
-
-                                IconButton(
-                                    onClick = {
-                                        editingId = cal.id
-                                        newName = cal.name
-                                        newValue = cal.valueCm.toString()
-                                        newWidth = cal.widthCm?.toString().orEmpty()
-                                        newHeight = cal.heightCm?.toString().orEmpty()
-                                        newCapacity = cal.capacityMl?.toString().orEmpty()
-                                        selectedType = if (cal.type == ScaleAnchorType.RIFERIMENTO_CORPOREO.name) {
-                                            ScaleAnchorType.RIFERIMENTO_CORPOREO
-                                        } else {
-                                            ScaleAnchorType.STOVIGLIA_CALIBRATA
+            androidx.compose.animation.AnimatedContent(
+                targetState = calibrations.isEmpty(),
+                transitionSpec = { UgoMotion.stateCrossfade() },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                label = "scale_calibrations_state",
+            ) { isEmpty ->
+                if (isEmpty) {
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        EmptyStateMessage(
+                            icon = Icons.Default.Straighten,
+                            title = "Nessun riferimento salvato",
+                            message = "Aggiungi una stoviglia o un riferimento corporeo per migliorare la stima delle porzioni.",
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(calibrations, key = { it.id }) { cal ->
+                            UgoCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem(),
+                                contentPadding = PaddingValues(14.dp),
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.primaryContainer,
+                                        ) {
+                                            Text(
+                                                text = if (cal.type == ScaleAnchorType.STOVIGLIA_CALIBRATA.name) "Stoviglia" else "Rif. Corporeo",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                            )
                                         }
-                                        savedPhotoPath = cal.imagePath
-                                        validationError = null
-                                    },
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Edit,
-                                        contentDescription = "Modifica",
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Text(
+                                            text = cal.name,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.Bold,
+                                        )
+                                        val dims = buildList {
+                                            add("X: ${cal.valueCm}")
+                                            cal.widthCm?.let { add("Y: $it") }
+                                            cal.heightCm?.let { add("Z: $it") }
+                                        }
+                                        Text(
+                                            text = "Dimensioni: ${dims.joinToString(" × ")} cm",
+                                            style = MaterialTheme.typography.bodyMedium,
+                                        )
+                                        cal.capacityMl?.let { capacity ->
+                                            Text(
+                                                text = "Capacità: $capacity ml",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
 
-                                IconButton(onClick = { pendingDelete = cal }) {
-                                    Icon(
-                                        imageVector = Icons.Default.DeleteOutline,
-                                        contentDescription = "Elimina",
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
+                                    cal.imagePath?.let { path ->
+                                        AsyncImage(
+                                            model = path,
+                                            contentDescription = "Foto di riferimento",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier
+                                                .padding(horizontal = 8.dp)
+                                                .size(52.dp)
+                                                .clip(RoundedCornerShape(8.dp)),
+                                        )
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            editingId = cal.id
+                                            newName = cal.name
+                                            newValue = cal.valueCm.toString()
+                                            newWidth = cal.widthCm?.toString().orEmpty()
+                                            newHeight = cal.heightCm?.toString().orEmpty()
+                                            newCapacity = cal.capacityMl?.toString().orEmpty()
+                                            selectedType = if (cal.type == ScaleAnchorType.RIFERIMENTO_CORPOREO.name) {
+                                                ScaleAnchorType.RIFERIMENTO_CORPOREO
+                                            } else {
+                                                ScaleAnchorType.STOVIGLIA_CALIBRATA
+                                            }
+                                            savedPhotoPath = cal.imagePath
+                                            validationError = null
+                                        },
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Edit,
+                                            contentDescription = "Modifica",
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+
+                                    IconButton(onClick = { pendingDelete = cal }) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Elimina",
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -237,7 +248,10 @@ fun ScaleCalibrationScreen(
 
             // Form inserimento o modifica
             UgoCard(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .fluidReveal(index = 1),
                 contentPadding = PaddingValues(14.dp),
             ) {
                 Row(
@@ -259,20 +273,15 @@ fun ScaleCalibrationScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = selectedType == ScaleAnchorType.STOVIGLIA_CALIBRATA,
-                        onClick = { selectedType = ScaleAnchorType.STOVIGLIA_CALIBRATA },
-                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                        label = { Text("Stoviglia", maxLines = 1) },
-                    )
-                    SegmentedButton(
-                        selected = selectedType == ScaleAnchorType.RIFERIMENTO_CORPOREO,
-                        onClick = { selectedType = ScaleAnchorType.RIFERIMENTO_CORPOREO },
-                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                        label = { Text("Corporeo", maxLines = 1) },
-                    )
-                }
+                UgoSegmentedControl(
+                    options = listOf(ScaleAnchorType.STOVIGLIA_CALIBRATA, ScaleAnchorType.RIFERIMENTO_CORPOREO),
+                    selectedOption = selectedType,
+                    onSelect = { selectedType = it },
+                    labelFor = {
+                        if (it == ScaleAnchorType.STOVIGLIA_CALIBRATA) "Stoviglia" else "Corporeo"
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 Spacer(modifier = Modifier.height(10.dp))
 

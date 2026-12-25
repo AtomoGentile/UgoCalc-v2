@@ -2,8 +2,11 @@ package com.ugocalc.app.ui.finalresult
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -86,9 +89,12 @@ import com.ugocalc.app.ui.components.MacroProgressBarRow
 import com.ugocalc.app.ui.components.MacroProgressRing
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatMealShareSummary
 import com.ugocalc.app.ui.components.shareText
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import com.ugocalc.app.util.parsePositiveLocaleDoubleOrNull
 import java.util.Locale
@@ -171,28 +177,39 @@ fun FinalResultScreen(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    val finishInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                     Button(
                         onClick = { viewModel.finish() },
+                        interactionSource = finishInteraction,
                         enabled = !uiState.isFinishing,
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(horizontal = 20.dp, vertical = 12.dp)
-                            .height(52.dp),
+                            .height(52.dp)
+                            .springPressScale(finishInteraction, pressedScale = 0.965f),
                     ) {
-                        if (uiState.isFinishing) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.onPrimary,
-                            )
-                            Spacer(Modifier.width(10.dp))
-                            Text("Salvataggio...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                        } else {
-                            Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text("Fatto", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        androidx.compose.animation.AnimatedContent(
+                            targetState = uiState.isFinishing,
+                            transitionSpec = { UgoMotion.stateCrossfade() },
+                            label = "final_save_cta",
+                        ) { finishing ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (finishing) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(20.dp),
+                                        strokeWidth = 2.dp,
+                                        color = MaterialTheme.colorScheme.onPrimary,
+                                    )
+                                    Spacer(Modifier.width(10.dp))
+                                    Text("Salvataggio...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                } else {
+                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("Fatto", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                 }
@@ -217,36 +234,50 @@ fun FinalResultScreen(
                         unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                         unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
                     ),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 0),
                 )
             }
 
             if (totals != null) {
                 item(key = "__hero_card__") {
-                    HeroNutritionCard(
-                        totals = totals,
-                        isSaving = uiState.isSaving,
-                        hasSavedSnapshot = uiState.hasSavedSnapshot,
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = 1),
+                    ) {
+                        HeroNutritionCard(
+                            totals = totals,
+                            isSaving = uiState.isSaving,
+                            hasSavedSnapshot = uiState.hasSavedSnapshot,
+                        )
+                    }
                 }
 
                 uiState.glycemicSimulation?.let { simulation ->
                     item(key = "__glycemic_curve_card__") {
-                        GlycemicCurveCard(
-                            simulation = simulation,
-                            targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
-                            onAdjustBaseline = viewModel::adjustBaselineBy,
-                            onSetBaseline = viewModel::setPreMealGlucose,
-                            onAdjustInsulin = viewModel::adjustInsulinBy,
-                            onSetManualInsulin = viewModel::setManualInsulinUnits,
-                            includeCorrectionBolus = uiState.includeCorrectionBolus,
-                            onToggleIncludeCorrection = viewModel::toggleIncludeCorrectionBolus,
-                            includeFpuBolus = uiState.includeFpuBolus,
-                            onToggleIncludeFpu = viewModel::toggleIncludeFpuBolus,
-                            splitFpuBolus = uiState.splitFpuBolus,
-                            onToggleSplitFpu = viewModel::toggleSplitFpuBolus,
-                            onOpenGlycemicSettings = onOpenGlycemicSettings,
-                        )
+                        androidx.compose.foundation.layout.Box(
+                            modifier = Modifier
+                                .animateItem()
+                                .fluidReveal(index = 2),
+                        ) {
+                            GlycemicCurveCard(
+                                simulation = simulation,
+                                targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
+                                onAdjustBaseline = viewModel::adjustBaselineBy,
+                                onSetBaseline = viewModel::setPreMealGlucose,
+                                onAdjustInsulin = viewModel::adjustInsulinBy,
+                                onSetManualInsulin = viewModel::setManualInsulinUnits,
+                                includeCorrectionBolus = uiState.includeCorrectionBolus,
+                                onToggleIncludeCorrection = viewModel::toggleIncludeCorrectionBolus,
+                                includeFpuBolus = uiState.includeFpuBolus,
+                                onToggleIncludeFpu = viewModel::toggleIncludeFpuBolus,
+                                splitFpuBolus = uiState.splitFpuBolus,
+                                onToggleSplitFpu = viewModel::toggleSplitFpuBolus,
+                                onOpenGlycemicSettings = onOpenGlycemicSettings,
+                            )
+                        }
                     }
                 }
 
@@ -261,6 +292,7 @@ fun FinalResultScreen(
                             },
                             subtitle = "Abbina l'alimento alle tabelle locali o cercalo online per includerlo nei totali.",
                             tone = BannerTone.WARNING,
+                            modifier = Modifier.animateItem(),
                         )
                     }
                 }
@@ -271,39 +303,48 @@ fun FinalResultScreen(
                         subtitle = "Tocca un alimento per correggere nome, peso o abbinamento",
                         actionLabel = "+ Aggiungi",
                         onAction = { addingManualFood = true },
+                        modifier = Modifier.animateItem(),
                     )
                 }
 
                 itemsIndexed(totals.lines) { index, line ->
-                    FoodLineCard(
-                        line = line,
-                        onlineResearchState = uiState.onlineResearch[index],
-                        onAdjustWeight = { deltaGrams ->
-                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            viewModel.adjustWeightBy(index, deltaGrams)
-                        },
-                        onEdit = {
-                            editingNameText = line.recognizedFood.nome
-                            editingGramsText = formatEditableGrams(line.recognizedFood.pesoStimatoG)
-                            editingLineIndex = index
-                        },
-                        onRemove = { viewModel.removeLine(index) },
-                        onMatchManually = { correctingLineIndex = index },
-                        onSearchOnline = { viewModel.searchOnline(index) },
-                        onAddOnlineToDb = { viewModel.addOnlineResultToDatabase(index) },
-                        onDismissOnline = { viewModel.dismissOnlineResult(index) },
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = (index + 3).coerceAtMost(6)),
+                    ) {
+                        FoodLineCard(
+                            line = line,
+                            onlineResearchState = uiState.onlineResearch[index],
+                            onAdjustWeight = { deltaGrams ->
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.adjustWeightBy(index, deltaGrams)
+                            },
+                            onEdit = {
+                                editingNameText = line.recognizedFood.nome
+                                editingGramsText = formatEditableGrams(line.recognizedFood.pesoStimatoG)
+                                editingLineIndex = index
+                            },
+                            onRemove = { viewModel.removeLine(index) },
+                            onMatchManually = { correctingLineIndex = index },
+                            onSearchOnline = { viewModel.searchOnline(index) },
+                            onAddOnlineToDb = { viewModel.addOnlineResultToDatabase(index) },
+                            onDismissOnline = { viewModel.dismissOnlineResult(index) },
+                        )
+                    }
                 }
             }
 
             if (uiState.showGroundTruthCta || uiState.showBenchmarkGroundTruthCta) {
                 item(key = "__ground_truth__") {
-                    GroundTruthPromptCard(
-                        showGroundTruth = uiState.showGroundTruthCta,
-                        showBenchmark = uiState.showBenchmarkGroundTruthCta,
-                        onRegisterGroundTruth = onRegisterGroundTruth,
-                        onRegisterBenchmarkGroundTruth = onRegisterBenchmarkGroundTruth,
-                    )
+                    androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
+                        GroundTruthPromptCard(
+                            showGroundTruth = uiState.showGroundTruthCta,
+                            showBenchmark = uiState.showBenchmarkGroundTruthCta,
+                            onRegisterGroundTruth = onRegisterGroundTruth,
+                            onRegisterBenchmarkGroundTruth = onRegisterBenchmarkGroundTruth,
+                        )
+                    }
                 }
             }
         }
@@ -630,8 +671,12 @@ private fun FoodLineCard(
     onAddOnlineToDb: () -> Unit,
     onDismissOnline: () -> Unit,
 ) {
+    val minusInteraction = remember { MutableInteractionSource() }
+    val plusInteraction = remember { MutableInteractionSource() }
     UgoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
         shape = RoundedCornerShape(20.dp),
         borderColor = if (line.isExcluded) {
             MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
@@ -673,8 +718,10 @@ private fun FoodLineCard(
                             Surface(
                                 onClick = { if (line.recognizedFood.pesoStimatoG > 5.0) onAdjustWeight(-10f) },
                                 enabled = line.recognizedFood.pesoStimatoG > 5.0,
+                                interactionSource = minusInteraction,
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.springPressScale(minusInteraction, pressedScale = 0.88f),
                             ) {
                                 Text(
                                     text = "−",
@@ -697,8 +744,10 @@ private fun FoodLineCard(
                             )
                             Surface(
                                 onClick = { onAdjustWeight(10f) },
+                                interactionSource = plusInteraction,
                                 shape = RoundedCornerShape(50),
                                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                modifier = Modifier.springPressScale(plusInteraction, pressedScale = 0.88f),
                             ) {
                                 Text(
                                     text = "+",
@@ -885,37 +934,44 @@ private fun OnlineResearchSection(
     onAdd: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    when (state) {
-        null -> {
-            TextButton(onClick = onSearch) {
-                Text("Ricerca online la pietanza mancante")
+    AnimatedContent(
+        targetState = state,
+        contentKey = { it?.let { it::class } ?: "null" },
+        transitionSpec = { UgoMotion.stateCrossfade() },
+        label = "online_research_state",
+    ) { currentState ->
+        when (currentState) {
+            null -> {
+                TextButton(onClick = onSearch) {
+                    Text("Ricerca online la pietanza mancante")
+                }
             }
-        }
-        OnlineResearchUiState.Loading -> {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp),
-            ) {
-                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-                Text(
-                    text = "Ricerca nutrizionale in corso...",
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(start = 8.dp),
+            OnlineResearchUiState.Loading -> {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(top = 4.dp),
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                    Text(
+                        text = "Ricerca nutrizionale in corso...",
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(start = 8.dp),
+                    )
+                }
+            }
+            is OnlineResearchUiState.Error -> {
+                StatusBanner(
+                    icon = Icons.Filled.Warning,
+                    title = "Ricerca non riuscita",
+                    subtitle = currentState.message,
+                    tone = BannerTone.ERROR,
+                    actionLabel = "Chiudi",
+                    onAction = onDismiss,
                 )
             }
-        }
-        is OnlineResearchUiState.Error -> {
-            StatusBanner(
-                icon = Icons.Filled.Warning,
-                title = "Ricerca non riuscita",
-                subtitle = state.message,
-                tone = BannerTone.ERROR,
-                actionLabel = "Chiudi",
-                onAction = onDismiss,
-            )
-        }
-        is OnlineResearchUiState.Result -> {
-            OnlineResearchResultCard(result = state.result, onAdd = onAdd, onDismiss = onDismiss)
+            is OnlineResearchUiState.Result -> {
+                OnlineResearchResultCard(result = currentState.result, onAdd = onAdd, onDismiss = onDismiss)
+            }
         }
     }
 }

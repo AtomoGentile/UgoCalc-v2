@@ -91,156 +91,166 @@ fun AppUpdateDialog(
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (status.mandatory) {
-                            MaterialTheme.colorScheme.errorContainer
+            UgoDialogMotion {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (status.mandatory) {
+                                MaterialTheme.colorScheme.errorContainer
+                            } else {
+                                MaterialTheme.colorScheme.primaryContainer
+                            },
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.SystemUpdate,
+                        contentDescription = null,
+                        tint = if (status.mandatory) {
+                            MaterialTheme.colorScheme.error
                         } else {
-                            MaterialTheme.colorScheme.primaryContainer
+                            MaterialTheme.colorScheme.primary
                         },
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.SystemUpdate,
-                    contentDescription = null,
-                    tint = if (status.mandatory) {
-                        MaterialTheme.colorScheme.error
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                    modifier = Modifier.size(24.dp),
-                )
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         },
         title = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(
-                    text = if (status.mandatory) "Aggiornamento richiesto" else "Aggiornamento disponibile",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+            UgoDialogMotion {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Surface(
-                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                        shape = RoundedCornerShape(50),
-                    ) {
-                        Text(
-                            text = "Versione ${status.latestVersion}",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-                        )
-                    }
-                    status.apkSizeBytes?.takeIf { it > 0L }?.let { size ->
-                        Text(
-                            text = ApkUpdateDownloader.formatMegabytes(size),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                    Text(
+                        text = if (status.mandatory) "Aggiornamento richiesto" else "Aggiornamento disponibile",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-
-                if (status.changelog.isNotBlank()) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+            }
+        },
+        text = {
+            UgoDialogMotion {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = RoundedCornerShape(50),
+                        ) {
                             Text(
-                                text = "Novità",
-                                style = MaterialTheme.typography.labelLarge,
+                                text = "Versione ${status.latestVersion}",
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                        }
+                        status.apkSizeBytes?.takeIf { it > 0L }?.let { size ->
                             Text(
-                                text = status.changelog,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = ApkUpdateDownloader.formatMegabytes(size),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                }
 
-                when (matchingDownload) {
-                    is ApkDownloadState.Downloading -> {
+                    if (status.changelog.isNotBlank()) {
                         Surface(
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                val progress = matchingDownload.progress
-                                val pctText = progress?.let { "${(it * 100f).roundToInt()}%" } ?: "…"
-                                val sizeText = if (matchingDownload.totalBytes > 0L) {
-                                    "${ApkUpdateDownloader.formatMegabytes(matchingDownload.bytesRead)} / ${ApkUpdateDownloader.formatMegabytes(matchingDownload.totalBytes)}"
-                                } else {
-                                    ApkUpdateDownloader.formatMegabytes(matchingDownload.bytesRead)
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                ) {
-                                    Text(
-                                        text = "Download APK in corso…",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = pctText,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                if (progress != null) {
-                                    LinearProgressIndicator(
-                                        progress = { progress },
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(50)),
-                                    )
-                                } else {
-                                    LinearProgressIndicator(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .height(6.dp)
-                                            .clip(RoundedCornerShape(50)),
-                                    )
-                                }
+                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                                 Text(
-                                    text = sizeText,
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = "Novità",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = status.changelog,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
                     }
+
+                    when (matchingDownload) {
+                        is ApkDownloadState.Downloading -> {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    val progress = matchingDownload.progress
+                                    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                                        targetValue = progress ?: 0f,
+                                        animationSpec = UgoMotion.fluidTween(220),
+                                        label = "apk_dl_progress",
+                                    )
+                                    val pctText = progress?.let { "${(it * 100f).roundToInt()}%" } ?: "…"
+                                    val sizeText = if (matchingDownload.totalBytes > 0L) {
+                                        "${ApkUpdateDownloader.formatMegabytes(matchingDownload.bytesRead)} / ${ApkUpdateDownloader.formatMegabytes(matchingDownload.totalBytes)}"
+                                    } else {
+                                        ApkUpdateDownloader.formatMegabytes(matchingDownload.bytesRead)
+                                    }
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Text(
+                                            text = "Download APK in corso…",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                        )
+                                        Text(
+                                            text = pctText,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
+                                    if (progress != null) {
+                                        LinearProgressIndicator(
+                                            progress = { animatedProgress },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                        )
+                                    } else {
+                                        LinearProgressIndicator(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(6.dp)
+                                                .clip(RoundedCornerShape(50)),
+                                        )
+                                    }
+                                    Text(
+                                        text = sizeText,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
                     is ApkDownloadState.Ready -> {
                         Surface(
                             shape = RoundedCornerShape(12.dp),
@@ -270,17 +280,18 @@ fun AppUpdateDialog(
                     ApkDownloadState.Idle, null -> Unit
                 }
 
-                if (status.mandatory) {
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
-                    ) {
-                        Text(
-                            text = "Questa versione non è più supportata. Aggiorna l'app per continuare.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                            modifier = Modifier.padding(12.dp),
-                        )
+                    if (status.mandatory) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                        ) {
+                            Text(
+                                text = "Questa versione non è più supportata. Aggiorna l'app per continuare.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer,
+                                modifier = Modifier.padding(12.dp),
+                            )
+                        }
                     }
                 }
             }

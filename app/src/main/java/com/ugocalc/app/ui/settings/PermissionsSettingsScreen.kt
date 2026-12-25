@@ -51,9 +51,11 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.ugocalc.app.ui.components.BackIconButton
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.UgoCard
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidPopOnChange
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import com.ugocalc.app.util.isCameraPermissionGranted
 
@@ -94,7 +96,7 @@ fun PermissionsSettingsScreen(
         notificationGranted = isNotificationGranted(context)
     }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Permessi",
         onBack = onBack,
     ) {
@@ -105,9 +107,29 @@ fun PermissionsSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(16.dp),
             ) {
+                val badgeBg by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (cameraGranted) {
+                        UgoSemanticColors.successContainer
+                    } else {
+                        UgoSemanticColors.warningContainer
+                    },
+                    animationSpec = UgoMotion.colorTween(220),
+                    label = "camera_perm_bg",
+                )
+                val badgeFg by androidx.compose.animation.animateColorAsState(
+                    targetValue = if (cameraGranted) {
+                        UgoSemanticColors.onSuccessContainer
+                    } else {
+                        UgoSemanticColors.onWarningContainer
+                    },
+                    animationSpec = UgoMotion.colorTween(220),
+                    label = "camera_perm_fg",
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -127,26 +149,19 @@ fun PermissionsSettingsScreen(
                         Spacer(modifier = Modifier.height(4.dp))
                         Surface(
                             shape = RoundedCornerShape(50),
-                            color = if (cameraGranted) {
-                                UgoSemanticColors.successContainer
-                            } else {
-                                UgoSemanticColors.warningContainer
-                            },
+                            color = badgeBg,
+                            modifier = Modifier.fluidPopOnChange(cameraGranted, popScale = 1.08f),
                         ) {
                             Text(
                                 text = if (cameraGranted) "Concesso ✓" else "Non concesso",
                                 style = MaterialTheme.typography.labelSmall,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (cameraGranted) {
-                                    UgoSemanticColors.onSuccessContainer
-                                } else {
-                                    UgoSemanticColors.onWarningContainer
-                                },
+                                color = badgeFg,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                             )
                         }
                     }
-                    if (!cameraGranted) {
+                    androidx.compose.animation.AnimatedVisibility(visible = !cameraGranted) {
                         Button(
                             onClick = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
                             shape = RoundedCornerShape(10.dp),
@@ -203,7 +218,9 @@ fun PermissionsSettingsScreen(
                     context.startActivity(intent)
                 },
                 shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 1),
             ) {
                 Icon(Icons.Filled.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.size(8.dp))

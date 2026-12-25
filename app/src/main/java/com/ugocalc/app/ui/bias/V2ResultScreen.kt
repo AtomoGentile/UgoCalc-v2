@@ -44,14 +44,15 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.domain.inference.model.CalculationChain
 import com.ugocalc.app.domain.inference.model.WeightEstimate
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.EmptyStateMessage
+import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import com.ugocalc.app.util.parsePositiveLocaleDoubleOrNull
 
@@ -68,11 +69,11 @@ fun V2ResultScreen(
     val uiState by viewModel.uiState.collectAsState()
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Dettaglio Tecnico V2",
         onBack = onBack,
         trailing = {
-            com.ugocalc.app.ui.components.FloatingCircleIconButton(
+            FloatingCircleIconButton(
                 icon = Icons.Default.Delete,
                 contentDescription = "Elimina analisi",
                 onClick = { showDeleteConfirm = true },
@@ -92,13 +93,17 @@ fun V2ResultScreen(
                     title = "Motore Fisico M3",
                     subtitle = "Ogni valore numerico deriva da misure visive (M1) o tabelle di densità locali.",
                     tone = BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
             if (uiState.reasoning.isNotEmpty()) {
                 item(key = "reasoning_card") {
                     UgoCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateItem()
+                            .fluidReveal(index = 1),
                         contentPadding = PaddingValues(14.dp),
                     ) {
                         StatusBanner(
@@ -121,8 +126,15 @@ fun V2ResultScreen(
                     )
                 }
             } else {
-                items(uiState.v2Stime, key = { it.nome }) { stima ->
-                    V2WeightEstimateCard(stima = stima, onUpdateDensity = viewModel::updateDensity)
+                items(uiState.v2Stime.indices.toList(), key = { uiState.v2Stime[it].nome }) { idx ->
+                    val stima = uiState.v2Stime[idx]
+                    V2WeightEstimateCard(
+                        stima = stima,
+                        onUpdateDensity = viewModel::updateDensity,
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = idx + 2),
+                    )
                 }
             }
         }
@@ -148,13 +160,14 @@ fun V2ResultScreen(
 private fun V2WeightEstimateCard(
     stima: WeightEstimate,
     onUpdateDensity: (String, Double) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showDensityDialog by remember { mutableStateOf(false) }
     var newDensityText by remember { mutableStateOf("") }
     var densityError by remember { mutableStateOf<String?>(null) }
 
     UgoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
     ) {
         Text(

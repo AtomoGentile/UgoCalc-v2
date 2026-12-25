@@ -58,14 +58,20 @@ import com.ugocalc.app.data.repository.BiasCorrectionWithUsageStats
 import com.ugocalc.app.domain.inference.m8.BiasCorrectionCalculator
 import com.ugocalc.app.domain.inference.m8.BiasCorrectionResult
 import com.ugocalc.app.domain.model.AiModel
+import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
+import com.ugocalc.app.ui.components.springChevronRotation
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import java.text.SimpleDateFormat
@@ -96,7 +102,7 @@ fun BiasEvolutionScreen(
         return
     }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "BIAS ed evoluzione",
         onBack = if (showBackButton) onBack else null,
     ) {
@@ -115,11 +121,15 @@ fun BiasEvolutionScreen(
                         "V1 è il motore visibile; V2 può raccogliere dati in ombra per apprendere i bias."
                     },
                     tone = if (uiState.v2Promoted) BannerTone.SUCCESS else BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
             item(key = "settings_section") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fluidReveal(index = 1),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     UgoSectionHeader(title = "Motore V2 e consenso")
                     UgoCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -150,7 +160,10 @@ fun BiasEvolutionScreen(
             }
 
             item(key = "actions_section") {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.fluidReveal(index = 2),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     UgoSectionHeader(title = "Misurazioni e confronto")
                     UgoCard(
                         modifier = Modifier.fillMaxWidth(),
@@ -181,7 +194,12 @@ fun BiasEvolutionScreen(
 
             if (uiState.availableModels.isNotEmpty()) {
                 item(key = "model_selector") {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = 3),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
                         UgoSectionHeader(title = "Dati per modello")
                         ModelSelectorChipBias(
                             models = uiState.availableModels,
@@ -194,11 +212,13 @@ fun BiasEvolutionScreen(
 
             if (uiState.corrections.isNotEmpty() || uiState.allV2Records.isNotEmpty()) {
                 item(key = "bias_summary") {
-                    BiasSummaryHeader(
-                        corrections = uiState.corrections,
-                        recentV2Records = uiState.allV2Records,
-                        onSelectCategory = { selectedBiasCategory = it },
-                    )
+                    Box(modifier = Modifier.animateItem()) {
+                        BiasSummaryHeader(
+                            corrections = uiState.corrections,
+                            recentV2Records = uiState.allV2Records,
+                            onSelectCategory = { selectedBiasCategory = it },
+                        )
+                    }
                 }
             } else if (!uiState.loading) {
                 item(key = "bias_empty") {
@@ -213,15 +233,17 @@ fun BiasEvolutionScreen(
 
             if (uiState.allV2Records.isNotEmpty()) {
                 item(key = "recent_v2_dropdown") {
-                    UltimeAnalisiDropdown(
-                        records = uiState.recentV2Records,
-                        totalRecords = uiState.allV2Records.size,
-                        displayedCount = uiState.recentV2Records.size,
-                        onOpenV2Details = onOpenV2Details,
-                        onRequestDelete = { pendingDeleteRecord = it },
-                        onLoadMore = { viewModel.loadMoreRecords() },
-                        dateFormat = fullDateFormat,
-                    )
+                    Box(modifier = Modifier.animateItem()) {
+                        UltimeAnalisiDropdown(
+                            records = uiState.recentV2Records,
+                            totalRecords = uiState.allV2Records.size,
+                            displayedCount = uiState.recentV2Records.size,
+                            onOpenV2Details = onOpenV2Details,
+                            onRequestDelete = { pendingDeleteRecord = it },
+                            onLoadMore = { viewModel.loadMoreRecords() },
+                            dateFormat = fullDateFormat,
+                        )
+                    }
                 }
             }
         }
@@ -568,9 +590,11 @@ private fun StatusBadgeButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interaction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     Surface(
         onClick = onClick,
-        modifier = modifier,
+        interactionSource = interaction,
+        modifier = modifier.springPressScale(interaction, pressedScale = 0.94f),
         shape = RoundedCornerShape(14.dp),
         color = color.copy(alpha = 0.12f),
     ) {
@@ -578,8 +602,9 @@ private fun StatusBadgeButton(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(
-                text = count.toString(),
+            AnimatedMetricValue(
+                targetValue = count.toFloat(),
+                decimals = 0,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = color,
@@ -654,30 +679,37 @@ private fun UltimeAnalisiDropdown(
                 textAlign = TextAlign.Start,
             )
             Icon(
-                imageVector = if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                imageVector = Icons.Default.KeyboardArrowDown,
                 contentDescription = "Espandi",
+                modifier = Modifier.springChevronRotation(expanded),
             )
         }
 
-        if (expanded) {
-            HorizontalDivider()
-            Column(modifier = Modifier.padding(8.dp)) {
-                records.forEach { record ->
-                    V2RecordMinimalRow(
-                        record = record,
-                        onClick = onOpenV2Details,
-                        onRequestDelete = { onRequestDelete(record) },
-                        dateFormat = dateFormat,
-                    )
-                }
-                if (displayedCount < totalRecords) {
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-                    Button(
-                        onClick = onLoadMore,
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    ) {
-                        Text("Carica altri (${totalRecords - displayedCount} rimanenti)")
+        androidx.compose.animation.AnimatedVisibility(
+            visible = expanded,
+            enter = UgoMotion.expandEnter(),
+            exit = UgoMotion.expandExit(),
+        ) {
+            Column {
+                HorizontalDivider()
+                Column(modifier = Modifier.padding(8.dp)) {
+                    records.forEach { record ->
+                        V2RecordMinimalRow(
+                            record = record,
+                            onClick = onOpenV2Details,
+                            onRequestDelete = { onRequestDelete(record) },
+                            dateFormat = dateFormat,
+                        )
+                    }
+                    if (displayedCount < totalRecords) {
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                        Button(
+                            onClick = onLoadMore,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        ) {
+                            Text("Carica altri (${totalRecords - displayedCount} rimanenti)")
+                        }
                     }
                 }
             }

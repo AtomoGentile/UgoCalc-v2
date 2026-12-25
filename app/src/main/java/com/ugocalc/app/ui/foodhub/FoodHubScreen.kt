@@ -62,12 +62,14 @@ import com.ugocalc.app.domain.inference.model.SessionMode
 import com.ugocalc.app.domain.model.NormalizedFoodEntry
 import com.ugocalc.app.ui.AnalysisSessionStore
 import com.ugocalc.app.ui.components.AddComboFavoriteDialog
+import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.EditorialCanvasShell
 import com.ugocalc.app.ui.components.EditorialSectionLabel
 import com.ugocalc.app.ui.components.EditorialTopBar
 import com.ugocalc.app.ui.components.FloatingTopBarPill
 import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
@@ -234,7 +236,7 @@ fun FoodHubScreen(
                         title = "Tabelle nutrizionali",
                         subtitle = "${uiState.tableCount} ${if (uiState.tableCount == 1) "tabella" else "tabelle"} · ${uiState.totalFoodCount} voci",
                         onClick = onOpenTables,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().fluidReveal(index = 0),
                     )
                     FoodHubQuickAccessCard(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
@@ -242,7 +244,7 @@ fun FoodHubScreen(
                         title = "Ricette",
                         subtitle = "${uiState.recipeCount} ${if (uiState.recipeCount == 1) "ricetta" else "ricette"}",
                         onClick = onOpenRecipes,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().fluidReveal(index = 1),
                     )
                     FoodHubQuickAccessCard(
                         icon = Icons.Rounded.Star,
@@ -250,7 +252,7 @@ fun FoodHubScreen(
                         title = "Preferiti",
                         subtitle = "${uiState.favoritesCount} salvati",
                         onClick = onOpenFavorites,
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().fluidReveal(index = 2),
                     )
                 }
 
@@ -286,6 +288,7 @@ fun FoodHubScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
 
                 Spacer(modifier = Modifier.height(14.dp))
@@ -299,25 +302,25 @@ fun FoodHubScreen(
                         icon = Icons.Rounded.TableChart,
                         accent = MaterialTheme.colorScheme.primary,
                         title = "Tabelle",
-                        countLabel = "${uiState.tableCount}",
+                        count = uiState.tableCount,
                         onClick = onOpenTables,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fluidReveal(index = 0),
                     )
                     FoodHubCompactTile(
                         icon = Icons.AutoMirrored.Rounded.MenuBook,
                         accent = MaterialTheme.colorScheme.secondary,
                         title = "Ricette",
-                        countLabel = "${uiState.recipeCount}",
+                        count = uiState.recipeCount,
                         onClick = onOpenRecipes,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fluidReveal(index = 1),
                     )
                     FoodHubCompactTile(
                         icon = Icons.Rounded.Star,
                         accent = MaterialTheme.colorScheme.tertiary,
                         title = "Preferiti",
-                        countLabel = "${uiState.favoritesCount}",
+                        count = uiState.favoritesCount,
                         onClick = onOpenFavorites,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fluidReveal(index = 2),
                     )
                 }
 
@@ -402,7 +405,7 @@ private fun FoodHubCompactTile(
     icon: ImageVector,
     accent: Color,
     title: String,
-    countLabel: String,
+    count: Int,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -430,12 +433,12 @@ private fun FoodHubCompactTile(
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Text(
-                text = countLabel,
+            AnimatedMetricValue(
+                targetValue = count.toFloat(),
+                decimals = 0,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = accent,
-                maxLines = 1,
             )
         }
         Spacer(modifier = Modifier.height(10.dp))

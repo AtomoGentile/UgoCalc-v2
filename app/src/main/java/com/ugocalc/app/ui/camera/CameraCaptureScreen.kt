@@ -229,64 +229,89 @@ fun CameraCaptureScreen(
     var showEditNoteDialog by remember { mutableStateOf(false) }
     var draftNoteText by remember { mutableStateOf("") }
 
+    var lastZoomBytes by remember { mutableStateOf<ByteArray?>(null) }
+    val currentZoomBytes = if (activeZoomIndex != null && activeZoomIndex in images.indices) {
+        images[activeZoomIndex].bytes
+    } else null
+    if (currentZoomBytes != null) {
+        lastZoomBytes = currentZoomBytes
+    }
+    val isZoomVisible = currentZoomBytes != null
+
     Box(modifier = Modifier.fillMaxSize()) {
-        if (activeZoomIndex != null && activeZoomIndex in images.indices) {
-            PhotoZoomReview(
-                imageBytes = images[activeZoomIndex].bytes,
-                onRemove = {
-                    viewModel.removePhoto(activeZoomIndex)
-                    zoomIndex = null
-                },
-                onClose = { zoomIndex = null },
-            )
-        } else {
-            CameraXStudioView(
-                hasCameraPermission = hasCameraPermission,
-                capturedImages = images,
-                nextTarget = nextTarget,
-                isAnalyzing = uiState.isAnalyzing,
-                isLoadingGallery = uiState.isLoadingGallery,
-                availableCalibrations = uiState.availableCalibrations,
-                selectedCalibrationIds = uiState.selectedCalibrationIds,
-                preMealGlucoseMgDl = uiState.preMealGlucoseMgDl,
-                onSetPreMealGlucose = viewModel::setPreMealGlucoseMgDl,
-                userPromptNote = uiState.userPromptNote,
-                onEditPromptNote = {
-                    draftNoteText = uiState.userPromptNote
-                    showEditNoteDialog = true
-                },
-                onClearPromptNote = { viewModel.setUserPromptNote("") },
-                bannerErrorMessage = activeBannerError,
-                onDismissBannerError = {
-                    cameraPermissionDeniedMessage = null
-                    viewModel.dismissGalleryError()
-                    viewModel.dismissAnalysisError()
-                },
-                onRequestCameraPermission = {
-                    pendingSystemCameraFallback = false
-                    cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                },
-                onPhotoCaptured = { bytes, capturedAtEpochMillis, measuredAngle, liveTelemetry ->
-                    viewModel.onPhotoCaptured(
-                        imageBytes = bytes,
-                        capturedAtEpochMillis = capturedAtEpochMillis,
-                        measuredAngle = measuredAngle,
-                        liveTelemetry = liveTelemetry,
-                        captureSource = OpticalGeometryCalculator.CAPTURE_SOURCE_CAMERAX_PRO,
-                    )
-                },
-                onRemovePhoto = viewModel::removePhoto,
-                onInspectPhoto = { index -> zoomIndex = index },
-                onOpenGallery = {
-                    galleryPickerLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
-                onOpenSystemCameraFallback = ::startSystemCameraFallback,
-                onToggleCalibration = viewModel::toggleCalibrationSelection,
-                onConfirmAnalysis = { viewModel.confirmPhotos(selectedModels) },
-                onBack = onCancelled,
-            )
+        CameraXStudioView(
+            hasCameraPermission = hasCameraPermission,
+            capturedImages = images,
+            nextTarget = nextTarget,
+            isAnalyzing = uiState.isAnalyzing,
+            isLoadingGallery = uiState.isLoadingGallery,
+            availableCalibrations = uiState.availableCalibrations,
+            selectedCalibrationIds = uiState.selectedCalibrationIds,
+            preMealGlucoseMgDl = uiState.preMealGlucoseMgDl,
+            onSetPreMealGlucose = viewModel::setPreMealGlucoseMgDl,
+            userPromptNote = uiState.userPromptNote,
+            onEditPromptNote = {
+                draftNoteText = uiState.userPromptNote
+                showEditNoteDialog = true
+            },
+            onClearPromptNote = { viewModel.setUserPromptNote("") },
+            bannerErrorMessage = activeBannerError,
+            onDismissBannerError = {
+                cameraPermissionDeniedMessage = null
+                viewModel.dismissGalleryError()
+                viewModel.dismissAnalysisError()
+            },
+            onRequestCameraPermission = {
+                pendingSystemCameraFallback = false
+                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            },
+            onPhotoCaptured = { bytes, capturedAtEpochMillis, measuredAngle, liveTelemetry ->
+                viewModel.onPhotoCaptured(
+                    imageBytes = bytes,
+                    capturedAtEpochMillis = capturedAtEpochMillis,
+                    measuredAngle = measuredAngle,
+                    liveTelemetry = liveTelemetry,
+                    captureSource = OpticalGeometryCalculator.CAPTURE_SOURCE_CAMERAX_PRO,
+                )
+            },
+            onRemovePhoto = viewModel::removePhoto,
+            onInspectPhoto = { index -> zoomIndex = index },
+            onOpenGallery = {
+                galleryPickerLauncher.launch(
+                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                )
+            },
+            onOpenSystemCameraFallback = ::startSystemCameraFallback,
+            onToggleCalibration = viewModel::toggleCalibrationSelection,
+            onConfirmAnalysis = { viewModel.confirmPhotos(selectedModels) },
+            onBack = onCancelled,
+        )
+
+        AnimatedVisibility(
+            visible = isZoomVisible,
+            enter = fadeIn(animationSpec = com.ugocalc.app.ui.components.UgoMotion.fluidTween(240)) +
+                androidx.compose.animation.scaleIn(
+                    initialScale = 0.93f,
+                    animationSpec = com.ugocalc.app.ui.components.UgoMotion.fluidSpring(),
+                ),
+            exit = fadeOut(animationSpec = com.ugocalc.app.ui.components.UgoMotion.exitTween(180)) +
+                androidx.compose.animation.scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = com.ugocalc.app.ui.components.UgoMotion.exitTween(180),
+                ),
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            val bytesToShow = currentZoomBytes ?: lastZoomBytes
+            if (bytesToShow != null) {
+                PhotoZoomReview(
+                    imageBytes = bytesToShow,
+                    onRemove = {
+                        activeZoomIndex?.let { viewModel.removePhoto(it) }
+                        zoomIndex = null
+                    },
+                    onClose = { zoomIndex = null },
+                )
+            }
         }
 
         if (showEditNoteDialog) {

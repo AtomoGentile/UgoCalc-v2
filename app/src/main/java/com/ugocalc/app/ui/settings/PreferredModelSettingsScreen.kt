@@ -19,6 +19,7 @@ import com.ugocalc.app.domain.model.supportedEfforts
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.modelselect.AiEffortSelectorCard
 
 /**
@@ -60,6 +61,7 @@ fun PreferredModelSettingsScreen(
                 },
                 subtitle = "Puoi cambiare modello ed effort anche direttamente dalla card in Home.",
                 tone = if (selectedIds.isEmpty()) BannerTone.INFO else BannerTone.SUCCESS,
+                modifier = Modifier.fluidReveal(index = 0),
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -69,6 +71,7 @@ fun PreferredModelSettingsScreen(
                 supportedEfforts = supportedEfforts,
                 onSelectEffort = viewModel::setAiEffort,
                 referenceModel = selectedModels.firstOrNull() ?: availableModels.firstOrNull(),
+                modifier = Modifier.fluidReveal(index = 1),
             )
 
             Spacer(modifier = Modifier.height(14.dp))

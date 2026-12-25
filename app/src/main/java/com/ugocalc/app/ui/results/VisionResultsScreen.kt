@@ -68,7 +68,10 @@ import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.ModelLogoBox
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
+import com.ugocalc.app.ui.components.springChevronRotation
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
 /** Visualizzazione dei risultati del Passaggio 1, separati per modello (§2.4 punto 4). */
@@ -146,101 +149,123 @@ fun VisionResultsScreen(
         },
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            if (uiState.allFailed) {
-                AllModelsFailedView(
-                    outcomes = uiState.outcomes.filterIsInstance<ModelVisionOutcome.Failure>(),
-                    onRetry = {
-                        viewModel.retryAnalysis()
-                        onRetry()
-                    },
-                    onOpenApiSettings = onOpenApiSettings,
-                )
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    if (uiState.matchingError != null) {
-                        item(key = "__matching_error__") {
-                            StatusBanner(
-                                icon = Icons.Filled.ErrorOutline,
-                                title = "Abbinamento non riuscito",
-                                subtitle = uiState.matchingError.orEmpty(),
-                                tone = BannerTone.ERROR,
-                                actionLabel = "Chiudi",
-                                onAction = viewModel::dismissMatchingError,
-                            )
-                        }
-                    }
-
-                    val telemetrySummary = uiState.photoTelemetrySummary
-                    if (!telemetrySummary.isNullOrBlank()) {
-                        item(key = "__photo_telemetry__") {
-                            PhotoTelemetryCard(summary = telemetrySummary)
-                        }
-                    }
-
-                    items(uiState.outcomes, key = { it.model.uid }) { outcome ->
-                        val successModel = (outcome as? ModelVisionOutcome.Success)?.model
-                        val isSelectedAsReference = successModel != null && (
-                            successModel.uid == uiState.referenceModelId ||
-                                (uiState.referenceModelId?.contains("::") != true && successModel.id == uiState.referenceModelId)
-                            )
-                        ModelResultCard(
-                            outcome = outcome,
-                            isSelectedAsReference = isSelectedAsReference,
-                            showReferencePicker = uiState.successfulOutcomes.size > 1,
-                            onSelectAsReference = { viewModel.selectReferenceModel(outcome.model.uid) },
-                            confidenceIndicatorEnabled = uiState.confidenceIndicatorEnabled,
-                            confidenceAlertThresholdPercent = uiState.confidenceAlertThresholdPercent,
-                        )
-                    }
-
-                    if (uiState.usingV2Engine) {
-                        item(key = "__v2_details__") {
-                            Button(
-                                onClick = onNavigateToV2Details,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Vedi dettagli tecnici V2")
+            androidx.compose.animation.AnimatedContent(
+                targetState = uiState.allFailed,
+                transitionSpec = { UgoMotion.stateCrossfade() },
+                label = "vision_results_state",
+            ) { allFailed ->
+                if (allFailed) {
+                    AllModelsFailedView(
+                        outcomes = uiState.outcomes.filterIsInstance<ModelVisionOutcome.Failure>(),
+                        onRetry = {
+                            viewModel.retryAnalysis()
+                            onRetry()
+                        },
+                        onOpenApiSettings = onOpenApiSettings,
+                    )
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        if (uiState.matchingError != null) {
+                            item(key = "__matching_error__") {
+                                StatusBanner(
+                                    icon = Icons.Filled.ErrorOutline,
+                                    title = "Abbinamento non riuscito",
+                                    subtitle = uiState.matchingError.orEmpty(),
+                                    tone = BannerTone.ERROR,
+                                    actionLabel = "Chiudi",
+                                    onAction = viewModel::dismissMatchingError,
+                                    modifier = Modifier.animateItem(),
+                                )
                             }
                         }
-                    }
 
-                    if (uiState.v2AmbiguitaRisolte.isNotEmpty()) {
-                        item(key = "__v2_ambiguita__") {
-                            Button(
-                                onClick = onNavigateToAmbiguity,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Ambiguità risolte (${uiState.v2AmbiguitaRisolte.size})")
+                        val telemetrySummary = uiState.photoTelemetrySummary
+                        if (!telemetrySummary.isNullOrBlank()) {
+                            item(key = "__photo_telemetry__") {
+                                PhotoTelemetryCard(
+                                    summary = telemetrySummary,
+                                    modifier = Modifier
+                                        .animateItem()
+                                        .fluidReveal(index = 0),
+                                )
                             }
                         }
-                    }
 
-                    if (uiState.shadowV2Results.isNotEmpty()) {
-                        item(key = "__v2_shadow__") {
-                            Button(
-                                onClick = onNavigateToV2Details,
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                ),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Vedi V2 (${uiState.shadowV2Results.size})")
+                        items(uiState.outcomes.indices.toList(), key = { uiState.outcomes[it].model.uid }) { idx ->
+                            val outcome = uiState.outcomes[idx]
+                            val successModel = (outcome as? ModelVisionOutcome.Success)?.model
+                            val isSelectedAsReference = successModel != null && (
+                                successModel.uid == uiState.referenceModelId ||
+                                    (uiState.referenceModelId?.contains("::") != true && successModel.id == uiState.referenceModelId)
+                                )
+                            ModelResultCard(
+                                outcome = outcome,
+                                isSelectedAsReference = isSelectedAsReference,
+                                showReferencePicker = uiState.successfulOutcomes.size > 1,
+                                onSelectAsReference = { viewModel.selectReferenceModel(outcome.model.uid) },
+                                confidenceIndicatorEnabled = uiState.confidenceIndicatorEnabled,
+                                confidenceAlertThresholdPercent = uiState.confidenceAlertThresholdPercent,
+                                modifier = Modifier
+                                    .animateItem()
+                                    .fluidReveal(index = idx + 1),
+                            )
+                        }
+
+                        if (uiState.usingV2Engine) {
+                            item(key = "__v2_details__") {
+                                Button(
+                                    onClick = onNavigateToV2Details,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(),
+                                ) {
+                                    Text("Vedi dettagli tecnici V2")
+                                }
+                            }
+                        }
+
+                        if (uiState.v2AmbiguitaRisolte.isNotEmpty()) {
+                            item(key = "__v2_ambiguita__") {
+                                Button(
+                                    onClick = onNavigateToAmbiguity,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(),
+                                ) {
+                                    Text("Ambiguità risolte (${uiState.v2AmbiguitaRisolte.size})")
+                                }
+                            }
+                        }
+
+                        if (uiState.shadowV2Results.isNotEmpty()) {
+                            item(key = "__v2_shadow__") {
+                                Button(
+                                    onClick = onNavigateToV2Details,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(),
+                                ) {
+                                    Text("Vedi V2 (${uiState.shadowV2Results.size})")
+                                }
                             }
                         }
                     }
@@ -265,13 +290,16 @@ private fun formatEditableSummaryTokens(summary: String): List<String> =
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PhotoTelemetryCard(summary: String) {
+private fun PhotoTelemetryCard(
+    summary: String,
+    modifier: Modifier = Modifier,
+) {
     var expanded by rememberSaveable(summary) { mutableStateOf(false) }
     val tokens = formatEditableSummaryTokens(summary)
 
     UgoCard(
         onClick = { expanded = !expanded },
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f),
         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
@@ -303,7 +331,11 @@ private fun PhotoTelemetryCard(summary: String) {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary,
                 )
-                if (!expanded) {
+                AnimatedVisibility(
+                    visible = !expanded,
+                    enter = UgoMotion.expandEnter(),
+                    exit = UgoMotion.expandExit(),
+                ) {
                     Text(
                         text = summary,
                         style = MaterialTheme.typography.bodySmall,
@@ -315,13 +347,18 @@ private fun PhotoTelemetryCard(summary: String) {
             }
 
             Icon(
-                imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                imageVector = Icons.Filled.ExpandMore,
                 contentDescription = if (expanded) "Comprimi telemetria" else "Espandi telemetria",
                 tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.springChevronRotation(expanded),
             )
         }
 
-        AnimatedVisibility(visible = expanded) {
+        AnimatedVisibility(
+            visible = expanded,
+            enter = UgoMotion.expandEnter(),
+            exit = UgoMotion.expandExit(),
+        ) {
             Column(
                 modifier = Modifier.padding(top = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -488,17 +525,23 @@ private fun ModelResultCard(
     onSelectAsReference: () -> Unit,
     confidenceIndicatorEnabled: Boolean = false,
     confidenceAlertThresholdPercent: Int = ConfidenceScore.DEFAULT_ALERT_THRESHOLD_PERCENT,
+    modifier: Modifier = Modifier,
 ) {
     val isSelectedHighlight = showReferencePicker && isSelectedAsReference && outcome is ModelVisionOutcome.Success
     var showReasoning by rememberSaveable(outcome.model.uid) { mutableStateOf(false) }
-
-    UgoCard(
-        modifier = Modifier.fillMaxWidth(),
-        borderColor = when {
+    val animatedBorderColor by androidx.compose.animation.animateColorAsState(
+        targetValue = when {
             outcome is ModelVisionOutcome.Failure -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
             isSelectedHighlight -> MaterialTheme.colorScheme.primary
             else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
         },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "model_result_border_${outcome.model.uid}",
+    )
+
+    UgoCard(
+        modifier = modifier.fillMaxWidth(),
+        borderColor = animatedBorderColor,
         elevation = if (isSelectedHighlight) 3.dp else 1.dp,
         contentPadding = PaddingValues(14.dp),
     ) {
@@ -724,13 +767,18 @@ private fun ModelResultCard(
                             color = MaterialTheme.colorScheme.primary,
                         )
                         Icon(
-                            imageVector = if (showReasoning) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                            imageVector = Icons.Filled.ExpandMore,
                             contentDescription = if (showReasoning) "Nascondi note" else "Mostra note",
                             tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.springChevronRotation(showReasoning),
                         )
                     }
 
-                    AnimatedVisibility(visible = showReasoning) {
+                    AnimatedVisibility(
+                        visible = showReasoning,
+                        enter = UgoMotion.expandEnter(),
+                        exit = UgoMotion.expandExit(),
+                    ) {
                         Column(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier.padding(bottom = 4.dp),

@@ -70,6 +70,7 @@ import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
@@ -284,10 +285,13 @@ fun AccountSettingsScreen(
                     title = "Modalità locale attiva",
                     subtitle = "Tutti i tuoi dati (tabelle, ricette, preferiti, cronologia e BIAS) sono salvati in locale sul dispositivo.",
                     tone = BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
 
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 1),
                     contentPadding = PaddingValues(18.dp),
                 ) {
                     Text(
@@ -321,7 +325,9 @@ fun AccountSettingsScreen(
             } else {
                 // — Profilo connesso —
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 0),
                     contentPadding = PaddingValues(16.dp),
                 ) {
                     Row(

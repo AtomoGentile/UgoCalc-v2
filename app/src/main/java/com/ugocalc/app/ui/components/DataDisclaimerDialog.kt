@@ -39,51 +39,60 @@ fun DataDisclaimerDialog(onDismiss: () -> Unit) {
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(24.dp),
-                )
+            UgoDialogMotion {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Shield,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         },
         title = {
-            Text(
-                text = "Benvenuto in UgoCalc",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            UgoDialogMotion {
+                Text(
+                    text = "Benvenuto in UgoCalc",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         },
         text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text(
-                    text = "App personale per uso privato, non distribuita su store pubblici.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    fontWeight = FontWeight.Medium,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                DisclaimerBullet(
-                    title = "Analisi AI",
-                    body = "Per riconoscere gli alimenti dalle foto e cercare i valori nutrizionali mancanti, UgoCalc invia i dati necessari (foto, tabelle, testo di ricerca) solo al servizio AI che scegli in Impostazioni > API. Nulla parte finché non imposti almeno una chiave.",
-                )
-                DisclaimerBullet(
-                    title = "Codici a barre",
-                    body = "Lo scanner codici a barre interroga il database pubblico OpenFoodFacts.",
-                )
-                DisclaimerBullet(
-                    title = "Archivio locale",
-                    body = "Cronologia, preferiti e tabelle restano salvati solo sul telefono.",
-                )
+            UgoDialogMotion {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "App personale per uso privato, non distribuita su store pubblici.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    DisclaimerBullet(
+                        title = "Analisi AI",
+                        body = "Per riconoscere gli alimenti dalle foto e cercare i valori nutrizionali mancanti, UgoCalc invia i dati necessari (foto, tabelle, testo di ricerca) solo al servizio AI che scegli in Impostazioni > API. Nulla parte finché non imposti almeno una chiave.",
+                        modifier = Modifier.fluidReveal(index = 0),
+                    )
+                    DisclaimerBullet(
+                        title = "Codici a barre",
+                        body = "Lo scanner codici a barre interroga il database pubblico OpenFoodFacts.",
+                        modifier = Modifier.fluidReveal(index = 1),
+                    )
+                    DisclaimerBullet(
+                        title = "Archivio locale",
+                        body = "Cronologia, preferiti e tabelle restano salvati solo sul telefono.",
+                        modifier = Modifier.fluidReveal(index = 2),
+                    )
+                }
             }
         },
         confirmButton = {
@@ -99,8 +108,9 @@ fun DataDisclaimerDialog(onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DisclaimerBullet(title: String, body: String) {
+private fun DisclaimerBullet(title: String, body: String, modifier: Modifier = Modifier) {
     Surface(
+        modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
     ) {

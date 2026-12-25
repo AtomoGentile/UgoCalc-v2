@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.6",
+            categories = listOf("Animazioni Fluide", "Zero Lag", "UI & Grafici"),
+            highlights = listOf(
+                "Nuovo motore fisico unificato UgoMotion ispirato a iOS, ColorOS e OriginOS: molle smorzate e curve morbide interamente in GPU (graphicsLayer/Canvas) senza relayout per frame.",
+                "Navigazione fluida su tutta l'app: scorrimento direzionale tra i tab, parallasse e profondità sui dettagli, bottom bar con pillola elastica e cambio tema Casa ↔ Ristorante / Chiaro ↔ Scuro animato.",
+                "Nuovi controlli segmentati liquidi, pressione tattile elastica su card/pulsanti/chip, accordion con rotazione fluida, dialoghi animati e riordino elastico su liste, ricette, preferiti e tabelle.",
+                "Grafici e curve glicemiche animati a 60–120fps direttamente in Canvas (barre a onda, linea e curva glicemica, grafico a torta, anello macro e contatori fluidi) più anteprima zoom foto senza riavvio della fotocamera.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.5",
             categories = listOf("Affidabilità AI", "Anti-Salasso", "Background & Costi"),
             highlights = listOf(
