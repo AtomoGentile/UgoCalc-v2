@@ -3,9 +3,9 @@ package com.ugocalc.app.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -25,7 +25,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
@@ -68,11 +67,15 @@ import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.AiProviderType
 import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidPopOnChange
+import com.ugocalc.app.ui.components.fluidReveal
+import com.ugocalc.app.ui.components.springChevronRotation
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
-import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
 /** Impostazioni > API: configurazione esplicita e test connessione per ogni provider AI. */
@@ -104,6 +107,7 @@ fun ApiSettingsScreen(
                 title = "Google Gemini (AI Studio)",
                 isConfigured = configuredMap[AiProviderType.GEMINI] == true,
                 initiallyExpanded = configuredMap[AiProviderType.GEMINI] != true && configuredMap.values.none { it },
+                modifier = Modifier.fluidReveal(index = 0),
             ) {
                 SimpleApiKeySection(
                     label = "Gemini API Key",
@@ -119,6 +123,7 @@ fun ApiSettingsScreen(
             ApiSection(
                 title = "OpenAI (API diretta)",
                 isConfigured = configuredMap[AiProviderType.OPENAI_API] == true,
+                modifier = Modifier.fluidReveal(index = 1),
             ) {
                 SimpleApiKeySection(
                     label = "OpenAI API Key",
@@ -134,6 +139,7 @@ fun ApiSettingsScreen(
             ApiSection(
                 title = "Anthropic (Claude)",
                 isConfigured = configuredMap[AiProviderType.ANTHROPIC] == true,
+                modifier = Modifier.fluidReveal(index = 2),
             ) {
                 SimpleApiKeySection(
                     label = "Anthropic API Key",
@@ -149,6 +155,7 @@ fun ApiSettingsScreen(
             ApiSection(
                 title = "AWS Bedrock (Mantle)",
                 isConfigured = configuredMap[AiProviderType.BEDROCK_CLAUDE] == true,
+                modifier = Modifier.fluidReveal(index = 3),
             ) {
                 BedrockCredentialsSection(
                     viewModel = viewModel,
@@ -160,6 +167,7 @@ fun ApiSettingsScreen(
             ApiSection(
                 title = "AWS Bedrock (IAM diretto)",
                 isConfigured = configuredMap[AiProviderType.BEDROCK_IAM_CLAUDE] == true,
+                modifier = Modifier.fluidReveal(index = 4),
             ) {
                 BedrockIamCredentialsSection(
                     viewModel = viewModel,
@@ -171,6 +179,7 @@ fun ApiSettingsScreen(
             ApiSection(
                 title = "Google Vertex AI",
                 isConfigured = configuredMap[AiProviderType.VERTEX_AI] == true,
+                modifier = Modifier.fluidReveal(index = 5),
             ) {
                 VertexAiCredentialsSection(
                     viewModel = viewModel,
@@ -184,7 +193,9 @@ fun ApiSettingsScreen(
                 Button(
                     onClick = { viewModel.openAllModelsPicker() },
                     shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 6),
                 ) {
                     Text("Scegli modelli per \"Analizza\" (${availableModels.size} disponibili)")
                 }
@@ -213,11 +224,12 @@ private fun ApiSection(
     title: String,
     isConfigured: Boolean,
     initiallyExpanded: Boolean = false,
+    modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
     var expanded by rememberSaveable { mutableStateOf(initiallyExpanded) }
 
-    UgoCard(modifier = Modifier.fillMaxWidth()) {
+    UgoCard(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -234,16 +246,17 @@ private fun ApiSection(
             )
             ProviderConfigPill(isConfigured = isConfigured)
             Icon(
-                imageVector = if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                imageVector = Icons.Filled.KeyboardArrowDown,
                 contentDescription = if (expanded) "Comprimi" else "Espandi",
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.springChevronRotation(expanded),
             )
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = expandVertically(),
-            exit = shrinkVertically(),
+            enter = UgoMotion.expandEnter(),
+            exit = UgoMotion.expandExit(),
         ) {
             Column {
                 HorizontalDivider(
@@ -260,23 +273,34 @@ private fun ApiSection(
 
 @Composable
 private fun ProviderConfigPill(isConfigured: Boolean) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (isConfigured) {
+    val bgColor by animateColorAsState(
+        targetValue = if (isConfigured) {
             UgoSemanticColors.successContainer
         } else {
             MaterialTheme.colorScheme.surfaceContainerHigh
         },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "provider_pill_bg",
+    )
+    val fgColor by animateColorAsState(
+        targetValue = if (isConfigured) {
+            UgoSemanticColors.onSuccessContainer
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "provider_pill_fg",
+    )
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = bgColor,
+        modifier = Modifier.fluidPopOnChange(isConfigured, popScale = 1.08f),
     ) {
         Text(
             text = if (isConfigured) "Configurato ✓" else "Non configurato",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = if (isConfigured) {
-                UgoSemanticColors.onSuccessContainer
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = fgColor,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
         )
     }
@@ -312,37 +336,48 @@ private fun SecretTextField(
 
 @Composable
 private fun ProviderTestFeedback(testState: ProviderTestState) {
-    when (testState) {
-        is ProviderTestState.Idle -> Unit
-        is ProviderTestState.Testing -> Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(top = 10.dp),
-        ) {
-            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-                text = "Verifica connessione e modelli in corso…",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        is ProviderTestState.Success -> {
-            Spacer(modifier = Modifier.height(10.dp))
-            StatusBanner(
-                icon = Icons.Filled.CheckCircle,
-                title = "Connessione riuscita",
-                subtitle = testState.message,
-                tone = BannerTone.SUCCESS,
-            )
-        }
-        is ProviderTestState.Error -> {
-            Spacer(modifier = Modifier.height(10.dp))
-            StatusBanner(
-                icon = Icons.Filled.ErrorOutline,
-                title = "Errore verifica",
-                subtitle = testState.message,
-                tone = BannerTone.ERROR,
-            )
+    AnimatedContent(
+        targetState = testState,
+        contentKey = { it::class },
+        transitionSpec = { UgoMotion.stateCrossfade() },
+        label = "provider_test_feedback",
+    ) { currentState ->
+        when (currentState) {
+            is ProviderTestState.Idle -> Unit
+            is ProviderTestState.Testing -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(top = 10.dp),
+            ) {
+                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = "Verifica connessione e modelli in corso…",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            is ProviderTestState.Success -> {
+                Column {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StatusBanner(
+                        icon = Icons.Filled.CheckCircle,
+                        title = "Connessione riuscita",
+                        subtitle = currentState.message,
+                        tone = BannerTone.SUCCESS,
+                    )
+                }
+            }
+            is ProviderTestState.Error -> {
+                Column {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    StatusBanner(
+                        icon = Icons.Filled.ErrorOutline,
+                        title = "Errore verifica",
+                        subtitle = currentState.message,
+                        tone = BannerTone.ERROR,
+                    )
+                }
+            }
         }
     }
 }

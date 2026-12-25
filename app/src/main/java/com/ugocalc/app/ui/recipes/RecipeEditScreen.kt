@@ -1,5 +1,7 @@
 package com.ugocalc.app.ui.recipes
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -29,10 +31,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,13 +45,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.util.parsePositiveLocaleDoubleOrNull
 import kotlin.math.abs
 
@@ -73,7 +74,7 @@ fun RecipeEditScreen(
     var newIngPerc by remember { mutableStateOf("") }
     var ingredientError by remember { mutableStateOf<String?>(null) }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = if (recipeId == 0L) "Nuova Ricetta" else "Modifica Ricetta",
         onBack = onBack,
         bottomBar = {
@@ -111,11 +112,14 @@ fun RecipeEditScreen(
                 .fillMaxSize()
                 .imePadding()
                 .verticalScroll(rememberScrollState())
+                .animateContentSize(animationSpec = UgoMotion.sizeSpring())
                 .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 UgoSectionHeader(title = "Informazioni ricetta")
@@ -140,11 +144,14 @@ fun RecipeEditScreen(
             UgoSectionHeader(
                 title = "Ingredienti",
                 subtitle = "${state.ingredients.size} inseriti",
+                modifier = Modifier.fluidReveal(index = 1),
             )
 
             state.ingredients.forEachIndexed { index, ing ->
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = index),
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                 ) {
                     Row(
@@ -175,7 +182,9 @@ fun RecipeEditScreen(
             }
 
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 2),
                 contentPadding = PaddingValues(14.dp),
             ) {
                 Text(
@@ -203,9 +212,13 @@ fun RecipeEditScreen(
                         shape = RoundedCornerShape(12.dp),
                     )
                 }
-                ingredientError?.let { error ->
+                AnimatedVisibility(
+                    visible = ingredientError != null,
+                    enter = UgoMotion.expandEnter(),
+                    exit = UgoMotion.expandExit(),
+                ) {
                     Text(
-                        text = error,
+                        text = ingredientError.orEmpty(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(top = 6.dp),
@@ -248,6 +261,7 @@ fun RecipeEditScreen(
                     "Il totale dovrebbe essere 100% per una ripartizione corretta."
                 },
                 tone = if (isComplete) BannerTone.SUCCESS else BannerTone.WARNING,
+                modifier = Modifier.fluidReveal(index = 3),
             )
         }
     }

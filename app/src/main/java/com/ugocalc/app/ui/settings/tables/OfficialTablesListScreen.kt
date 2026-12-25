@@ -147,6 +147,7 @@ fun OfficialTablesListScreen(
                         title = "Errore tabella",
                         subtitle = error,
                         tone = BannerTone.ERROR,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -158,6 +159,7 @@ fun OfficialTablesListScreen(
                         title = "Operazione completata",
                         subtitle = msg,
                         tone = BannerTone.SUCCESS,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -166,7 +168,9 @@ fun OfficialTablesListScreen(
                 OutlinedButton(
                     onClick = { viewModel.restoreStarterTable() },
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animateItem(),
                 ) {
                     Icon(Icons.Default.Restore, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
@@ -195,6 +199,7 @@ fun OfficialTablesListScreen(
                         onMoveDown = { viewModel.moveDown(table) },
                         onDelete = { pendingDeleteTable = table },
                         onRetry = { viewModel.retryNormalization(table.id) },
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -281,9 +286,10 @@ private fun TableRow(
     onMoveDown: () -> Unit,
     onDelete: () -> Unit,
     onRetry: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     UgoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(10.dp),
     ) {
         Row(

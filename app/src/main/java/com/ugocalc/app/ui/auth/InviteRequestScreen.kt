@@ -1,5 +1,7 @@
 package com.ugocalc.app.ui.auth
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +42,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
@@ -82,125 +86,135 @@ fun InviteRequestScreen(
             verticalArrangement = Arrangement.Center,
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0)
+                    .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
                 contentPadding = PaddingValues(24.dp),
             ) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    when (val current = state) {
-                        is InviteRequestState.Idle,
-                        is InviteRequestState.Requesting -> {
-                            CircularProgressIndicator(modifier = Modifier.size(48.dp))
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "Connessione in corso…",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-
-                        is InviteRequestState.WaitingApproval -> {
-                            StatusIconBadge(
-                                icon = Icons.Rounded.HourglassTop,
-                                tint = MaterialTheme.colorScheme.primary,
-                                container = MaterialTheme.colorScheme.primaryContainer,
-                            )
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "In attesa di autorizzazione",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = "Il proprietario dell'account deve confermare la tua richiesta.\nQuesta schermata si aggiornerà automaticamente.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(22.dp))
-                            CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
-                        }
-
-                        is InviteRequestState.Approved -> {
-                            StatusIconBadge(
-                                icon = Icons.Rounded.CheckCircle,
-                                tint = UgoSemanticColors.success,
-                                container = UgoSemanticColors.successContainer,
-                            )
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "Accesso approvato!",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                            )
-                        }
-
-                        is InviteRequestState.Denied -> {
-                            StatusIconBadge(
-                                icon = Icons.Rounded.ErrorOutline,
-                                tint = MaterialTheme.colorScheme.error,
-                                container = MaterialTheme.colorScheme.errorContainer,
-                            )
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "Richiesta negata",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = "Il proprietario ha rifiutato la richiesta di accesso.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(22.dp))
-                            Button(
-                                onClick = onBack,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Torna indietro")
+                AnimatedContent(
+                    targetState = state,
+                    contentKey = { it::class },
+                    transitionSpec = { UgoMotion.stateCrossfade() },
+                    label = "invite_request_state",
+                ) { current ->
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        when (current) {
+                            is InviteRequestState.Idle,
+                            is InviteRequestState.Requesting -> {
+                                CircularProgressIndicator(modifier = Modifier.size(48.dp))
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    text = "Connessione in corso…",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    textAlign = TextAlign.Center,
+                                )
                             }
-                        }
 
-                        is InviteRequestState.Error -> {
-                            StatusIconBadge(
-                                icon = Icons.Rounded.ErrorOutline,
-                                tint = MaterialTheme.colorScheme.error,
-                                container = MaterialTheme.colorScheme.errorContainer,
-                            )
-                            Spacer(Modifier.height(20.dp))
-                            Text(
-                                text = "Errore",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                textAlign = TextAlign.Center,
-                            )
-                            Spacer(Modifier.height(10.dp))
-                            Text(
-                                text = current.message,
-                                style = MaterialTheme.typography.bodyMedium,
-                                textAlign = TextAlign.Center,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Spacer(Modifier.height(22.dp))
-                            Button(
-                                onClick = {
-                                    viewModel.reset()
-                                    onBack()
-                                },
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
-                            ) {
-                                Text("Torna indietro")
+                            is InviteRequestState.WaitingApproval -> {
+                                StatusIconBadge(
+                                    icon = Icons.Rounded.HourglassTop,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    container = MaterialTheme.colorScheme.primaryContainer,
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    text = "In attesa di autorizzazione",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = "Il proprietario dell'account deve confermare la tua richiesta.\nQuesta schermata si aggiornerà automaticamente.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(22.dp))
+                                CircularProgressIndicator(modifier = Modifier.size(32.dp), strokeWidth = 3.dp)
+                            }
+
+                            is InviteRequestState.Approved -> {
+                                StatusIconBadge(
+                                    icon = Icons.Rounded.CheckCircle,
+                                    tint = UgoSemanticColors.success,
+                                    container = UgoSemanticColors.successContainer,
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    text = "Accesso approvato!",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                )
+                            }
+
+                            is InviteRequestState.Denied -> {
+                                StatusIconBadge(
+                                    icon = Icons.Rounded.ErrorOutline,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    container = MaterialTheme.colorScheme.errorContainer,
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    text = "Richiesta negata",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = "Il proprietario ha rifiutato la richiesta di accesso.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(22.dp))
+                                Button(
+                                    onClick = onBack,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Torna indietro")
+                                }
+                            }
+
+                            is InviteRequestState.Error -> {
+                                StatusIconBadge(
+                                    icon = Icons.Rounded.ErrorOutline,
+                                    tint = MaterialTheme.colorScheme.error,
+                                    container = MaterialTheme.colorScheme.errorContainer,
+                                )
+                                Spacer(Modifier.height(20.dp))
+                                Text(
+                                    text = "Errore",
+                                    style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center,
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = current.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    textAlign = TextAlign.Center,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(22.dp))
+                                Button(
+                                    onClick = {
+                                        viewModel.reset()
+                                        onBack()
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text("Torna indietro")
+                                }
                             }
                         }
                     }

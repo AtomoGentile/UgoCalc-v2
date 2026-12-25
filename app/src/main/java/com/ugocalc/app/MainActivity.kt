@@ -6,7 +6,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -14,6 +22,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
@@ -24,6 +33,7 @@ import com.ugocalc.app.ui.AppViewModel
 import com.ugocalc.app.ui.components.AppUpdateDialog
 import com.ugocalc.app.ui.components.DataDisclaimerDialog
 import com.ugocalc.app.ui.components.SplashScreen
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.WhatsNewDialog
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
 import com.ugocalc.app.ui.navigation.Routes
@@ -67,22 +77,22 @@ class MainActivity : AppCompatActivity() {
             val isInitializing = !isReady || isLoggedIn == null
             val view = LocalView.current
 
-            if (isInitializing) {
-                val systemDark = isSystemInDarkTheme()
-                if (!view.isInEditMode) {
-                    SideEffect {
-                        val insetsController = WindowCompat.getInsetsController(window, view)
-                        insetsController.isAppearanceLightStatusBars = !systemDark
-                        insetsController.isAppearanceLightNavigationBars = !systemDark
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (isInitializing) {
+                    val systemDark = isSystemInDarkTheme()
+                    if (!view.isInEditMode) {
+                        SideEffect {
+                            val insetsController = WindowCompat.getInsetsController(window, view)
+                            insetsController.isAppearanceLightStatusBars = !systemDark
+                            insetsController.isAppearanceLightNavigationBars = !systemDark
+                        }
                     }
-                }
-                SplashScreen(isLoading = true)
-            } else {
-                // Modalità Casa/Ristorante: seleziona la palette personalizzata e i colori del tema.
-                val isRistorante = settings.activeSessionMode == SessionMode.RISTORANTE
-                val appFontFamily by remember(settings.fontFamilyName) {
-                    derivedStateOf { settings.fontFamilyName?.let { runCatching { AppFontFamily.valueOf(it) }.getOrNull() } }
-                }
+                } else {
+                    // Modalità Casa/Ristorante: seleziona la palette personalizzata e i colori del tema.
+                    val isRistorante = settings.activeSessionMode == SessionMode.RISTORANTE
+                    val appFontFamily by remember(settings.fontFamilyName) {
+                        derivedStateOf { settings.fontFamilyName?.let { runCatching { AppFontFamily.valueOf(it) }.getOrNull() } }
+                    }
                 UgoCalcTheme(
                     appTheme = settings.theme,
                     isRistorante = isRistorante,
@@ -144,6 +154,19 @@ class MainActivity : AppCompatActivity() {
                             WhatsNewDialog(onDismiss = { appViewModel.dismissWhatsNew() })
                         }
                     }
+                }
+                }
+
+                AnimatedVisibility(
+                    visible = isInitializing,
+                    enter = fadeIn(tween(1)),
+                    exit = fadeOut(tween(320, easing = UgoMotion.FluidDecelerate)) +
+                        scaleOut(
+                            targetScale = 1.05f,
+                            animationSpec = tween(320, easing = UgoMotion.FluidDecelerate),
+                        ),
+                ) {
+                    SplashScreen(isLoading = isInitializing)
                 }
             }
         }

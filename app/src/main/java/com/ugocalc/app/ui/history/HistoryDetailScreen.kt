@@ -47,18 +47,19 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.domain.glycemic.GlycemicIndexResolver
 import com.ugocalc.app.domain.inference.model.SessionMode
 import com.ugocalc.app.domain.model.CalculatedFoodLine
+import com.ugocalc.app.ui.components.AnimatedMacroMetricTile
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingSplitPillActions
 import com.ugocalc.app.ui.components.GlycemicCurveCard
-import com.ugocalc.app.ui.components.MacroMetricTile
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.MacronutrientPieChart
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatMealShareSummary
 import com.ugocalc.app.ui.components.shareText
 import com.ugocalc.app.ui.theme.UgoSemanticColors
@@ -144,7 +145,9 @@ fun HistoryDetailScreen(
         ) {
             item(key = "hero_nutrition") {
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 0),
                     contentPadding = PaddingValues(16.dp),
                 ) {
                     Row(
@@ -205,23 +208,26 @@ fun HistoryDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        MacroMetricTile(
+                        AnimatedMacroMetricTile(
                             label = "CHO",
-                            value = "%.1f".format(uiState.totalChoG),
+                            targetValue = uiState.totalChoG.toFloat(),
+                            decimals = 1,
                             unit = "g",
                             accentColor = UgoSemanticColors.cho,
                             modifier = Modifier.weight(1f),
                         )
-                        MacroMetricTile(
+                        AnimatedMacroMetricTile(
                             label = "Proteine",
-                            value = "%.1f".format(uiState.totalProteineG),
+                            targetValue = uiState.totalProteineG.toFloat(),
+                            decimals = 1,
                             unit = "g",
                             accentColor = UgoSemanticColors.protein,
                             modifier = Modifier.weight(1f),
                         )
-                        MacroMetricTile(
+                        AnimatedMacroMetricTile(
                             label = "Grassi",
-                            value = "%.1f".format(uiState.totalGrassiG),
+                            targetValue = uiState.totalGrassiG.toFloat(),
+                            decimals = 1,
                             unit = "g",
                             accentColor = UgoSemanticColors.fat,
                             modifier = Modifier.weight(1f),
@@ -280,21 +286,25 @@ fun HistoryDetailScreen(
 
             uiState.glycemicSimulation?.let { simulation ->
                 item(key = "glycemic_curve") {
-                    GlycemicCurveCard(
-                        simulation = simulation,
-                        targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
-                        onAdjustBaseline = viewModel::adjustBaselineBy,
-                        onSetBaseline = viewModel::setPreMealGlucose,
-                        onAdjustInsulin = viewModel::adjustInsulinBy,
-                        onSetManualInsulin = viewModel::setManualInsulinUnits,
-                        includeCorrectionBolus = uiState.includeCorrectionBolus,
-                        onToggleIncludeCorrection = viewModel::toggleIncludeCorrectionBolus,
-                        includeFpuBolus = uiState.includeFpuBolus,
-                        onToggleIncludeFpu = viewModel::toggleIncludeFpuBolus,
-                        splitFpuBolus = uiState.splitFpuBolus,
-                        onToggleSplitFpu = viewModel::toggleSplitFpuBolus,
-                        onOpenGlycemicSettings = onOpenGlycemicSettings,
-                    )
+                    androidx.compose.foundation.layout.Box(
+                        modifier = Modifier.fluidReveal(index = 1),
+                    ) {
+                        GlycemicCurveCard(
+                            simulation = simulation,
+                            targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
+                            onAdjustBaseline = viewModel::adjustBaselineBy,
+                            onSetBaseline = viewModel::setPreMealGlucose,
+                            onAdjustInsulin = viewModel::adjustInsulinBy,
+                            onSetManualInsulin = viewModel::setManualInsulinUnits,
+                            includeCorrectionBolus = uiState.includeCorrectionBolus,
+                            onToggleIncludeCorrection = viewModel::toggleIncludeCorrectionBolus,
+                            includeFpuBolus = uiState.includeFpuBolus,
+                            onToggleIncludeFpu = viewModel::toggleIncludeFpuBolus,
+                            splitFpuBolus = uiState.splitFpuBolus,
+                            onToggleSplitFpu = viewModel::toggleSplitFpuBolus,
+                            onOpenGlycemicSettings = onOpenGlycemicSettings,
+                        )
+                    }
                 }
             }
 
@@ -306,8 +316,14 @@ fun HistoryDetailScreen(
                 )
             }
 
-            itemsIndexed(uiState.lines, key = { idx, line -> "${idx}_${line.recognizedFood.nome}" }) { _, line ->
-                HistoryFoodLineCard(line = line)
+            itemsIndexed(uiState.lines, key = { idx, line -> "${idx}_${line.recognizedFood.nome}" }) { idx, line ->
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .animateItem()
+                        .fluidReveal(index = (idx + 2).coerceAtMost(6)),
+                ) {
+                    HistoryFoodLineCard(line = line)
+                }
             }
         }
     }

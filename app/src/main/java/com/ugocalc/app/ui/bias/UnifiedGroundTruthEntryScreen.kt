@@ -48,6 +48,7 @@ import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.util.parseLocaleDoubleOrNull
 import java.text.SimpleDateFormat
@@ -87,6 +88,7 @@ fun UnifiedGroundTruthEntryScreen(
                     title = "Calibrazione con bilancia",
                     subtitle = "Pesa gli alimenti di un'analisi per aggiornare i fattori di correzione BIAS e il confronto V1/V2.",
                     tone = BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
@@ -97,6 +99,7 @@ fun UnifiedGroundTruthEntryScreen(
                         title = "Consenso BIAS disattivato",
                         subtitle = "I pesi verranno salvati ma nessun fattore di correzione verrà calcolato finché non attivi il consenso.",
                         tone = BannerTone.WARNING,
+                        modifier = Modifier.animateItem(),
                     )
                 }
             }
@@ -129,22 +132,24 @@ fun UnifiedGroundTruthEntryScreen(
                         }
                     },
                 ) { entry ->
-                    when (entry) {
-                        is UnifiedGroundTruthEntry.BenchmarkWithOptionalV2 ->
-                            BenchmarkEntryCard(
-                                entry = entry,
-                                onSubmit = { pesiG, livello ->
-                                    viewModel.submitBenchmark(entry.meal.sessionId, pesiG, livello)
-                                },
-                            )
-                        is UnifiedGroundTruthEntry.V2Only ->
-                            V2OnlyEntryCard(
-                                entry = entry,
-                                onSubmit = { pesiG, livello ->
-                                    viewModel.submitV2(entry.record.id, pesiG, livello)
-                                },
-                                onRequestDelete = { pendingDeleteV2Id = entry.record.id },
-                            )
+                    Column(modifier = Modifier.animateItem()) {
+                        when (entry) {
+                            is UnifiedGroundTruthEntry.BenchmarkWithOptionalV2 ->
+                                BenchmarkEntryCard(
+                                    entry = entry,
+                                    onSubmit = { pesiG, livello ->
+                                        viewModel.submitBenchmark(entry.meal.sessionId, pesiG, livello)
+                                    },
+                                )
+                            is UnifiedGroundTruthEntry.V2Only ->
+                                V2OnlyEntryCard(
+                                    entry = entry,
+                                    onSubmit = { pesiG, livello ->
+                                        viewModel.submitV2(entry.record.id, pesiG, livello)
+                                    },
+                                    onRequestDelete = { pendingDeleteV2Id = entry.record.id },
+                                )
+                        }
                     }
                 }
             }

@@ -1,6 +1,9 @@
 package com.ugocalc.app.ui.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -39,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -126,12 +131,17 @@ fun GlycemicCurveCard(
     }
 
     // Colore della curva basato sull'esito glicemico reale (ipo / in target / sopra target)
-    val curveAccent = when {
+    val targetCurveAccent = when {
         simulation.hasHypoRisk -> MaterialTheme.colorScheme.error
         simulation.peakMgDl <= targetMaxMgDl -> UgoSemanticColors.success
         simulation.peakMgDl <= targetMaxMgDl + 40.0 -> UgoSemanticColors.warning
         else -> MaterialTheme.colorScheme.error
     }
+    val curveAccent by animateColorAsState(
+        targetValue = targetCurveAccent,
+        animationSpec = UgoMotion.colorTween(280),
+        label = "glycemic_curve_accent",
+    )
 
     val durationHours = (simulation.durationMinutes / 60).coerceAtLeast(4)
     val bolus = simulation.insulinBolus
@@ -422,12 +432,17 @@ fun GlycemicCurveCard(
                     color = MaterialTheme.colorScheme.primary,
                 )
                 Icon(
-                    imageVector = if (controlsExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                    imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = if (controlsExpanded) "Comprimi opzioni" else "Espandi opzioni",
                     tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.springChevronRotation(controlsExpanded),
                 )
             }
-            AnimatedVisibility(visible = controlsExpanded) {
+            AnimatedVisibility(
+                visible = controlsExpanded,
+                enter = UgoMotion.expandEnter(),
+                exit = UgoMotion.expandExit(),
+            ) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (onAdjustBaseline != null || onOpenGlycemicSettings != null) {
                         Surface(
@@ -554,12 +569,17 @@ fun GlycemicCurveCard(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Icon(
-                                imageVector = if (breakdownExpanded) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+                                imageVector = Icons.Rounded.KeyboardArrowDown,
                                 contentDescription = if (breakdownExpanded) "Comprimi" else "Espandi",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.springChevronRotation(breakdownExpanded),
                             )
                         }
-                        AnimatedVisibility(visible = breakdownExpanded) {
+                        AnimatedVisibility(
+                            visible = breakdownExpanded,
+                            enter = UgoMotion.expandEnter(),
+                            exit = UgoMotion.expandExit(),
+                        ) {
                             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 simulation.perFoodLoads.forEach { food ->
                                     PerFoodGlycemicRow(food)
@@ -924,6 +944,13 @@ private fun GlycemicMealChartCanvas(
     val durationHours = (simulation.durationMinutes / 60).coerceAtLeast(4)
 
     var canvasWidthPx by remember { mutableStateOf(1f) }
+    val curveReveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        curveReveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 720, easing = UgoMotion.FluidDecelerate),
+        )
+    }
 
     fun indexForOffsetX(x: Float): Int {
         val fraction = (x / canvasWidthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -948,6 +975,7 @@ private fun GlycemicMealChartCanvas(
                     }
                 },
         ) {
+            val revealFraction = curveReveal.value
             val padTop = 12.dp.toPx()
             val padBottom = 10.dp.toPx()
             val padHoriz = 6.dp.toPx()
@@ -1004,81 +1032,84 @@ private fun GlycemicMealChartCanvas(
                 )
             }
 
-            // Secondary dotted FPU curve (baseline + fatProteinDeltaMgDl) when fpuCount >= 0.5
-            if (simulation.fpuCount >= 0.5) {
-                val fpOffsets = points.map { pt ->
-                    Offset(xForMin(pt.minutesFromMeal), yForGlucose(simulation.baselineMgDl + pt.fatProteinDeltaMgDl))
-                }
-                val fpPath = buildSmoothCurvePath(fpOffsets)
-                drawPath(
-                    path = fpPath,
-                    color = fpCurveColor.copy(alpha = 0.85f),
-                    style = Stroke(
-                        width = 2.dp.toPx(),
-                        cap = StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
-                    ),
-                )
-            }
-
-            // Main smooth cubic Bézier glucose curve + honest variability band (±14% noto, ±22% stimato)
             val mainOffsets = points.map { pt ->
                 Offset(xForMin(pt.minutesFromMeal), yForGlucose(pt.glucoseMgDl))
             }
-            val spreadFraction = if (simulation.hasEstimatedGiFoods) 0.22 else 0.14
-            val upperOffsets = points.map { pt ->
-                val delta = pt.glucoseMgDl - simulation.baselineMgDl
-                val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else pt.glucoseMgDl + abs(delta) * spreadFraction
-                Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
-            }
-            val lowerOffsets = points.map { pt ->
-                val delta = pt.glucoseMgDl - simulation.baselineMgDl
-                val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else (pt.glucoseMgDl - abs(delta) * spreadFraction).coerceAtLeast(40.0)
-                Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
-            }
-            val bandPath = Path().apply {
-                val topCurve = buildSmoothCurvePath(upperOffsets)
-                addPath(topCurve)
-                for (i in lowerOffsets.lastIndex downTo 0) {
-                    lineTo(lowerOffsets[i].x, lowerOffsets[i].y)
+
+            clipRect(right = size.width * revealFraction) {
+                // Secondary dotted FPU curve (baseline + fatProteinDeltaMgDl) when fpuCount >= 0.5
+                if (simulation.fpuCount >= 0.5) {
+                    val fpOffsets = points.map { pt ->
+                        Offset(xForMin(pt.minutesFromMeal), yForGlucose(simulation.baselineMgDl + pt.fatProteinDeltaMgDl))
+                    }
+                    val fpPath = buildSmoothCurvePath(fpOffsets)
+                    drawPath(
+                        path = fpPath,
+                        color = fpCurveColor.copy(alpha = 0.85f),
+                        style = Stroke(
+                            width = 2.dp.toPx(),
+                            cap = StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f)),
+                        ),
+                    )
                 }
-                close()
-            }
-            drawPath(
-                path = bandPath,
-                color = curveColor.copy(alpha = 0.13f),
-            )
-            val linePath = buildSmoothCurvePath(mainOffsets)
-            val fillPath = Path().apply {
-                addPath(linePath)
-                lineTo(mainOffsets.last().x, padTop + chartH)
-                lineTo(mainOffsets.first().x, padTop + chartH)
-                close()
-            }
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(curveColor.copy(alpha = 0.18f), curveColor.copy(alpha = 0.01f)),
-                    startY = padTop,
-                    endY = padTop + chartH,
-                ),
-            )
-            drawPath(
-                path = linePath,
-                color = curveColor,
-                style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
-            )
 
-            // Peak marker dot
-            val peakOffset = Offset(xForMin(simulation.peakTimeMinutes), yForGlucose(simulation.peakMgDl))
-            drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = peakOffset)
-            drawCircle(color = curveColor, radius = 4.dp.toPx(), center = peakOffset)
+                // Main smooth cubic Bézier glucose curve + honest variability band (±14% noto, ±22% stimato)
+                val spreadFraction = if (simulation.hasEstimatedGiFoods) 0.22 else 0.14
+                val upperOffsets = points.map { pt ->
+                    val delta = pt.glucoseMgDl - simulation.baselineMgDl
+                    val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else pt.glucoseMgDl + abs(delta) * spreadFraction
+                    Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
+                }
+                val lowerOffsets = points.map { pt ->
+                    val delta = pt.glucoseMgDl - simulation.baselineMgDl
+                    val bandMgDl = if (abs(delta) < 1.0) pt.glucoseMgDl else (pt.glucoseMgDl - abs(delta) * spreadFraction).coerceAtLeast(40.0)
+                    Offset(xForMin(pt.minutesFromMeal), yForGlucose(bandMgDl))
+                }
+                val bandPath = Path().apply {
+                    val topCurve = buildSmoothCurvePath(upperOffsets)
+                    addPath(topCurve)
+                    for (i in lowerOffsets.lastIndex downTo 0) {
+                        lineTo(lowerOffsets[i].x, lowerOffsets[i].y)
+                    }
+                    close()
+                }
+                drawPath(
+                    path = bandPath,
+                    color = curveColor.copy(alpha = 0.13f),
+                )
+                val linePath = buildSmoothCurvePath(mainOffsets)
+                val fillPath = Path().apply {
+                    addPath(linePath)
+                    lineTo(mainOffsets.last().x, padTop + chartH)
+                    lineTo(mainOffsets.first().x, padTop + chartH)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(curveColor.copy(alpha = 0.18f), curveColor.copy(alpha = 0.01f)),
+                        startY = padTop,
+                        endY = padTop + chartH,
+                    ),
+                )
+                drawPath(
+                    path = linePath,
+                    color = curveColor,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round),
+                )
 
-            // Nadir hypo marker dot when hypoglycemia risk exists
-            if (simulation.hasHypoRisk) {
-                val nadirOffset = Offset(xForMin(simulation.nadirTimeMinutes), yForGlucose(simulation.nadirMgDl))
-                drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = nadirOffset)
-                drawCircle(color = hypoLineColor.copy(alpha = 1f), radius = 4.dp.toPx(), center = nadirOffset)
+                // Peak marker dot
+                val peakOffset = Offset(xForMin(simulation.peakTimeMinutes), yForGlucose(simulation.peakMgDl))
+                drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = peakOffset)
+                drawCircle(color = curveColor, radius = 4.dp.toPx(), center = peakOffset)
+
+                // Nadir hypo marker dot when hypoglycemia risk exists
+                if (simulation.hasHypoRisk) {
+                    val nadirOffset = Offset(xForMin(simulation.nadirTimeMinutes), yForGlucose(simulation.nadirMgDl))
+                    drawCircle(color = surfaceColor, radius = 6.dp.toPx(), center = nadirOffset)
+                    drawCircle(color = hypoLineColor.copy(alpha = 1f), radius = 4.dp.toPx(), center = nadirOffset)
+                }
             }
 
             // Interactive scrub indicator line & active dot
@@ -1186,6 +1217,13 @@ fun DailyGlycemicTimelineCard(
         val markerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
         val surfaceColor = MaterialTheme.colorScheme.surface
         var canvasWidthPx by remember { mutableStateOf(1f) }
+        val timelineReveal = remember { Animatable(0f) }
+        LaunchedEffect(Unit) {
+            timelineReveal.animateTo(
+                targetValue = 1f,
+                animationSpec = tween(durationMillis = 720, easing = UgoMotion.FluidDecelerate),
+            )
+        }
 
         fun indexForOffsetX(x: Float): Int {
             val fraction = (x / canvasWidthPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
@@ -1209,6 +1247,7 @@ fun DailyGlycemicTimelineCard(
                     }
                 },
         ) {
+            val revealFraction = timelineReveal.value
             val padTop = 8.dp.toPx()
             val padBottom = 6.dp.toPx()
             val padHoriz = 6.dp.toPx()
@@ -1262,26 +1301,28 @@ fun DailyGlycemicTimelineCard(
             }
 
             val offsets = points.map { pt -> Offset(xForEpoch(pt.epochMillis), yForGlucose(pt.glucoseMgDl)) }
-            val linePath = buildSmoothCurvePath(offsets)
-            val fillPath = Path().apply {
-                addPath(linePath)
-                lineTo(offsets.last().x, padTop + chartH)
-                lineTo(offsets.first().x, padTop + chartH)
-                close()
+            clipRect(right = size.width * revealFraction) {
+                val linePath = buildSmoothCurvePath(offsets)
+                val fillPath = Path().apply {
+                    addPath(linePath)
+                    lineTo(offsets.last().x, padTop + chartH)
+                    lineTo(offsets.first().x, padTop + chartH)
+                    close()
+                }
+                drawPath(
+                    path = fillPath,
+                    brush = Brush.verticalGradient(
+                        colors = listOf(curveColor.copy(alpha = 0.25f), curveColor.copy(alpha = 0.02f)),
+                        startY = padTop,
+                        endY = padTop + chartH,
+                    ),
+                )
+                drawPath(
+                    path = linePath,
+                    color = curveColor,
+                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
+                )
             }
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(curveColor.copy(alpha = 0.25f), curveColor.copy(alpha = 0.02f)),
-                    startY = padTop,
-                    endY = padTop + chartH,
-                ),
-            )
-            drawPath(
-                path = linePath,
-                color = curveColor,
-                style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-            )
 
             scrubbedIndex?.let { idx ->
                 if (idx in offsets.indices) {

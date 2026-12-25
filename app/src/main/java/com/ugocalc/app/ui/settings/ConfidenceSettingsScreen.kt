@@ -1,5 +1,6 @@
 package com.ugocalc.app.ui.settings
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -13,11 +14,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,11 +28,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.fluidReveal
 
 /**
  * Impostazioni > Livello di confidenza (§2.2): toggle + sottomenu soglia (default 70%), visibile
@@ -47,7 +47,7 @@ fun ConfidenceSettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Livello di confidenza",
         onBack = onBack,
     ) {
@@ -58,7 +58,9 @@ fun ConfidenceSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 Row(
@@ -84,7 +86,11 @@ fun ConfidenceSettingsScreen(
                 }
             }
 
-            if (state.userSettings.confidenceIndicatorEnabled) {
+            AnimatedVisibility(
+                visible = state.userSettings.confidenceIndicatorEnabled,
+                enter = UgoMotion.expandEnter(),
+                exit = UgoMotion.expandExit(),
+            ) {
                 var sliderThreshold by remember(state.userSettings.confidenceAlertThresholdPercent) {
                     mutableFloatStateOf(state.userSettings.confidenceAlertThresholdPercent.toFloat())
                 }

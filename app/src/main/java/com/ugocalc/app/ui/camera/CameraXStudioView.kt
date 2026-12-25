@@ -124,6 +124,9 @@ import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.camera.core.ZoomState
 import com.ugocalc.app.data.local.db.entity.ScaleCalibrationEntity
+import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.springChevronRotation
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.util.Camera2LiveMetadata
 import com.ugocalc.app.util.OpticalGeometryCalculator
 import kotlinx.coroutines.Dispatchers
@@ -975,9 +978,10 @@ fun CameraXStudioView(
 
                 // Pulsante Scatto Tattile
                 val shutterEnabled = capturedImages.size < MAX_PHOTOS && !isCapturing && !isAnalyzing
+                val shutterInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
                 val shutterScale by animateFloatAsState(
-                    targetValue = if (isCapturing) 0.88f else 1f,
-                    animationSpec = tween(110),
+                    targetValue = if (isCapturing) 0.86f else 1f,
+                    animationSpec = UgoMotion.bouncySpring(),
                     label = "shutterScale",
                 )
                 val innerColor by animateColorAsState(
@@ -986,7 +990,7 @@ fun CameraXStudioView(
                         aligned -> EmeraldLocked
                         else -> Color.White
                     },
-                    animationSpec = tween(180),
+                    animationSpec = UgoMotion.colorTween(200),
                     label = "shutterColor",
                 )
 
@@ -994,6 +998,7 @@ fun CameraXStudioView(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .size(76.dp)
+                        .springPressScale(shutterInteraction, pressedScale = 0.90f)
                         .scale(shutterScale)
                         .clip(CircleShape)
                         .border(
@@ -1001,7 +1006,12 @@ fun CameraXStudioView(
                             color = if (aligned) EmeraldLocked else Color.White,
                             shape = CircleShape,
                         )
-                        .clickable(enabled = shutterEnabled, onClick = ::triggerShutterCapture)
+                        .clickable(
+                            interactionSource = shutterInteraction,
+                            indication = null,
+                            enabled = shutterEnabled,
+                            onClick = ::triggerShutterCapture,
+                        )
                         .padding(6.dp),
                 ) {
                     Box(
@@ -1359,18 +1369,20 @@ private fun CollapsibleTelemetryHud(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Icon(
-                    imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                    imageVector = Icons.Filled.ExpandMore,
                     contentDescription = if (expanded) "Comprimi telemetria" else "Espandi telemetria",
                     tint = Color.White.copy(alpha = 0.78f),
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier
+                        .size(16.dp)
+                        .springChevronRotation(expanded),
                 )
             }
         }
 
         AnimatedVisibility(
             visible = expanded,
-            enter = fadeIn() + expandVertically(),
-            exit = fadeOut() + shrinkVertically(),
+            enter = UgoMotion.expandEnter(),
+            exit = UgoMotion.expandExit(),
         ) {
             Surface(
                 shape = RoundedCornerShape(14.dp),

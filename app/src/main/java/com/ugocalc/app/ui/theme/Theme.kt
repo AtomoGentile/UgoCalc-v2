@@ -663,15 +663,25 @@ fun UgoCalcTheme(
         )
     }
 
-    // Transizione cromatica fluida (es. cambio Casa ↔ Ristorante o Chiaro ↔ Scuro)
-    val themeAnimSpec = tween<Color>(durationMillis = 280)
+    // Transizione cromatica fluida completa (cambio Casa ↔ Ristorante o Chiaro ↔ Scuro)
+    val themeAnimSpec = tween<Color>(
+        durationMillis = 340,
+        easing = com.ugocalc.app.ui.components.UgoMotion.FluidDecelerate,
+    )
     val animatedPrimary by animateColorAsState(targetColors.primary, themeAnimSpec, label = "theme_primary")
     val animatedOnPrimary by animateColorAsState(targetColors.onPrimary, themeAnimSpec, label = "theme_on_primary")
     val animatedPrimaryContainer by animateColorAsState(targetColors.primaryContainer, themeAnimSpec, label = "theme_primary_container")
     val animatedOnPrimaryContainer by animateColorAsState(targetColors.onPrimaryContainer, themeAnimSpec, label = "theme_on_primary_container")
     val animatedSecondary by animateColorAsState(targetColors.secondary, themeAnimSpec, label = "theme_secondary")
+    val animatedSecondaryContainer by animateColorAsState(targetColors.secondaryContainer, themeAnimSpec, label = "theme_secondary_container")
+    val animatedTertiary by animateColorAsState(targetColors.tertiary, themeAnimSpec, label = "theme_tertiary")
+    val animatedTertiaryContainer by animateColorAsState(targetColors.tertiaryContainer, themeAnimSpec, label = "theme_tertiary_container")
     val animatedBackground by animateColorAsState(targetColors.background, themeAnimSpec, label = "theme_bg")
+    val animatedOnBackground by animateColorAsState(targetColors.onBackground, themeAnimSpec, label = "theme_on_bg")
     val animatedSurface by animateColorAsState(targetColors.surface, themeAnimSpec, label = "theme_surface")
+    val animatedOnSurface by animateColorAsState(targetColors.onSurface, themeAnimSpec, label = "theme_on_surface")
+    val animatedOnSurfaceVariant by animateColorAsState(targetColors.onSurfaceVariant, themeAnimSpec, label = "theme_on_surface_variant")
+    val animatedSurfaceLowest by animateColorAsState(targetColors.surfaceContainerLowest, themeAnimSpec, label = "theme_surface_lowest")
     val animatedSurfaceLow by animateColorAsState(targetColors.surfaceContainerLow, themeAnimSpec, label = "theme_surface_low")
     val animatedSurfaceContainer by animateColorAsState(targetColors.surfaceContainer, themeAnimSpec, label = "theme_surface_container")
     val animatedSurfaceHigh by animateColorAsState(targetColors.surfaceContainerHigh, themeAnimSpec, label = "theme_surface_high")
@@ -683,8 +693,15 @@ fun UgoCalcTheme(
         primaryContainer = animatedPrimaryContainer,
         onPrimaryContainer = animatedOnPrimaryContainer,
         secondary = animatedSecondary,
+        secondaryContainer = animatedSecondaryContainer,
+        tertiary = animatedTertiary,
+        tertiaryContainer = animatedTertiaryContainer,
         background = animatedBackground,
+        onBackground = animatedOnBackground,
         surface = animatedSurface,
+        onSurface = animatedOnSurface,
+        onSurfaceVariant = animatedOnSurfaceVariant,
+        surfaceContainerLowest = animatedSurfaceLowest,
         surfaceContainerLow = animatedSurfaceLow,
         surfaceContainer = animatedSurfaceContainer,
         surfaceContainerHigh = animatedSurfaceHigh,

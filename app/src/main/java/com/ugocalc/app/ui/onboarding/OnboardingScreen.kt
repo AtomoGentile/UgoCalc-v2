@@ -1,11 +1,14 @@
 package com.ugocalc.app.ui.onboarding
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,12 +55,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -68,9 +73,12 @@ import com.ugocalc.app.R
 import com.ugocalc.app.data.local.data.StarterFoodDatabase
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import kotlinx.coroutines.launch
+import kotlin.math.abs
 
 @Composable
 fun OnboardingScreen(
@@ -111,15 +119,19 @@ fun OnboardingScreen(
                     )
                 }
 
-                if (pagerState.currentPage < 2) {
-                    TextButton(onClick = onStartApp) {
-                        Text(
-                            text = "Salta",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                Box(modifier = Modifier.height(40.dp), contentAlignment = Alignment.CenterEnd) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = pagerState.currentPage < 2,
+                        enter = UgoMotion.popEnter(),
+                        exit = UgoMotion.popExit(),
+                    ) {
+                        TextButton(onClick = onStartApp) {
+                            Text(
+                                text = "Salta",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
-                } else {
-                    Spacer(modifier = Modifier.height(40.dp))
                 }
             }
         },
@@ -129,12 +141,18 @@ fun OnboardingScreen(
                 pageCount = pagerState.pageCount,
                 onBack = {
                     scope.launch {
-                        pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                        pagerState.animateScrollToPage(
+                            page = (pagerState.currentPage - 1).coerceAtLeast(0),
+                            animationSpec = UgoMotion.fluidSpring(),
+                        )
                     }
                 },
                 onNext = {
                     scope.launch {
-                        pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(2))
+                        pagerState.animateScrollToPage(
+                            page = (pagerState.currentPage + 1).coerceAtMost(2),
+                            animationSpec = UgoMotion.fluidSpring(),
+                        )
                     }
                 },
                 onStartApp = onStartApp,
@@ -148,10 +166,24 @@ fun OnboardingScreen(
                 .fillMaxSize()
                 .padding(padding),
         ) { page ->
-            when (page) {
-                0 -> OnboardingSlideOne()
-                1 -> OnboardingSlideTwo()
-                else -> OnboardingSlideThree()
+            val pageOffset = abs(
+                (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction,
+            ).coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val s = 1f - pageOffset * 0.05f
+                        scaleX = s
+                        scaleY = s
+                        alpha = 1f - pageOffset * 0.35f
+                    },
+            ) {
+                when (page) {
+                    0 -> OnboardingSlideOne()
+                    1 -> OnboardingSlideTwo()
+                    else -> OnboardingSlideThree()
+                }
             }
         }
     }
@@ -487,7 +519,7 @@ private fun OnboardingBottomControls(
                 .padding(horizontal = 24.dp, vertical = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Animated page indicator dots
+            // Animated page indicator dots with spring physics
             Row(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -496,7 +528,7 @@ private fun OnboardingBottomControls(
                     val isSelected = index == currentPage
                     val dotWidth by animateDpAsState(
                         targetValue = if (isSelected) 26.dp else 8.dp,
-                        animationSpec = tween(250),
+                        animationSpec = UgoMotion.fluidSpring(),
                         label = "dot_width_$index",
                     )
                     val dotColor by animateColorAsState(
@@ -505,7 +537,7 @@ private fun OnboardingBottomControls(
                         } else {
                             MaterialTheme.colorScheme.outlineVariant
                         },
-                        animationSpec = tween(250),
+                        animationSpec = UgoMotion.colorTween(220),
                         label = "dot_color_$index",
                     )
                     Box(
@@ -520,68 +552,83 @@ private fun OnboardingBottomControls(
 
             Spacer(modifier = Modifier.height(20.dp))
 
-            if (currentPage < pageCount - 1) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (currentPage > 0) {
-                        TextButton(onClick = onBack) {
-                            Text("Indietro")
+            AnimatedContent(
+                targetState = currentPage < pageCount - 1,
+                transitionSpec = { UgoMotion.stateCrossfade() },
+                label = "onboarding_cta_mode",
+            ) { hasNext ->
+                if (hasNext) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (currentPage > 0) {
+                            TextButton(onClick = onBack) {
+                                Text("Indietro")
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.width(4.dp))
                         }
-                    } else {
-                        Spacer(modifier = Modifier.width(4.dp))
+                        val nextInteraction = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = onNext,
+                            interactionSource = nextInteraction,
+                            shape = RoundedCornerShape(14.dp),
+                            contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                            modifier = Modifier.springPressScale(nextInteraction, pressedScale = 0.95f),
+                        ) {
+                            Text("Avanti")
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
                     }
-                    Button(
-                        onClick = onNext,
-                        shape = RoundedCornerShape(14.dp),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp),
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text("Avanti")
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                    }
-                }
-            } else {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Button(
-                        onClick = onStartApp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Text(
-                            text = "Inizia ad usare UgoCalc",
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                    FilledTonalButton(
-                        onClick = onConfigureAi,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Key,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Configura chiave AI",
-                            style = MaterialTheme.typography.labelLarge,
-                        )
+                        val startInteraction = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = onStartApp,
+                            interactionSource = startInteraction,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .springPressScale(startInteraction, pressedScale = 0.96f),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Text(
+                                text = "Inizia ad usare UgoCalc",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                        val aiInteraction = remember { MutableInteractionSource() }
+                        FilledTonalButton(
+                            onClick = onConfigureAi,
+                            interactionSource = aiInteraction,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp)
+                                .springPressScale(aiInteraction, pressedScale = 0.96f),
+                            shape = RoundedCornerShape(14.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Key,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = "Configura chiave AI",
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
                     }
                 }
             }

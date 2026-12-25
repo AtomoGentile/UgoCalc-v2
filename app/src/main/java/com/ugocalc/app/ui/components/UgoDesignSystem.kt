@@ -3,12 +3,13 @@ package com.ugocalc.app.ui.components
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
-import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +42,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,7 +53,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
@@ -83,9 +88,11 @@ fun UgoCard(
 ) {
     val border = BorderStroke(0.5.dp, borderColor)
     if (onClick != null) {
+        val interaction = remember { MutableInteractionSource() }
         Surface(
             onClick = onClick,
-            modifier = modifier,
+            interactionSource = interaction,
+            modifier = modifier.springPressScale(interaction, pressedScale = 0.975f, pressedAlpha = 0.95f),
             shape = shape,
             color = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -304,11 +311,14 @@ fun MacroProgressBarRow(
     decimals: Int = 0,
     percentLabel: String? = null,
 ) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = fraction.coerceIn(0f, 1f),
-        animationSpec = tween(durationMillis = 520, easing = FastOutSlowInEasing),
-        label = "macro_bar_$label",
-    )
+    val clampedTarget = fraction.coerceIn(0f, 1f)
+    val animatedProgress = remember { Animatable(0f) }
+    LaunchedEffect(clampedTarget) {
+        animatedProgress.animateTo(
+            targetValue = clampedTarget,
+            animationSpec = tween(durationMillis = 540, easing = UgoMotion.FluidDecelerate),
+        )
+    }
     val valueText = if (decimals <= 0) {
         formatCompactGrams(grams)
     } else {
@@ -375,15 +385,18 @@ fun MacroProgressBarRow(
                 .clip(RoundedCornerShape(50))
                 .background(trackColor),
         ) {
-            if (animatedProgress > 0.005f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animatedProgress.coerceAtLeast(0.03f))
-                        .height(6.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(accentColor),
-                )
-            }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val p = animatedProgress.value
+                        val visibleScale = if (p > 0.005f) p.coerceAtLeast(0.03f) else 0f
+                        scaleX = visibleScale
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                    }
+                    .clip(RoundedCornerShape(50))
+                    .background(accentColor),
+            )
         }
     }
 }
@@ -555,23 +568,30 @@ fun UgoConfirmDialog(
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            UgoDialogMotion {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         },
         text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            UgoDialogMotion {
+                Text(
+                    text = message,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
         confirmButton = {
+            val confirmInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = onConfirm,
+                interactionSource = confirmInteraction,
                 shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.springPressScale(confirmInteraction, pressedScale = 0.94f),
                 colors = if (isDestructive) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
@@ -610,16 +630,23 @@ fun BrandFilterRow(
     ) {
         item(key = "__all__") {
             val isSelected = selectedBrand == null
+            val interaction = remember { MutableInteractionSource() }
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(null) },
-                modifier = Modifier.widthIn(min = 56.dp),
+                interactionSource = interaction,
+                modifier = Modifier
+                    .animateItem()
+                    .widthIn(min = 56.dp)
+                    .springPressScale(interaction, pressedScale = 0.94f),
                 leadingIcon = if (isSelected) {
                     {
                         Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            modifier = Modifier
+                                .size(FilterChipDefaults.IconSize)
+                                .fluidPopOnChange(isSelected, popScale = 1.25f),
                         )
                     }
                 } else null,
@@ -637,17 +664,24 @@ fun BrandFilterRow(
             val count = counts[brand] ?: counts[cleanBrand]
             val label = if (count != null) "$cleanBrand ($count)" else cleanBrand
             val isSelected = selectedBrand == brand || (selectedBrand != null && selectedBrand.trim() == cleanBrand)
+            val interaction = remember { MutableInteractionSource() }
 
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(brand) },
-                modifier = Modifier.widthIn(min = 56.dp),
+                interactionSource = interaction,
+                modifier = Modifier
+                    .animateItem()
+                    .widthIn(min = 56.dp)
+                    .springPressScale(interaction, pressedScale = 0.94f),
                 leadingIcon = if (isSelected) {
                     {
                         Icon(
                             imageVector = Icons.Filled.Check,
                             contentDescription = null,
-                            modifier = Modifier.size(FilterChipDefaults.IconSize),
+                            modifier = Modifier
+                                .size(FilterChipDefaults.IconSize)
+                                .fluidPopOnChange(isSelected, popScale = 1.25f),
                         )
                     }
                 } else null,
@@ -664,7 +698,7 @@ fun BrandFilterRow(
 }
 
 /**
- * Numero animato con `animateFloatAsState` per calorie e grammi di macronutrienti.
+ * Numero animato con molla fisica fluida per calorie e grammi di macronutrienti.
  */
 @Composable
 fun AnimatedMetricValue(
@@ -681,13 +715,14 @@ fun AnimatedMetricValue(
     val safeTarget = if (targetValue.isFinite()) targetValue.coerceAtLeast(0f) else 0f
     val animatedValue by animateFloatAsState(
         targetValue = safeTarget,
-        animationSpec = tween(durationMillis = 460, easing = FastOutSlowInEasing),
+        animationSpec = UgoMotion.gentleSpring(visibilityThreshold = 0.05f),
         label = "animated_metric_value",
     )
+    val clamped = animatedValue.coerceAtLeast(0f)
     val formattedNumber = if (decimals <= 0) {
-        animatedValue.roundToInt().toString()
+        clamped.roundToInt().toString()
     } else {
-        "%.${decimals}f".format(Locale.ITALIAN, animatedValue)
+        "%.${decimals}f".format(Locale.ITALIAN, clamped)
     }
     Text(
         text = "$prefix$formattedNumber$suffix",
@@ -791,11 +826,13 @@ fun MacroProgressRing(
     } else {
         (estimatedKcal.toFloat() / dailyKcalTarget.coerceAtLeast(1)).coerceIn(0.08f, 1f)
     }
-    val animatedFill by animateFloatAsState(
-        targetValue = targetFill,
-        animationSpec = tween(durationMillis = 620, easing = FastOutSlowInEasing),
-        label = "macro_ring_fill",
-    )
+    val animatedFill = remember { Animatable(0f) }
+    LaunchedEffect(targetFill) {
+        animatedFill.animateTo(
+            targetValue = targetFill,
+            animationSpec = tween(durationMillis = 680, easing = UgoMotion.FluidDecelerate),
+        )
+    }
 
     val choFraction = if (macroEnergySum > 0.0) (choEnergy / macroEnergySum).toFloat() else 0f
     val fatFraction = if (macroEnergySum > 0.0) (fatEnergy / macroEnergySum).toFloat() else 0f
@@ -816,6 +853,7 @@ fun MacroProgressRing(
         contentAlignment = Alignment.Center,
     ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
+            val fillValue = animatedFill.value
             val strokePx = strokeWidth.toPx()
             val inset = strokePx / 2f + 2.dp.toPx()
             val arcSize = Size(this.size.width - inset * 2f, this.size.height - inset * 2f)
@@ -831,8 +869,8 @@ fun MacroProgressRing(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round),
             )
 
-            if (animatedFill > 0.005f && macroEnergySum > 0.0) {
-                val totalSweep = (animatedFill * 360f).coerceAtLeast(6f)
+            if (fillValue > 0.005f && macroEnergySum > 0.0) {
+                val totalSweep = (fillValue * 360f).coerceAtLeast(6f)
                 val segments = buildList {
                     if (choFraction > 0.01f) add(choFraction to choColor)
                     if (fatFraction > 0.01f) add(fatFraction to fatColor)

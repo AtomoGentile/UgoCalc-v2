@@ -1,5 +1,6 @@
 package com.ugocalc.app.ui.barcode
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -14,7 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -62,7 +63,9 @@ import com.ugocalc.app.ui.components.MacroMetricTile
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
@@ -112,7 +115,13 @@ fun BarcodeScanScreen(
             )
         },
     ) { padding ->
-        when (val state = uiState) {
+        AnimatedContent(
+            targetState = uiState,
+            contentKey = { it::class },
+            transitionSpec = { UgoMotion.stateCrossfade() },
+            label = "barcode_scan_state",
+        ) { state ->
+            when (state) {
             is BarcodeScanUiState.Scanning -> {
                 Column(
                     modifier = Modifier
@@ -186,10 +195,13 @@ fun BarcodeScanScreen(
                         title = "Prodotto trovato",
                         subtitle = "Fonte: ${state.source}",
                         tone = BannerTone.SUCCESS,
+                        modifier = Modifier.fluidReveal(index = 0),
                     )
 
                     UgoCard(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fluidReveal(index = 1),
                         borderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
                         contentPadding = PaddingValues(16.dp),
                     ) {
@@ -249,7 +261,8 @@ fun BarcodeScanScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(52.dp),
+                            .height(52.dp)
+                            .fluidReveal(index = 2),
                     ) {
                         Text(
                             text = "Scegli quantità →",
@@ -263,14 +276,17 @@ fun BarcodeScanScreen(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp),
+                            .height(48.dp)
+                            .fluidReveal(index = 3),
                     ) {
                         Text("Cerca un altro prodotto")
                     }
 
                     TextButton(
                         onClick = viewModel::retryScan,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .fluidReveal(index = 4),
                     ) {
                         Text("Scansiona un altro codice")
                     }
@@ -292,13 +308,20 @@ fun BarcodeScanScreen(
                             UgoSectionHeader(
                                 title = "Risultati per \"${state.query}\"",
                                 subtitle = "${state.entries.size} prodotti trovati (${state.source}) · Tocca per scegliere",
+                                modifier = Modifier.fluidReveal(index = 0),
                             )
                         }
 
-                        items(state.entries) { entry ->
+                        itemsIndexed(
+                            items = state.entries,
+                            key = { idx, entry -> "${entry.nome}_$idx" },
+                        ) { idx, entry ->
                             UgoCard(
                                 onClick = { viewModel.selectProduct(entry, state.source) },
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .fluidReveal(index = idx + 1),
                                 contentPadding = PaddingValues(14.dp),
                             ) {
                                 Row(
@@ -415,6 +438,7 @@ fun BarcodeScanScreen(
                         .padding(padding),
                 )
             }
+            }
         }
     }
 }
@@ -467,7 +491,9 @@ private fun ManualSearchContent(
 
         // Card 1: Barcode manuale + rilancio scanner
         UgoCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fluidReveal(index = 0),
             contentPadding = PaddingValues(14.dp),
         ) {
             Text(
@@ -524,7 +550,9 @@ private fun ManualSearchContent(
 
         // Card 2: Ricerca per nome prodotto
         UgoCard(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .fluidReveal(index = 1),
             contentPadding = PaddingValues(14.dp),
         ) {
             Text(

@@ -20,11 +20,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 
 /**
  * Impostazioni > Modelli Shadow (testing V2): seleziona quali modelli testare in shadow mode
@@ -48,7 +48,7 @@ fun ShadowModelSettingsScreen(
     }
     val selectedIds = state.userSettings.shadowModelIds
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Modelli V2 in shadow",
         onBack = onBack,
     ) {
@@ -58,7 +58,9 @@ fun ShadowModelSettingsScreen(
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(14.dp),
             ) {
                 StatusBanner(

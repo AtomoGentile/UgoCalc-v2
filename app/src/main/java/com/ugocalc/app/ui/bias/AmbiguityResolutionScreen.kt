@@ -31,6 +31,7 @@ import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
@@ -69,6 +70,7 @@ fun AmbiguityResolutionScreen(
                     title = "Cautela clinica attiva",
                     subtitle = "Quando l'IA è incerta tra più alimenti simili, UgoCalc sceglie l'alternativa con più carboidrati per evitare sottostime.",
                     tone = BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
@@ -82,8 +84,16 @@ fun AmbiguityResolutionScreen(
                     )
                 }
             } else {
-                items(uiState.ambiguities, key = { "${it.nomeOriginale}_${it.nomeScelto}" }) { risoluzione ->
-                    AmbiguityResolutionCard(risoluzione)
+                items(
+                    uiState.ambiguities.indices.toList(),
+                    key = { "${uiState.ambiguities[it].nomeOriginale}_${uiState.ambiguities[it].nomeScelto}_$it" },
+                ) { idx ->
+                    AmbiguityResolutionCard(
+                        risoluzione = uiState.ambiguities[idx],
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = idx + 1),
+                    )
                 }
             }
         }
@@ -91,9 +101,12 @@ fun AmbiguityResolutionScreen(
 }
 
 @Composable
-private fun AmbiguityResolutionCard(risoluzione: AmbiguityResolution) {
+private fun AmbiguityResolutionCard(
+    risoluzione: AmbiguityResolution,
+    modifier: Modifier = Modifier,
+) {
     UgoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
     ) {
         Text(

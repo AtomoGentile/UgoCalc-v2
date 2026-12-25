@@ -63,50 +63,54 @@ fun ColorPickerDialog(
         shape = RoundedCornerShape(24.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
+            UgoDialogMotion {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(previewColor)
-                            .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
-                    )
-                    Column {
-                        Text(
-                            text = "Anteprima",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            UgoDialogMotion {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(64.dp)
+                                .clip(CircleShape)
+                                .background(previewColor)
+                                .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
                         )
-                        Text(
-                            text = hexString,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
+                        Column {
+                            Text(
+                                text = "Anteprima",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = hexString,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
                     }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    SliderLabel("Tonalità", "${hue.toInt()}°")
+                    Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+
+                    SliderLabel("Saturazione", "${(saturation * 100).toInt()}%")
+                    Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..1f)
+
+                    SliderLabel("Luminosità", "${(brightness * 100).toInt()}%")
+                    Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0f..1f)
                 }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                SliderLabel("Tonalità", "${hue.toInt()}°")
-                Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
-
-                SliderLabel("Saturazione", "${(saturation * 100).toInt()}%")
-                Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..1f)
-
-                SliderLabel("Luminosità", "${(brightness * 100).toInt()}%")
-                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0f..1f)
             }
         },
         confirmButton = {

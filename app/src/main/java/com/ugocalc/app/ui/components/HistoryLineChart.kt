@@ -1,5 +1,7 @@
 package com.ugocalc.app.ui.components
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -14,12 +16,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import com.ugocalc.app.data.local.db.entity.AnalysisHistoryEntity
 import com.ugocalc.app.ui.theme.UgoSemanticColors
@@ -38,6 +43,15 @@ fun HistoryLineChart(
     val axisColor = MaterialTheme.colorScheme.outlineVariant
     val maxValue = entries.maxOfOrNull { maxOf(it.totalChoG, it.totalProteineG, it.totalGrassiG) } ?: 0.0
 
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(entries) {
+        reveal.snapTo(0f)
+        reveal.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 680, easing = UgoMotion.FluidDecelerate),
+        )
+    }
+
     Column(modifier = modifier) {
         if (entries.size < 2 || maxValue <= 0.0) {
             Text(
@@ -48,6 +62,7 @@ fun HistoryLineChart(
             )
         } else {
             Canvas(modifier = Modifier.fillMaxWidth().height(200.dp)) {
+                val p = reveal.value
                 val horizontalPad = 8.dp.toPx()
                 val usableWidth = (size.width - horizontalPad * 2).coerceAtLeast(1f)
                 val baselineY = size.height * 0.88f
@@ -72,38 +87,40 @@ fun HistoryLineChart(
                 val protPoints = points(entries.map { it.totalProteineG })
                 val grassiPoints = points(entries.map { it.totalGrassiG })
 
-                listOf(
-                    choColor to choPoints,
-                    protColor to protPoints,
-                    grassiColor to grassiPoints,
-                ).forEach { (color, pts) ->
-                    if (pts.size > 1) {
-                        val path = Path().apply {
-                            moveTo(pts[0].x, baselineY)
-                            pts.forEach { lineTo(it.x, it.y) }
-                            lineTo(pts.last().x, baselineY)
-                            close()
+                clipRect(right = size.width * p) {
+                    listOf(
+                        choColor to choPoints,
+                        protColor to protPoints,
+                        grassiColor to grassiPoints,
+                    ).forEach { (color, pts) ->
+                        if (pts.size > 1) {
+                            val path = Path().apply {
+                                moveTo(pts[0].x, baselineY)
+                                pts.forEach { lineTo(it.x, it.y) }
+                                lineTo(pts.last().x, baselineY)
+                                close()
+                            }
+                            drawPath(path, color = color.copy(alpha = 0.14f))
                         }
-                        drawPath(path, color = color.copy(alpha = 0.14f))
                     }
-                }
 
-                listOf(
-                    choColor to choPoints,
-                    protColor to protPoints,
-                    grassiColor to grassiPoints,
-                ).forEach { (color, pts) ->
-                    for (i in 0 until pts.size - 1) {
-                        drawLine(
-                            color = color,
-                            start = pts[i],
-                            end = pts[i + 1],
-                            strokeWidth = 2.5.dp.toPx(),
-                            cap = StrokeCap.Round,
-                        )
-                    }
-                    pts.forEach { point ->
-                        drawCircle(color = color, radius = 4.dp.toPx(), center = point)
+                    listOf(
+                        choColor to choPoints,
+                        protColor to protPoints,
+                        grassiColor to grassiPoints,
+                    ).forEach { (color, pts) ->
+                        for (i in 0 until pts.size - 1) {
+                            drawLine(
+                                color = color,
+                                start = pts[i],
+                                end = pts[i + 1],
+                                strokeWidth = 2.5.dp.toPx(),
+                                cap = StrokeCap.Round,
+                            )
+                        }
+                        pts.forEach { point ->
+                            drawCircle(color = color, radius = 4.dp.toPx(), center = point)
+                        }
                     }
                 }
             }

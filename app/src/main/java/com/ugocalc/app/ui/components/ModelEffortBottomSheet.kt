@@ -194,8 +194,8 @@ fun ModelEffortBottomSheet(
                     modifier = Modifier.align(Alignment.CenterStart),
                 )
 
-                Text(
-                    text = if (currentPage == ModelSheetPage.MODEL) {
+                AnimatedContent(
+                    targetState = if (currentPage == ModelSheetPage.MODEL) {
                         if (selectedModels.size > 1) "Modelli (${selectedModels.size})" else "Modello"
                     } else {
                         if (selectedModels.size > 1) {
@@ -204,15 +204,21 @@ fun ModelEffortBottomSheet(
                             "Effort · ${primarySelected?.displayName ?: "AI"}"
                         }
                     },
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    transitionSpec = { UgoMotion.verticalLabelSwap(upward = currentPage == ModelSheetPage.EFFORT) },
+                    label = "sheet_header_title",
                     modifier = Modifier
                         .align(Alignment.Center)
                         .padding(horizontal = 48.dp),
-                )
+                ) { headerTitle ->
+                    Text(
+                        text = headerTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 if (currentPage == ModelSheetPage.MODEL && availableModels.size > 4) {
                     FloatingCircleIconButton(
@@ -243,13 +249,7 @@ fun ModelEffortBottomSheet(
             AnimatedContent(
                 targetState = currentPage,
                 transitionSpec = {
-                    if (targetState == ModelSheetPage.EFFORT) {
-                        (slideInHorizontally(tween(240)) { it / 3 } + fadeIn(tween(190))) togetherWith
-                            (slideOutHorizontally(tween(200)) { -it / 4 } + fadeOut(tween(150)))
-                    } else {
-                        (slideInHorizontally(tween(240)) { -it / 3 } + fadeIn(tween(190))) togetherWith
-                            (slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(150)))
-                    }
+                    UgoMotion.directionalSlide(forward = targetState == ModelSheetPage.EFFORT)
                 },
                 label = "model_effort_sheet_page",
             ) { page ->
@@ -258,8 +258,8 @@ fun ModelEffortBottomSheet(
                         Column(modifier = Modifier.fillMaxWidth()) {
                             AnimatedVisibility(
                                 visible = showSearch,
-                                enter = expandVertically(spring(stiffness = Spring.StiffnessMedium)) + fadeIn(tween(160)),
-                                exit = shrinkVertically(tween(150)) + fadeOut(tween(120)),
+                                enter = UgoMotion.expandEnter(),
+                                exit = UgoMotion.expandExit(),
                             ) {
                                 EditorialSearchBarRow(
                                     query = searchQuery,
@@ -298,7 +298,7 @@ fun ModelEffortBottomSheet(
                                     }
                                 }
                             } else {
-                                // Barra modalità Singolo / Multi + filtri rapidi brand
+                                // Barra modalità Singolo / Multi con pillola elastica GPU + filtri rapidi brand
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -307,30 +307,24 @@ fun ModelEffortBottomSheet(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
                                     if (availableModels.size > 1) {
-                                        Surface(
-                                            shape = RoundedCornerShape(50),
-                                            color = MaterialTheme.colorScheme.surfaceContainerLow,
-                                        ) {
-                                            Row(modifier = Modifier.padding(3.dp)) {
-                                                SheetModeToggleChip(
-                                                    label = "Singolo",
-                                                    selected = !multiSelectMode,
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        multiSelectMode = false
-                                                        primarySelected?.let { onSelectSingleModel(it) }
-                                                    },
-                                                )
-                                                SheetModeToggleChip(
-                                                    label = "Multi",
-                                                    selected = multiSelectMode,
-                                                    onClick = {
-                                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                        multiSelectMode = true
-                                                    },
-                                                )
-                                            }
-                                        }
+                                        val modeOptions = remember { listOf(false, true) }
+                                        UgoSegmentedControl(
+                                            options = modeOptions,
+                                            selectedOption = multiSelectMode,
+                                            onSelect = { isMulti ->
+                                                multiSelectMode = isMulti
+                                                if (!isMulti) {
+                                                    primarySelected?.let { onSelectSingleModel(it) }
+                                                }
+                                            },
+                                            labelFor = { if (it) "Multi" else "Singolo" },
+                                            containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                            indicatorColor = MaterialTheme.colorScheme.surface,
+                                            height = 34.dp,
+                                            textStyle = MaterialTheme.typography.labelMedium,
+                                            horizontalItemPadding = 6.dp,
+                                            modifier = Modifier.width(138.dp),
+                                        )
                                     }
 
                                     if (brands.size > 1) {
@@ -687,33 +681,6 @@ fun ModelEffortBottomSheet(
 }
 
 @Composable
-private fun SheetModeToggleChip(
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
-        animationSpec = tween(150),
-        label = "sheet_mode_bg_$label",
-    )
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(50),
-        color = bg,
-        shadowElevation = if (selected) 1.dp else 0.dp,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-        )
-    }
-}
-
-@Composable
 private fun BrandMiniPill(
     label: String,
     selected: Boolean,
@@ -721,18 +688,21 @@ private fun BrandMiniPill(
 ) {
     val bg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow,
-        animationSpec = tween(140),
+        animationSpec = UgoMotion.colorTween(160),
         label = "brand_pill_$label",
     )
     val fg by animateColorAsState(
         targetValue = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(140),
+        animationSpec = UgoMotion.colorTween(160),
         label = "brand_fg_$label",
     )
+    val interaction = remember { MutableInteractionSource() }
     Surface(
         onClick = onClick,
+        interactionSource = interaction,
         shape = RoundedCornerShape(50),
         color = bg,
+        modifier = Modifier.springPressScale(interaction, pressedScale = 0.93f),
     ) {
         Text(
             text = label,

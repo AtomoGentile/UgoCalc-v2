@@ -304,21 +304,11 @@ fun FloatingTopBarPill(
 fun Modifier.animatedPressScale(
     interactionSource: MutableInteractionSource,
     pressedScale: Float = 0.94f,
-): Modifier {
-    val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
-        targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "press_scale",
-    )
-    return this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
-}
+): Modifier = this.springPressScale(
+    interactionSource = interactionSource,
+    pressedScale = pressedScale,
+    pressedAlpha = 0.94f,
+)
 
 /**
  * Pulsante circolare flottante stile Claude (bianco caldo con bordo sottile, ombra leggera e bounce tattile).
@@ -346,7 +336,7 @@ fun FloatingCircleIconButton(
         interactionSource = interactionSource,
         modifier = modifier
             .size(size)
-            .animatedPressScale(interactionSource, pressedScale = 0.90f),
+            .springPressScale(interactionSource, pressedScale = 0.90f, pressedAlpha = 0.92f),
         shape = CircleShape,
         color = containerColor,
         contentColor = contentColor,
@@ -366,7 +356,7 @@ fun FloatingCircleIconButton(
 
 /**
  * Pillola doppia flottante in alto a destra (es. Ricerca + Toggle Casa/Ristorante o Filtri),
- * separata da una hairline verticale discreta.
+ * separata da una hairline verticale discreta con feedback elastico indipendente per lato.
  */
 @Composable
 fun FloatingSplitPillActions(
@@ -389,14 +379,16 @@ fun FloatingSplitPillActions(
     }
     val leftTint by animateColorAsState(
         targetValue = if (leftActive) activeColor else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(160),
+        animationSpec = UgoMotion.colorTween(180),
         label = "split_left_tint",
     )
     val rightTint by animateColorAsState(
         targetValue = if (rightActive) activeColor else MaterialTheme.colorScheme.onSurface,
-        animationSpec = tween(160),
+        animationSpec = UgoMotion.colorTween(180),
         label = "split_right_tint",
     )
+    val leftInteraction = remember { MutableInteractionSource() }
+    val rightInteraction = remember { MutableInteractionSource() }
 
     Surface(
         modifier = modifier.height(42.dp),
@@ -409,7 +401,12 @@ fun FloatingSplitPillActions(
             Box(
                 modifier = Modifier
                     .size(width = 44.dp, height = 42.dp)
-                    .clickable(onClick = onLeftClick)
+                    .springPressScale(leftInteraction, pressedScale = 0.88f, pressedAlpha = 0.90f)
+                    .clickable(
+                        interactionSource = leftInteraction,
+                        indication = null,
+                        onClick = onLeftClick,
+                    )
                     .semantics {
                         role = Role.Button
                         contentDescription = leftDescription
@@ -420,7 +417,9 @@ fun FloatingSplitPillActions(
                     imageVector = leftIcon,
                     contentDescription = leftDescription,
                     tint = leftTint,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .fluidPopOnChange(leftActive, popScale = 1.22f),
                 )
             }
             Box(
@@ -432,7 +431,12 @@ fun FloatingSplitPillActions(
             Box(
                 modifier = Modifier
                     .size(width = 44.dp, height = 42.dp)
-                    .clickable(onClick = onRightClick)
+                    .springPressScale(rightInteraction, pressedScale = 0.88f, pressedAlpha = 0.90f)
+                    .clickable(
+                        interactionSource = rightInteraction,
+                        indication = null,
+                        onClick = onRightClick,
+                    )
                     .semantics {
                         role = Role.Button
                         contentDescription = rightDescription
@@ -443,7 +447,9 @@ fun FloatingSplitPillActions(
                     imageVector = rightIcon,
                     contentDescription = rightDescription,
                     tint = rightTint,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier
+                        .size(20.dp)
+                        .fluidPopOnChange(rightActive, popScale = 1.22f),
                 )
             }
         }
@@ -502,11 +508,17 @@ fun FramelessListRow(
     dividerStartPadding: Dp = 0.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val interaction = remember { MutableInteractionSource() }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
+                .springPressScale(interaction, pressedScale = 0.985f, pressedAlpha = 0.94f)
+                .clickable(
+                    interactionSource = interaction,
+                    indication = androidx.compose.foundation.LocalIndication.current,
+                    onClick = onClick,
+                )
                 .padding(vertical = 13.dp, horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -538,7 +550,7 @@ fun FramelessListRow(
 }
 
 /**
- * Barra di ricerca a pillola con pulsante indietro circolare, ispirata alla ricerca live di Claude.
+ * Barra di ricerca a pillola con pulsante indietro circolare, bordo animato al focus e clear pop.
  */
 @Composable
 fun EditorialSearchBarRow(
@@ -555,6 +567,15 @@ fun EditorialSearchBarRow(
     } else {
         MaterialTheme.colorScheme.surfaceContainerLowest
     }
+    val borderColor by animateColorAsState(
+        targetValue = if (query.isNotEmpty()) {
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.55f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        },
+        animationSpec = UgoMotion.colorTween(200),
+        label = "search_bar_border",
+    )
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -575,7 +596,7 @@ fun EditorialSearchBarRow(
                 .height(44.dp),
             shape = RoundedCornerShape(50),
             color = pillBg,
-            border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+            border = BorderStroke(0.75.dp, borderColor),
             shadowElevation = if (isDark) 0.dp else 1.5.dp,
         ) {
             Row(
@@ -588,7 +609,7 @@ fun EditorialSearchBarRow(
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = if (query.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(19.dp),
                 )
                 Box(
@@ -615,15 +636,24 @@ fun EditorialSearchBarRow(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                if (query.isNotEmpty()) {
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = query.isNotEmpty(),
+                    enter = UgoMotion.popEnter(),
+                    exit = UgoMotion.popExit(),
+                ) {
+                    val clearInteraction = remember { MutableInteractionSource() }
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Cancella ricerca",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier
                             .size(20.dp)
+                            .springPressScale(clearInteraction, pressedScale = 0.85f)
                             .clip(CircleShape)
-                            .clickable { onQueryChange("") }
+                            .clickable(
+                                interactionSource = clearInteraction,
+                                indication = null,
+                            ) { onQueryChange("") }
                             .padding(1.dp),
                     )
                 }
@@ -682,7 +712,7 @@ fun buildHighlightedMatchText(
 
 /**
  * Indicatore inline a puntini e stanghetta verticale (`· | · · ·`) per l'effort AI
- * dentro la riga del selettore modello.
+ * dentro la riga del selettore modello, con morph fluido tra gli stati.
  */
 @Composable
 fun EffortDotsIndicator(
@@ -700,22 +730,29 @@ fun EffortDotsIndicator(
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         efforts.forEachIndexed { index, _ ->
-            if (index == activeIdx) {
-                Box(
-                    modifier = Modifier
-                        .width(2.2.dp)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(activeColor),
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .size(3.5.dp)
-                        .clip(CircleShape)
-                        .background(inactiveColor),
-                )
-            }
+            val isActive = index == activeIdx
+            val w by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (isActive) 2.4.dp else 3.5.dp,
+                animationSpec = UgoMotion.snappySpring(),
+                label = "effort_dot_w_$index",
+            )
+            val h by androidx.compose.animation.core.animateDpAsState(
+                targetValue = if (isActive) 12.dp else 3.5.dp,
+                animationSpec = UgoMotion.snappySpring(),
+                label = "effort_dot_h_$index",
+            )
+            val c by animateColorAsState(
+                targetValue = if (isActive) activeColor else inactiveColor,
+                animationSpec = UgoMotion.colorTween(160),
+                label = "effort_dot_c_$index",
+            )
+            Box(
+                modifier = Modifier
+                    .width(w)
+                    .height(h)
+                    .clip(RoundedCornerShape(50))
+                    .background(c),
+            )
         }
     }
 }
@@ -756,10 +793,15 @@ fun TactilePillEffortSlider(
     val animatedFraction by animateFloatAsState(
         targetValue = if (isDragging) dragFraction else targetFraction,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
-            stiffness = Spring.StiffnessMedium,
+            dampingRatio = 0.78f,
+            stiffness = 460f,
         ),
         label = "effort_pill_fraction",
+    )
+    val dragScaleY by animateFloatAsState(
+        targetValue = if (isDragging) 1.045f else 1f,
+        animationSpec = UgoMotion.snappySpring(),
+        label = "effort_drag_scale",
     )
 
     val trackColor = MaterialTheme.colorScheme.surfaceContainer
@@ -782,10 +824,7 @@ fun TactilePillEffortSlider(
         if (showHeaderLabel) {
             AnimatedContent(
                 targetState = labelForEffort(currentEffort),
-                transitionSpec = {
-                    (fadeIn(tween(150)) + slideInVertically(tween(150)) { -it / 3 }) togetherWith
-                        (fadeOut(tween(110)) + slideOutVertically(tween(110)) { it / 3 })
-                },
+                transitionSpec = { UgoMotion.verticalLabelSwap(upward = true) },
                 label = "effort_header_anim",
             ) { label ->
                 Text(
@@ -803,6 +842,9 @@ fun TactilePillEffortSlider(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(58.dp)
+                .graphicsLayer {
+                    scaleY = dragScaleY
+                }
                 .clip(RoundedCornerShape(50))
                 .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
                 .pointerInput(efforts, activeIndex) {
@@ -916,15 +958,20 @@ fun TactilePillEffortSlider(
         ) {
             efforts.forEachIndexed { idx, option ->
                 val isCurrent = idx == activeIndex
-                Text(
-                    text = labelForEffort(option),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
-                    color = if (isCurrent) {
+                val labelColor by animateColorAsState(
+                    targetValue = if (isCurrent) {
                         MaterialTheme.colorScheme.onSurface
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                     },
+                    animationSpec = UgoMotion.colorTween(160),
+                    label = "effort_lbl_$idx",
+                )
+                Text(
+                    text = labelForEffort(option),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal,
+                    color = labelColor,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable(
@@ -943,13 +990,19 @@ fun TactilePillEffortSlider(
 
         if (showDescription) {
             Spacer(modifier = Modifier.height(14.dp))
-            Text(
-                text = descriptionForEffort(currentEffort),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(horizontal = 12.dp),
-            )
+            AnimatedContent(
+                targetState = descriptionForEffort(currentEffort),
+                transitionSpec = { UgoMotion.stateCrossfade() },
+                label = "effort_desc_anim",
+            ) { desc ->
+                Text(
+                    text = desc,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp),
+                )
+            }
         }
     }
 }

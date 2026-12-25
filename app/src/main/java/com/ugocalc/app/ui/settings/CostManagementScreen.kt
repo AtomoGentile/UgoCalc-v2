@@ -45,13 +45,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.data.local.db.entity.CostTransactionEntity
 import com.ugocalc.app.domain.model.AiModelCatalog
-import com.ugocalc.app.ui.components.BackIconButton
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.MacroMetricTile
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -68,241 +69,268 @@ fun CostManagementScreen(
     var searchQuery by remember { mutableStateOf("") }
     var showClearConfirm by remember { mutableStateOf(false) }
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Gestione Costi",
         onBack = onBack,
     ) {
-        if (uiState.loading) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
-        } else if (summary == null) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyStateMessage(
-                    icon = Icons.Default.Payments,
-                    title = "Nessun dato disponibile",
-                    message = "Le spese API appariranno qui dopo le prime analisi.",
-                )
-            }
-        } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item(key = "cost_summary") {
-                    UgoSectionHeader(
-                        title = "Riepilogo spese",
-                        subtitle = "${summary.transactionCount} transazioni registrate",
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        MacroMetricTile(
-                            label = "Costo Totale",
-                            value = "$${String.format(Locale.US, "%.4f", uiState.totalCostUsd)}",
-                            unit = "USD",
-                            accentColor = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.weight(1f),
-                        )
-                        MacroMetricTile(
-                            label = "Questo Mese",
-                            value = "$${String.format(Locale.US, "%.4f", uiState.monthCostUsd)}",
-                            unit = "USD",
-                            accentColor = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+        androidx.compose.animation.AnimatedContent(
+            targetState = when {
+                uiState.loading -> 0
+                summary == null -> 1
+                else -> 2
+            },
+            transitionSpec = { UgoMotion.stateCrossfade() },
+            label = "cost_management_state",
+        ) { stateIdx ->
+            if (stateIdx == 0) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
                 }
-
-                val allModels = summary.costByModel.keys.toList().sorted()
-                if (allModels.isNotEmpty()) {
-                    item(key = "model_filter") {
-                        UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            contentPadding = PaddingValues(14.dp),
-                        ) {
-                            UgoSectionHeader(title = "Filtra per modello")
-                            Spacer(modifier = Modifier.height(8.dp))
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                placeholder = { Text("Cerca modello…") },
-                                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                                trailingIcon = {
-                                    if (searchQuery.isNotEmpty()) {
-                                        IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Cancella")
-                                        }
-                                    }
-                                },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.fillMaxWidth(),
+            } else if (stateIdx == 1 || summary == null) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    EmptyStateMessage(
+                        icon = Icons.Default.Payments,
+                        title = "Nessun dato disponibile",
+                        message = "Le spese API appariranno qui dopo le prime analisi.",
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    item(key = "cost_summary") {
+                        Column(modifier = Modifier.fluidReveal(index = 0)) {
+                            UgoSectionHeader(
+                                title = "Riepilogo spese",
+                                subtitle = "${summary.transactionCount} transazioni registrate",
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-
-                            val filteredModels = if (searchQuery.isBlank()) {
-                                allModels
-                            } else {
-                                allModels.filter { modelId ->
-                                    val displayName = AiModelCatalog.ALL
-                                        .find { it.id == modelId }?.displayName ?: modelId
-                                    displayName.contains(searchQuery, ignoreCase = true) ||
-                                        modelId.contains(searchQuery, ignoreCase = true)
-                                }
-                            }
-
-                            LazyRow(
+                            Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
-                                if (searchQuery.isBlank()) {
-                                    item {
-                                        FilterChip(
-                                            selected = uiState.selectedModel == null,
-                                            onClick = { viewModel.selectModel(null) },
-                                            label = { Text("Tutti", maxLines = 1) },
-                                        )
+                                MacroMetricTile(
+                                    label = "Costo Totale",
+                                    value = "$${String.format(Locale.US, "%.4f", uiState.totalCostUsd)}",
+                                    unit = "USD",
+                                    accentColor = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MacroMetricTile(
+                                    label = "Questo Mese",
+                                    value = "$${String.format(Locale.US, "%.4f", uiState.monthCostUsd)}",
+                                    unit = "USD",
+                                    accentColor = MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    }
+
+                    val allModels = summary.costByModel.keys.toList().sorted()
+                    if (allModels.isNotEmpty()) {
+                        item(key = "model_filter") {
+                            UgoCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .animateItem()
+                                    .fluidReveal(index = 1),
+                                contentPadding = PaddingValues(14.dp),
+                            ) {
+                                UgoSectionHeader(title = "Filtra per modello")
+                                Spacer(modifier = Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = searchQuery,
+                                    onValueChange = { searchQuery = it },
+                                    placeholder = { Text("Cerca modello…") },
+                                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
+                                    trailingIcon = {
+                                        if (searchQuery.isNotEmpty()) {
+                                            IconButton(onClick = { searchQuery = "" }) {
+                                                Icon(Icons.Default.Close, contentDescription = "Cancella")
+                                            }
+                                        }
+                                    },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Spacer(modifier = Modifier.height(8.dp))
+
+                                val filteredModels = if (searchQuery.isBlank()) {
+                                    allModels
+                                } else {
+                                    allModels.filter { modelId ->
+                                        val displayName = AiModelCatalog.ALL
+                                            .find { it.id == modelId }?.displayName ?: modelId
+                                        displayName.contains(searchQuery, ignoreCase = true) ||
+                                            modelId.contains(searchQuery, ignoreCase = true)
                                     }
                                 }
-                                items(filteredModels) { modelId ->
-                                    val displayName = AiModelCatalog.ALL
-                                        .find { it.id == modelId }?.displayName ?: modelId
-                                    FilterChip(
-                                        selected = uiState.selectedModel == modelId,
-                                        onClick = { viewModel.selectModel(modelId) },
-                                        label = { Text(displayName, maxLines = 1) },
-                                    )
+
+                                LazyRow(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    if (searchQuery.isBlank()) {
+                                        item(key = "__all__") {
+                                            FilterChip(
+                                                selected = uiState.selectedModel == null,
+                                                onClick = { viewModel.selectModel(null) },
+                                                label = { Text("Tutti", maxLines = 1) },
+                                            )
+                                        }
+                                    }
+                                    items(filteredModels, key = { it }) { modelId ->
+                                        val displayName = AiModelCatalog.ALL
+                                            .find { it.id == modelId }?.displayName ?: modelId
+                                        FilterChip(
+                                            selected = uiState.selectedModel == modelId,
+                                            onClick = { viewModel.selectModel(modelId) },
+                                            label = { Text(displayName, maxLines = 1) },
+                                            modifier = Modifier.animateItem(),
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
-                }
 
-                if (uiState.selectedModel == null) {
-                    val modelsWithCost = summary.costByModel.values
-                        .filter { it.totalCost > 0 }
-                        .sortedByDescending { it.totalCost }
+                    if (uiState.selectedModel == null) {
+                        val modelsWithCost = summary.costByModel.values
+                            .filter { it.totalCost > 0 }
+                            .sortedByDescending { it.totalCost }
 
-                    if (modelsWithCost.isNotEmpty()) {
-                        item(key = "per_model_breakdown") {
-                            UgoCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(14.dp),
-                            ) {
-                                UgoSectionHeader(title = "Riepilogo per modello")
-                                Spacer(modifier = Modifier.height(8.dp))
-                                modelsWithCost.forEachIndexed { index, breakdown ->
-                                    val displayName = AiModelCatalog.ALL
-                                        .find { it.id == breakdown.modelId }?.displayName ?: breakdown.modelId
+                        if (modelsWithCost.isNotEmpty()) {
+                            item(key = "per_model_breakdown") {
+                                UgoCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem()
+                                        .fluidReveal(index = 2),
+                                    contentPadding = PaddingValues(14.dp),
+                                ) {
+                                    UgoSectionHeader(title = "Riepilogo per modello")
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    modelsWithCost.forEachIndexed { index, breakdown ->
+                                        val displayName = AiModelCatalog.ALL
+                                            .find { it.id == breakdown.modelId }?.displayName ?: breakdown.modelId
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                        ) {
+                                            Text(
+                                                displayName,
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                            )
+                                            Text(
+                                                "$${String.format(Locale.US, "%.4f", breakdown.totalCost)}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                fontWeight = FontWeight.Bold,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                        }
+                                        if (index < modelsWithCost.lastIndex) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val breakdown = summary.costByModel[uiState.selectedModel]
+                        if (breakdown != null) {
+                            item(key = "selected_model_breakdown") {
+                                val displayName = AiModelCatalog.ALL
+                                    .find { it.id == breakdown.modelId }?.displayName ?: breakdown.modelId
+                                UgoCard(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .animateItem(),
+                                    contentPadding = PaddingValues(14.dp),
+                                ) {
+                                    UgoSectionHeader(title = "Dettaglio $displayName")
+                                    Spacer(modifier = Modifier.height(8.dp))
                                     Row(
-                                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                                        modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(
-                                            displayName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                        )
+                                        Text("Costo totale modello", style = MaterialTheme.typography.bodyMedium)
                                         Text(
                                             "$${String.format(Locale.US, "%.4f", breakdown.totalCost)}",
-                                            style = MaterialTheme.typography.bodyMedium,
+                                            style = MaterialTheme.typography.titleMedium,
                                             fontWeight = FontWeight.Bold,
                                             color = MaterialTheme.colorScheme.primary,
                                         )
                                     }
-                                    if (index < modelsWithCost.lastIndex) {
-                                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    val breakdown = summary.costByModel[uiState.selectedModel]
-                    if (breakdown != null) {
-                        item(key = "selected_model_breakdown") {
-                            val displayName = AiModelCatalog.ALL
-                                .find { it.id == breakdown.modelId }?.displayName ?: breakdown.modelId
-                            UgoCard(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentPadding = PaddingValues(14.dp),
-                            ) {
-                                UgoSectionHeader(title = "Dettaglio $displayName")
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text("Costo totale modello", style = MaterialTheme.typography.bodyMedium)
-                                    Text(
-                                        "$${String.format(Locale.US, "%.4f", breakdown.totalCost)}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                if (breakdown.costByStage.isNotEmpty()) {
-                                    HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
-                                    breakdown.costByStage.forEach { (stage, cost) ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                stageDisplayName(stage),
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            )
-                                            Text(
-                                                "$${String.format(Locale.US, "%.4f", cost)}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
+                                    if (breakdown.costByStage.isNotEmpty()) {
+                                        HorizontalDivider(modifier = Modifier.padding(vertical = 10.dp))
+                                        breakdown.costByStage.forEach { (stage, cost) ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                            ) {
+                                                Text(
+                                                    stageDisplayName(stage),
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                                Text(
+                                                    "$${String.format(Locale.US, "%.4f", cost)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
                     }
-                }
 
-                val filteredTransactions = if (uiState.selectedModel == null) {
-                    summary.recentTransactions
-                } else {
-                    summary.recentTransactions.filter { it.modelId == uiState.selectedModel }
-                }
-
-                if (filteredTransactions.isNotEmpty()) {
-                    item(key = "tx_header") {
-                        UgoSectionHeader(
-                            title = "Transazioni recenti",
-                            subtitle = uiState.selectedModel,
-                        )
+                    val filteredTransactions = if (uiState.selectedModel == null) {
+                        summary.recentTransactions
+                    } else {
+                        summary.recentTransactions.filter { it.modelId == uiState.selectedModel }
                     }
-                    items(filteredTransactions, key = { it.id }) { transaction ->
-                        CostTransactionCard(transaction, dateFormat)
-                    }
-                }
 
-                if (summary.transactionCount > 0) {
-                    item(key = "clear_history_btn") {
-                        Button(
-                            onClick = { showClearConfirm = true },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = MaterialTheme.colorScheme.error,
-                                contentColor = MaterialTheme.colorScheme.onError,
-                            ),
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                        ) {
-                            Icon(Icons.Default.DeleteOutline, contentDescription = null)
-                            Spacer(modifier = Modifier.padding(horizontal = 4.dp))
-                            Text("Cancella storico costi")
+                    if (filteredTransactions.isNotEmpty()) {
+                        item(key = "tx_header") {
+                            UgoSectionHeader(
+                                title = "Transazioni recenti",
+                                subtitle = uiState.selectedModel,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
+                        items(filteredTransactions, key = { it.id }) { transaction ->
+                            Box(modifier = Modifier.animateItem()) {
+                                CostTransactionCard(transaction, dateFormat)
+                            }
+                        }
+                    }
+
+                    if (summary.transactionCount > 0) {
+                        item(key = "clear_history_btn") {
+                            Button(
+                                onClick = { showClearConfirm = true },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError,
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 6.dp)
+                                    .animateItem(),
+                            ) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = null)
+                                Spacer(modifier = Modifier.padding(horizontal = 4.dp))
+                                Text("Cancella storico costi")
+                            }
                         }
                     }
                 }

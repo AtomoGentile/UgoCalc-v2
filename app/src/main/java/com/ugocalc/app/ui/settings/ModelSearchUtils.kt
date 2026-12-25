@@ -189,33 +189,41 @@ internal fun BrandFilteredModelGrid(
             Spacer(modifier = Modifier.height(10.dp))
         }
 
-        if (filteredModels.isEmpty()) {
-            EmptyStateMessage(
-                icon = Icons.Default.Search,
-                title = "Nessun modello trovato",
-                message = "Prova a modificare la ricerca o il filtro per brand.",
-                actionLabel = "Mostra tutti",
-                onAction = {
-                    searchQuery = ""
-                    selectedBrand = null
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp),
-            )
-        } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 12.dp),
-                modifier = gridModifier.fillMaxWidth(),
-            ) {
-                items(filteredModels, key = { it.uid }, contentType = { "model_row" }) { model ->
-                    val isSelected = model.uid in selectedIds || model.id in selectedIds
-                    ModelGuidanceRow(
-                        model = model,
-                        isSelected = isSelected,
-                        onClick = { onToggleModel(model) },
-                    )
+        androidx.compose.animation.AnimatedContent(
+            targetState = filteredModels.isEmpty(),
+            transitionSpec = { com.ugocalc.app.ui.components.UgoMotion.stateCrossfade() },
+            modifier = gridModifier.fillMaxWidth(),
+            label = "brand_filtered_model_grid",
+        ) { isEmpty ->
+            if (isEmpty) {
+                EmptyStateMessage(
+                    icon = Icons.Default.Search,
+                    title = "Nessun modello trovato",
+                    message = "Prova a modificare la ricerca o il filtro per brand.",
+                    actionLabel = "Mostra tutti",
+                    onAction = {
+                        searchQuery = ""
+                        selectedBrand = null
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                )
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    items(filteredModels, key = { it.uid }, contentType = { "model_row" }) { model ->
+                        val isSelected = model.uid in selectedIds || model.id in selectedIds
+                        ModelGuidanceRow(
+                            model = model,
+                            isSelected = isSelected,
+                            onClick = { onToggleModel(model) },
+                            modifier = Modifier.animateItem(),
+                        )
+                    }
                 }
             }
         }

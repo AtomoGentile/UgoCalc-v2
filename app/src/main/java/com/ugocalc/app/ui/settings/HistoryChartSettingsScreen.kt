@@ -23,11 +23,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 
 /** Impostazioni > Grafico cronologia (§ richiesta utente): attiva/disattiva il grafico CHO/grassi per pasto. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -38,7 +38,7 @@ fun HistoryChartSettingsScreen(
 ) {
     val state by viewModel.state.collectAsState()
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = "Grafico cronologia",
         onBack = onBack,
     ) {
@@ -49,7 +49,9 @@ fun HistoryChartSettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 0),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 Row(
@@ -80,6 +82,7 @@ fun HistoryChartSettingsScreen(
                 title = "Grafico interattivo",
                 subtitle = "Colonne o linea per ogni analisi salvata, con CHO e grassi distinti per colore e intervallo selezionabile in Cronologia.",
                 tone = BannerTone.INFO,
+                modifier = Modifier.fluidReveal(index = 1),
             )
         }
     }

@@ -114,6 +114,7 @@ import com.ugocalc.app.domain.model.effectiveEffort
 import com.ugocalc.app.domain.model.effortLabel
 import com.ugocalc.app.domain.model.supportedEfforts
 import com.ugocalc.app.ui.components.AddComboFavoriteDialog
+import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.EditorialCanvasShell
@@ -129,11 +130,14 @@ import com.ugocalc.app.ui.components.ModelLogoBox
 import com.ugocalc.app.ui.components.ModelSheetPage
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.animatedPressScale
 import com.ugocalc.app.ui.components.buildHighlightedMatchText
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatCompactGrams
 import com.ugocalc.app.ui.components.formatMealDisplayTitle
 import com.ugocalc.app.ui.components.isDarkSurfaceTheme
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -276,8 +280,10 @@ fun HomeScreen(
             AnimatedContent(
                 targetState = isSearchActive,
                 transitionSpec = {
-                    (fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 4 }) togetherWith
-                        (fadeOut(tween(130)) + slideOutVertically(tween(130)) { -it / 4 })
+                    (fadeIn(tween(220, easing = UgoMotion.FluidDecelerate)) +
+                        slideInVertically(tween(240, easing = UgoMotion.FluidDecelerate)) { -it / 4 }) togetherWith
+                        (fadeOut(tween(140, easing = UgoMotion.FluidExit)) +
+                            slideOutVertically(tween(150, easing = UgoMotion.FluidExit)) { -it / 4 })
                 },
                 label = "home_topbar_mode",
             ) { searching ->
@@ -309,7 +315,7 @@ fun HomeScreen(
     ) {
         AnimatedContent(
             targetState = isSearchActive,
-            transitionSpec = { fadeIn(tween(180)) togetherWith fadeOut(tween(130)) },
+            transitionSpec = { UgoMotion.stateCrossfade() },
             label = "home_canvas_mode",
         ) { searching ->
             if (searching) {
@@ -345,6 +351,86 @@ fun HomeScreen(
                     ) {
                         if (shouldShowHomeBanner(uiState)) {
                             item(key = "status_banner") {
+                                Box(modifier = Modifier.animateItem().fluidReveal(index = 0)) {
+                                    HomeStatusBanner(
+                                        uiState = uiState,
+                                        onOpenApiSettings = onNavigateToApiSettings,
+                                        onOpenTables = onNavigateToTables,
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "today_summary") {
+                            Box(modifier = Modifier.animateItem().fluidReveal(index = 0)) {
+                                TodayNutritionCard(
+                                    mealsCount = uiState.todayMealsCount,
+                                    choG = uiState.todayChoG,
+                                    proteineG = uiState.todayProteineG,
+                                    grassiG = uiState.todayGrassiG,
+                                    glycemicLoad = uiState.todayGlycemicLoad,
+                                    onClick = onNavigateToHistory,
+                                )
+                            }
+                        }
+                        item(key = "primary_actions") {
+                            Box(modifier = Modifier.animateItem().fluidReveal(index = 1)) {
+                                HomePrimaryActionsBento(
+                                    uiState = uiState,
+                                    quickActionsExpanded = quickActionsExpanded,
+                                    onToggleQuickActions = {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        quickActionsExpanded = !quickActionsExpanded
+                                    },
+                                    onPromptNoteChange = viewModel::setPromptNote,
+                                    onManualClick = onLaunchManual,
+                                    onBarcodeClick = onLaunchBarcode,
+                                    onOpenModelPicker = { openSheetOrGuard(ModelSheetPage.MODEL) },
+                                    onOpenEffortPicker = { openSheetOrGuard(ModelSheetPage.EFFORT) },
+                                    onPhotoAiClick = onLaunchPhotoAi,
+                                )
+                            }
+                        }
+                    }
+
+                    LazyColumn(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight(),
+                        contentPadding = PaddingValues(top = 8.dp, bottom = navBarBottom + 100.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                    ) {
+                        if (uiState.favoritesEnabled) {
+                            item(key = "favorites_section") {
+                                Box(modifier = Modifier.animateItem().fluidReveal(index = 2)) {
+                                    FavoritesSection(
+                                        favorites = uiState.favorites,
+                                        onAddClick = { showAddFavoriteDialog = true },
+                                        onFavoriteClick = onFavoriteClick,
+                                    )
+                                }
+                            }
+                        }
+                        item(key = "recent_meals_section") {
+                            Box(modifier = Modifier.animateItem().fluidReveal(index = 3)) {
+                                RecentMealsSection(
+                                    recentMeals = uiState.recentMeals,
+                                    onSeeAllClick = onNavigateToHistory,
+                                    onMealClick = onOpenHistoryEntry,
+                                    onRepeatClick = onRepeatMealClick,
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = navBarBottom + 104.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    if (shouldShowHomeBanner(uiState)) {
+                        item(key = "status_banner") {
+                            Box(modifier = Modifier.animateItem().fluidReveal(index = 0)) {
                                 HomeStatusBanner(
                                     uiState = uiState,
                                     onOpenApiSettings = onNavigateToApiSettings,
@@ -352,7 +438,10 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        item(key = "today_summary") {
+                    }
+
+                    item(key = "today_summary") {
+                        Box(modifier = Modifier.animateItem().fluidReveal(index = 0)) {
                             TodayNutritionCard(
                                 mealsCount = uiState.todayMealsCount,
                                 choG = uiState.todayChoG,
@@ -362,7 +451,10 @@ fun HomeScreen(
                                 onClick = onNavigateToHistory,
                             )
                         }
-                        item(key = "primary_actions") {
+                    }
+
+                    item(key = "primary_actions") {
+                        Box(modifier = Modifier.animateItem().fluidReveal(index = 1)) {
                             HomePrimaryActionsBento(
                                 uiState = uiState,
                                 quickActionsExpanded = quickActionsExpanded,
@@ -380,15 +472,9 @@ fun HomeScreen(
                         }
                     }
 
-                    LazyColumn(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                        contentPadding = PaddingValues(top = 8.dp, bottom = navBarBottom + 100.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                    ) {
-                        if (uiState.favoritesEnabled) {
-                            item(key = "favorites_section") {
+                    if (uiState.favoritesEnabled) {
+                        item(key = "favorites_section") {
+                            Box(modifier = Modifier.animateItem().fluidReveal(index = 2)) {
                                 FavoritesSection(
                                     favorites = uiState.favorites,
                                     onAddClick = { showAddFavoriteDialog = true },
@@ -396,7 +482,10 @@ fun HomeScreen(
                                 )
                             }
                         }
-                        item(key = "recent_meals_section") {
+                    }
+
+                    item(key = "recent_meals_section") {
+                        Box(modifier = Modifier.animateItem().fluidReveal(index = 3)) {
                             RecentMealsSection(
                                 recentMeals = uiState.recentMeals,
                                 onSeeAllClick = onNavigateToHistory,
@@ -404,69 +493,6 @@ fun HomeScreen(
                                 onRepeatClick = onRepeatMealClick,
                             )
                         }
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = navBarBottom + 104.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    if (shouldShowHomeBanner(uiState)) {
-                        item(key = "status_banner") {
-                            HomeStatusBanner(
-                                uiState = uiState,
-                                onOpenApiSettings = onNavigateToApiSettings,
-                                onOpenTables = onNavigateToTables,
-                            )
-                        }
-                    }
-
-                    item(key = "today_summary") {
-                        TodayNutritionCard(
-                            mealsCount = uiState.todayMealsCount,
-                            choG = uiState.todayChoG,
-                            proteineG = uiState.todayProteineG,
-                            grassiG = uiState.todayGrassiG,
-                            glycemicLoad = uiState.todayGlycemicLoad,
-                            onClick = onNavigateToHistory,
-                        )
-                    }
-
-                    item(key = "primary_actions") {
-                        HomePrimaryActionsBento(
-                            uiState = uiState,
-                            quickActionsExpanded = quickActionsExpanded,
-                            onToggleQuickActions = {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                quickActionsExpanded = !quickActionsExpanded
-                            },
-                            onPromptNoteChange = viewModel::setPromptNote,
-                            onManualClick = onLaunchManual,
-                            onBarcodeClick = onLaunchBarcode,
-                            onOpenModelPicker = { openSheetOrGuard(ModelSheetPage.MODEL) },
-                            onOpenEffortPicker = { openSheetOrGuard(ModelSheetPage.EFFORT) },
-                            onPhotoAiClick = onLaunchPhotoAi,
-                        )
-                    }
-
-                    if (uiState.favoritesEnabled) {
-                        item(key = "favorites_section") {
-                            FavoritesSection(
-                                favorites = uiState.favorites,
-                                onAddClick = { showAddFavoriteDialog = true },
-                                onFavoriteClick = onFavoriteClick,
-                            )
-                        }
-                    }
-
-                    item(key = "recent_meals_section") {
-                        RecentMealsSection(
-                            recentMeals = uiState.recentMeals,
-                            onSeeAllClick = onNavigateToHistory,
-                            onMealClick = onOpenHistoryEntry,
-                            onRepeatClick = onRepeatMealClick,
-                        )
                     }
                 }
             }
@@ -671,24 +697,30 @@ private fun HomeEditorialTopBar(
                     ),
                     shadowElevation = if (isDark) 0.dp else 1.5.dp,
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (isRistorante) Icons.Rounded.Restaurant else Icons.Rounded.Home,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            text = if (isRistorante) "Ristorante" else "Casa",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                        )
+                    AnimatedContent(
+                        targetState = isRistorante,
+                        transitionSpec = { UgoMotion.verticalLabelSwap(upward = targetState) },
+                        label = "home_mode_pill_swap",
+                    ) { ristorante ->
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (ristorante) Icons.Rounded.Restaurant else Icons.Rounded.Home,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = if (ristorante) "Ristorante" else "Casa",
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
                 FloatingCircleIconButton(
@@ -756,12 +788,7 @@ private fun HomePrimaryActionsBento(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .animateContentSize(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-            ),
+            .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         // Hero CTA: Scansiona piatto (stile Cal AI)
@@ -775,7 +802,7 @@ private fun HomePrimaryActionsBento(
             shadowElevation = if (isDark) 0.dp else 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .animatedPressScale(scanInteraction, pressedScale = 0.975f),
+                .springPressScale(scanInteraction, pressedScale = 0.972f),
         ) {
             Row(
                 modifier = Modifier
@@ -819,12 +846,16 @@ private fun HomePrimaryActionsBento(
                     )
                 }
 
+                val pickerInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onOpenModelPicker,
+                    interactionSource = pickerInteraction,
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(36.dp),
+                    modifier = Modifier
+                        .size(36.dp)
+                        .springPressScale(pickerInteraction, pressedScale = 0.88f),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
@@ -867,14 +898,17 @@ private fun HomePrimaryActionsBento(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (realEffortLabel != null && uiState.hasAnyAiKey && uiState.isOnline) {
+                val effortInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onOpenEffortPicker,
+                    interactionSource = effortInteraction,
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(
                         width = 0.5.dp,
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.5f else 0.4f),
                     ),
+                    modifier = Modifier.springPressScale(effortInteraction, pressedScale = 0.94f),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -908,22 +942,40 @@ private fun HomePrimaryActionsBento(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            Surface(
-                onClick = onToggleQuickActions,
-                shape = RoundedCornerShape(50),
-                color = if (hasNote || showNoteField) {
+            val noteActive = hasNote || showNoteField
+            val noteBg by animateColorAsState(
+                targetValue = if (noteActive) {
                     MaterialTheme.colorScheme.primaryContainer
                 } else {
                     MaterialTheme.colorScheme.surfaceContainerLowest
                 },
+                animationSpec = UgoMotion.colorTween(180),
+                label = "note_pill_bg",
+            )
+            val noteFg by animateColorAsState(
+                targetValue = if (noteActive) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                animationSpec = UgoMotion.colorTween(180),
+                label = "note_pill_fg",
+            )
+            val noteInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onToggleQuickActions,
+                interactionSource = noteInteraction,
+                shape = RoundedCornerShape(50),
+                color = noteBg,
                 border = BorderStroke(
                     width = 0.5.dp,
-                    color = if (hasNote || showNoteField) {
+                    color = if (noteActive) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                     } else {
                         MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.5f else 0.4f)
                     },
                 ),
+                modifier = Modifier.springPressScale(noteInteraction, pressedScale = 0.94f),
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
@@ -933,22 +985,14 @@ private fun HomePrimaryActionsBento(
                     Icon(
                         imageVector = Icons.Rounded.AutoAwesome,
                         contentDescription = null,
-                        tint = if (hasNote || showNoteField) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        tint = noteFg,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
                         text = if (hasNote) "Nota AI ✓" else "Aggiungi nota",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Medium,
-                        color = if (hasNote || showNoteField) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
+                        color = noteFg,
                         maxLines = 1,
                     )
                 }
@@ -957,8 +1001,8 @@ private fun HomePrimaryActionsBento(
 
         AnimatedVisibility(
             visible = showNoteField,
-            enter = fadeIn(tween(140)) + expandVertically(spring(dampingRatio = Spring.DampingRatioNoBouncy)),
-            exit = fadeOut(tween(110)) + shrinkVertically(tween(130)),
+            enter = UgoMotion.expandEnter(),
+            exit = UgoMotion.expandExit(),
         ) {
             UgoCard(
                 modifier = Modifier.fillMaxWidth(),
@@ -1262,12 +1306,13 @@ private fun TodayNutritionCard(
                     verticalAlignment = Alignment.Bottom,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Text(
-                        text = formatCompactGrams(choG).removeSuffix("g"),
-                        style = MaterialTheme.typography.displayMedium.copy(fontFeatureSettings = "tnum"),
+                    val choDecimals = if (choG >= 100.0 || kotlin.math.abs(choG - kotlin.math.round(choG)) < 0.05) 0 else 1
+                    AnimatedMetricValue(
+                        targetValue = choG.toFloat(),
+                        decimals = choDecimals,
+                        style = MaterialTheme.typography.displayMedium,
                         fontWeight = FontWeight.ExtraBold,
                         color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
                     )
                     Text(
                         text = "g",

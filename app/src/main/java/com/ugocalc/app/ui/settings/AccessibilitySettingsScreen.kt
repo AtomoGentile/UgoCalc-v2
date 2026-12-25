@@ -1,8 +1,10 @@
 package com.ugocalc.app.ui.settings
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,7 +23,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Brightness4
 import androidx.compose.material.icons.filled.FormatSize
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.Button
@@ -31,11 +32,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -56,13 +55,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.data.local.prefs.AppTheme
-import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.ColorPickerDialog
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.UgoSegmentedControl
+import com.ugocalc.app.ui.components.fluidReveal
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.AppFontFamily
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import com.ugocalc.app.ui.theme.defaultThemeColors
@@ -115,7 +116,10 @@ fun AccessibilitySettingsScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // Anteprima dal vivo
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fluidReveal(index = 0),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 UgoSectionHeader(title = "Anteprima dal vivo")
                 ThemeLivePreviewCard(
                     backgroundColor = previewBg,
@@ -129,45 +133,25 @@ fun AccessibilitySettingsScreen(
             }
 
             // Tema
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fluidReveal(index = 1),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 UgoSectionHeader(title = "Tema")
-                UgoCard(modifier = Modifier.fillMaxWidth()) {
-                    AppTheme.entries.forEachIndexed { index, theme ->
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { viewModel.setTheme(theme) }
-                                .padding(horizontal = 12.dp, vertical = 6.dp),
-                        ) {
-                            RadioButton(
-                                selected = state.userSettings.theme == theme,
-                                onClick = { viewModel.setTheme(theme) },
-                            )
-                            Icon(
-                                imageVector = Icons.Filled.Brightness4,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp).padding(end = 2.dp),
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = theme.label(),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                        }
-                        if (index < AppTheme.entries.lastIndex) {
-                            HorizontalDivider(
-                                modifier = Modifier.padding(horizontal = 16.dp),
-                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
-                            )
-                        }
-                    }
-                }
+                UgoSegmentedControl(
+                    options = AppTheme.entries,
+                    selectedOption = state.userSettings.theme,
+                    onSelect = viewModel::setTheme,
+                    labelFor = { it.label() },
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
 
             // Dimensione testo e carattere
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.fluidReveal(index = 2),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 UgoSectionHeader(title = "Testo e carattere")
                 UgoCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -403,9 +387,14 @@ private fun ThemeLivePreviewCard(
     fontFamily: FontFamily?,
     themeLabel: String,
 ) {
+    val animBg by animateColorAsState(backgroundColor, UgoMotion.colorTween(280), label = "preview_bg")
+    val animPrimary by animateColorAsState(primaryColor, UgoMotion.colorTween(280), label = "preview_primary")
+    val animSecondary by animateColorAsState(secondaryColor, UgoMotion.colorTween(280), label = "preview_secondary")
+    val animText by animateColorAsState(textColor, UgoMotion.colorTween(280), label = "preview_text")
+
     UgoCard(
         modifier = Modifier.fillMaxWidth(),
-        containerColor = backgroundColor,
+        containerColor = animBg,
         contentPadding = PaddingValues(16.dp),
     ) {
         Row(
@@ -420,7 +409,7 @@ private fun ThemeLivePreviewCard(
                 Icon(
                     imageVector = Icons.Filled.Palette,
                     contentDescription = null,
-                    tint = primaryColor,
+                    tint = animPrimary,
                     modifier = Modifier.size(20.dp),
                 )
                 Text(
@@ -428,17 +417,17 @@ private fun ThemeLivePreviewCard(
                     fontSize = (16f * textScale).sp,
                     fontFamily = fontFamily,
                     fontWeight = FontWeight.Bold,
-                    color = textColor,
+                    color = animText,
                 )
             }
             Surface(
                 shape = RoundedCornerShape(50),
-                color = primaryColor.copy(alpha = 0.16f),
+                color = animPrimary.copy(alpha = 0.16f),
             ) {
                 Text(
                     text = themeLabel,
                     style = MaterialTheme.typography.labelSmall,
-                    color = primaryColor,
+                    color = animPrimary,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
                 )
@@ -449,7 +438,7 @@ private fun ThemeLivePreviewCard(
             text = "Anteprima testo al ${(textScale * 100).toInt()}%",
             fontSize = (13f * textScale).sp,
             fontFamily = fontFamily,
-            color = textColor.copy(alpha = 0.78f),
+            color = animText.copy(alpha = 0.78f),
         )
         Spacer(modifier = Modifier.height(10.dp))
         Row(
@@ -473,8 +462,8 @@ private fun ThemeLivePreviewCard(
                 onClick = {},
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = secondaryColor,
-                    contentColor = if (secondaryColor.luminance() > 0.45f) Color(0xFF18181B) else Color.White,
+                    containerColor = animSecondary,
+                    contentColor = if (animSecondary.luminance() > 0.45f) Color(0xFF18181B) else Color.White,
                 ),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             ) {
@@ -499,11 +488,14 @@ private fun ColorSlotRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interaction = remember { MutableInteractionSource() }
+    val animSwatch by animateColorAsState(color, UgoMotion.colorTween(240), label = "swatch_$label")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick)
+            .springPressScale(interaction, pressedScale = 0.98f)
+            .clickable(interactionSource = interaction, indication = null, onClick = onClick)
             .padding(vertical = 10.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -522,7 +514,7 @@ private fun ColorSlotRow(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(color)
+                .background(animSwatch)
                 .border(1.5.dp, MaterialTheme.colorScheme.outline, CircleShape),
         )
     }

@@ -30,13 +30,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.data.repository.EngineStats
+import com.ugocalc.app.ui.components.AnimatedMacroMetricTile
 import com.ugocalc.app.ui.components.BackIconButton
 import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EmptyStateMessage
-import com.ugocalc.app.ui.components.MacroMetricTile
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import java.util.Locale
@@ -80,12 +81,15 @@ fun BenchmarkDashboardScreen(
                         "V2 non ancora migliore o dati insufficienti (${uiState.mealCount}/${uiState.recommendedMinMeals}–${uiState.recommendedMaxMeals} pasti)."
                     },
                     tone = if (uiState.v2Promoted) BannerTone.SUCCESS else BannerTone.INFO,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
             item(key = "summary_card") {
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 1),
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     Text(
@@ -122,10 +126,22 @@ fun BenchmarkDashboardScreen(
                 }
             } else {
                 item(key = "v1_stats") {
-                    EngineStatsCard("Motore attuale (V1)", uiState.v1)
+                    EngineStatsCard(
+                        titolo = "Motore attuale (V1)",
+                        stats = uiState.v1,
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = 2),
+                    )
                 }
                 item(key = "v2_stats") {
-                    EngineStatsCard("Motore nuovo (V2)", uiState.v2)
+                    EngineStatsCard(
+                        titolo = "Motore nuovo (V2)",
+                        stats = uiState.v2,
+                        modifier = Modifier
+                            .animateItem()
+                            .fluidReveal(index = 3),
+                    )
                 }
             }
         }
@@ -133,9 +149,13 @@ fun BenchmarkDashboardScreen(
 }
 
 @Composable
-private fun EngineStatsCard(titolo: String, stats: EngineStats) {
+private fun EngineStatsCard(
+    titolo: String,
+    stats: EngineStats,
+    modifier: Modifier = Modifier,
+) {
     UgoCard(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         contentPadding = PaddingValues(16.dp),
     ) {
         UgoSectionHeader(
@@ -147,23 +167,26 @@ private fun EngineStatsCard(titolo: String, stats: EngineStats) {
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            MacroMetricTile(
+            AnimatedMacroMetricTile(
                 label = "MAE peso",
-                value = formatGramsValue(stats.weightMaeG),
+                targetValue = (stats.weightMaeG ?: 0.0).toFloat(),
+                decimals = 1,
                 unit = "g",
                 accentColor = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.weight(1f),
             )
-            MacroMetricTile(
+            AnimatedMacroMetricTile(
                 label = "CHO ≤ 10%",
-                value = formatPercentValue(stats.choWithin10gPercent),
+                targetValue = (stats.choWithin10gPercent ?: 0.0).toFloat(),
+                decimals = 0,
                 unit = "%",
                 accentColor = UgoSemanticColors.cho,
                 modifier = Modifier.weight(1f),
             )
-            MacroMetricTile(
+            AnimatedMacroMetricTile(
                 label = "CHO ≤ 20%",
-                value = formatPercentValue(stats.choWithin20gPercent),
+                targetValue = (stats.choWithin20gPercent ?: 0.0).toFloat(),
+                decimals = 0,
                 unit = "%",
                 accentColor = UgoSemanticColors.fat,
                 modifier = Modifier.weight(1f),
@@ -171,6 +194,3 @@ private fun EngineStatsCard(titolo: String, stats: EngineStats) {
         }
     }
 }
-
-private fun formatGramsValue(value: Double?) = String.format(Locale.ITALIAN, "%.1f", value ?: 0.0)
-private fun formatPercentValue(value: Double?) = String.format(Locale.ITALIAN, "%.0f", value ?: 0.0)

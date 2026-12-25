@@ -3,6 +3,7 @@ package com.ugocalc.app.ui.settings
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,10 +31,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,14 +47,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.data.backup.BackupSummary
 import com.ugocalc.app.data.backup.ImportValidation
-import com.ugocalc.app.ui.components.BackIconButton
-import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.fluidReveal
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -130,10 +129,13 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                 title = "Backup locale completo",
                 subtitle = "Esporta cronologia, database alimenti, calibrazioni, BIAS e preferiti in un file JSON. Le chiavi API restano sempre escluse.",
                 tone = BannerTone.INFO,
+                modifier = Modifier.fluidReveal(index = 0),
             )
 
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 1),
                 contentPadding = PaddingValues(16.dp),
             ) {
                 UgoSectionHeader(title = "Esporta o importa")
@@ -162,7 +164,9 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
             }
 
             UgoCard(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fluidReveal(index = 2),
                 borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.35f),
                 contentPadding = PaddingValues(16.dp),
             ) {
@@ -210,7 +214,11 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                 }
             }
 
-            if (busy) {
+            AnimatedVisibility(
+                visible = busy,
+                enter = UgoMotion.expandEnter(),
+                exit = UgoMotion.expandExit(),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(top = 4.dp),
@@ -220,13 +228,19 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
                 }
             }
 
-            statusMessage?.let { (message, tone) ->
-                StatusBanner(
-                    icon = if (tone == BannerTone.ERROR) Icons.Default.Warning else Icons.Default.Info,
-                    title = if (tone == BannerTone.SUCCESS) "Operazione completata" else "Avviso",
-                    subtitle = message,
-                    tone = tone,
-                )
+            AnimatedVisibility(
+                visible = statusMessage != null,
+                enter = UgoMotion.expandEnter(),
+                exit = UgoMotion.expandExit(),
+            ) {
+                statusMessage?.let { (message, tone) ->
+                    StatusBanner(
+                        icon = if (tone == BannerTone.ERROR) Icons.Default.Warning else Icons.Default.Info,
+                        title = if (tone == BannerTone.SUCCESS) "Operazione completata" else "Avviso",
+                        subtitle = message,
+                        tone = tone,
+                    )
+                }
             }
         }
     }

@@ -2,6 +2,8 @@ package com.ugocalc.app.ui.settings
 
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -67,7 +69,9 @@ import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidReveal
 import kotlin.math.roundToInt
 
 /**
@@ -119,7 +123,10 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
         ) {
             item(key = "header_info") {
                 UgoCard(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .fluidReveal(index = 0)
+                        .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
                     contentPadding = PaddingValues(14.dp),
                 ) {
                     StatusBanner(
@@ -206,6 +213,11 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                         when (matchingDownload) {
                                             is ApkDownloadState.Downloading -> {
                                                 val progress = matchingDownload.progress
+                                                val animatedProgress by animateFloatAsState(
+                                                    targetValue = progress ?: 0f,
+                                                    animationSpec = UgoMotion.fluidTween(220),
+                                                    label = "changelog_apk_progress",
+                                                )
                                                 val pct = progress?.let { "${(it * 100f).roundToInt()}%" } ?: "…"
                                                 val transferred = if (matchingDownload.totalBytes > 0L) {
                                                     "${ApkUpdateDownloader.formatMegabytes(matchingDownload.bytesRead)} / ${ApkUpdateDownloader.formatMegabytes(matchingDownload.totalBytes)}"
@@ -231,7 +243,7 @@ fun ChangelogScreen(onBack: () -> Unit, viewModel: ChangelogViewModel = hiltView
                                                     }
                                                     if (progress != null) {
                                                         LinearProgressIndicator(
-                                                            progress = { progress },
+                                                            progress = { animatedProgress },
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
                                                                 .height(6.dp)

@@ -1,5 +1,10 @@
 package com.ugocalc.app.ui.settings.tables
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,16 +27,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -41,10 +43,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.ugocalc.app.ui.components.BackIconButton
+import com.ugocalc.app.ui.components.EditorialDetailScaffold
+import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.LoadingOverlay
 import com.ugocalc.app.ui.components.UgoCard
-import com.ugocalc.app.ui.components.ugoTopAppBarColors
+import com.ugocalc.app.ui.components.UgoMotion
 
 /**
  * Editor "tipo Excel" della tabella normalizzata (requisito utente): griglia di celle modificabili
@@ -59,12 +62,16 @@ fun TableEditorScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    com.ugocalc.app.ui.components.EditorialDetailScaffold(
+    EditorialDetailScaffold(
         title = uiState.tableDisplayName.ifBlank { "Editor tabella" },
         onBack = onBack,
         trailing = {
-            if (uiState.isDirty) {
-                com.ugocalc.app.ui.components.FloatingCircleIconButton(
+            AnimatedVisibility(
+                visible = uiState.isDirty,
+                enter = fadeIn(UgoMotion.fluidTween(180)) + scaleIn(initialScale = 0.78f, animationSpec = UgoMotion.bouncySpring()),
+                exit = fadeOut(UgoMotion.exitTween(140)) + scaleOut(targetScale = 0.78f, animationSpec = UgoMotion.exitTween(140)),
+            ) {
+                FloatingCircleIconButton(
                     icon = Icons.Default.Save,
                     contentDescription = "Salva tabella",
                     onClick = { viewModel.save() },
@@ -120,6 +127,7 @@ fun TableEditorScreen(
                                         onGrassiChange = { viewModel.updateGrassi(row.localKey, it) },
                                         onGiChange = { viewModel.updateIndiceGlicemico(row.localKey, it) },
                                         onDelete = { viewModel.deleteRow(row.localKey) },
+                                        modifier = Modifier.animateItem(),
                                     )
                                 }
                             }
@@ -165,12 +173,13 @@ private fun EditableTableRow(
     onGrassiChange: (String) -> Unit,
     onGiChange: (String) -> Unit,
     onDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val parsedGi = row.indiceGlicemico.trim().toIntOrNull()
     val giError = row.indiceGlicemico.isNotBlank() && (parsedGi == null || parsedGi !in 0..100)
 
     Row(
-        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        modifier = modifier.padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {

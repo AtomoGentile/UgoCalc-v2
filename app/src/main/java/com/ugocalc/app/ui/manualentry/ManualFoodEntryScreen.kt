@@ -1,5 +1,7 @@
 package com.ugocalc.app.ui.manualentry
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -59,6 +61,7 @@ import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import java.util.Locale
 
@@ -77,9 +80,17 @@ fun ManualFoodEntryScreen(
 ) {
     val uiState by viewModel.uiState.collectAsState()
 
-    when (uiState.step) {
-        ManualEntryStep.SELECT -> SelectStep(uiState = uiState, viewModel = viewModel, onBack = onBack)
-        ManualEntryStep.QUANTITY -> QuantityStep(uiState = uiState, viewModel = viewModel, onBack = onBack, onProceed = onProceed)
+    AnimatedContent(
+        targetState = uiState.step,
+        transitionSpec = {
+            UgoMotion.directionalSlide(forward = targetState == ManualEntryStep.QUANTITY)
+        },
+        label = "manual_entry_step",
+    ) { step ->
+        when (step) {
+            ManualEntryStep.SELECT -> SelectStep(uiState = uiState, viewModel = viewModel, onBack = onBack)
+            ManualEntryStep.QUANTITY -> QuantityStep(uiState = uiState, viewModel = viewModel, onBack = onBack, onProceed = onProceed)
+        }
     }
 }
 
@@ -130,21 +141,33 @@ private fun StepBadge(
     isDone: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = when {
-        isActive -> MaterialTheme.colorScheme.primaryContainer
-        isDone -> UgoSemanticColors.successContainer.copy(alpha = 0.7f)
-        else -> MaterialTheme.colorScheme.surfaceContainerLow
-    }
-    val contentColor = when {
-        isActive -> MaterialTheme.colorScheme.onPrimaryContainer
-        isDone -> UgoSemanticColors.onSuccessContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    val borderColor = when {
-        isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        isDone -> UgoSemanticColors.success.copy(alpha = 0.4f)
-        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-    }
+    val containerColor by animateColorAsState(
+        targetValue = when {
+            isActive -> MaterialTheme.colorScheme.primaryContainer
+            isDone -> UgoSemanticColors.successContainer.copy(alpha = 0.7f)
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "step_bg_$number",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = when {
+            isActive -> MaterialTheme.colorScheme.onPrimaryContainer
+            isDone -> UgoSemanticColors.onSuccessContainer
+            else -> MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "step_fg_$number",
+    )
+    val borderColor by animateColorAsState(
+        targetValue = when {
+            isActive -> MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            isDone -> UgoSemanticColors.success.copy(alpha = 0.4f)
+            else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        },
+        animationSpec = UgoMotion.colorTween(220),
+        label = "step_border_$number",
+    )
 
     Surface(
         modifier = modifier,
@@ -163,20 +186,26 @@ private fun StepBadge(
                 color = if (isActive || isDone) contentColor.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    if (isDone) {
-                        Icon(
-                            imageVector = Icons.Filled.Check,
-                            contentDescription = null,
-                            tint = contentColor,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    } else {
-                        Text(
-                            text = number.toString(),
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = contentColor,
-                        )
+                    AnimatedContent(
+                        targetState = isDone,
+                        transitionSpec = { UgoMotion.stateCrossfade() },
+                        label = "step_icon_$number",
+                    ) { done ->
+                        if (done) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = contentColor,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        } else {
+                            Text(
+                                text = number.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = contentColor,
+                            )
+                        }
                     }
                 }
             }
@@ -435,10 +464,15 @@ private fun QuantityStep(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    itemsIndexed(uiState.rows) { index, row ->
+                    itemsIndexed(
+                        items = uiState.rows,
+                        key = { idx, row -> row.entryId ?: "${row.entry.nome}_$idx" },
+                    ) { index, row ->
                         val gramsValid = row.gramsOrNull != null
                         UgoCard(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .animateItem(),
                             borderColor = if (!gramsValid) {
                                 MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
                             } else {
