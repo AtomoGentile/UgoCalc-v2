@@ -43,7 +43,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +69,8 @@ import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoModalDialog
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
@@ -139,10 +140,8 @@ fun AccountSettingsScreen(
 
     // Dialog di approvazione: l'owner conferma con biometria prima di approvare
     if (showApprovalDialog) {
-        AlertDialog(
+        UgoModalDialog(
             onDismissRequest = { /* non chiudibile cliccando fuori */ },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Text(
                     text = "Richiesta di accesso",
@@ -193,7 +192,7 @@ fun AccountSettingsScreen(
                             viewModel.approveRequest(true)
                         }
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Text("Approva")
                 }
@@ -225,9 +224,8 @@ fun AccountSettingsScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
+        UgoModalDialog(
             onDismissRequest = { showDeleteDialog = false; viewModel.setDeletePassword("") },
-            shape = RoundedCornerShape(24.dp),
             title = { Text("Elimina account", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -256,7 +254,7 @@ fun AccountSettingsScreen(
                     },
                     enabled = uiState.deletePassword.isNotBlank(),
                     colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) { Text("Elimina definitivamente") }
             },
             dismissButton = {
@@ -592,7 +590,7 @@ fun AccountSettingsScreen(
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.weight(1f),
                     )
-                    Switch(
+                    UgoSwitch(
                         checked = uiState.globalBiasEnabled,
                         onCheckedChange = viewModel::setGlobalBiasEnabled,
                     )

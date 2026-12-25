@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.7",
+            categories = listOf("Animazioni iOS/OriginOS", "Switch & Dialoghi", "Fix Modelli"),
+            highlights = listOf(
+                "Transizioni di navigazione completamente ridisegnate in stile iOS / ColorOS / OriginOS: push e pop edge-to-edge solidi con parallasse di profondità (scale 0.92 + dim morbido), fogli modali pieni dal basso per Fotocamera/Barcode/Account e glide direzionale simmetrico tra tutti i tab.",
+                "Nuovo UgoSwitch liquido stile iOS/Aquamorphic (cursore con molla GPU, stretch orizzontale durante la corsa e feedback aptico) e nuovo UgoModalDialog elastico al posto di tutti gli switch e i dialoghi standard Android dell'app.",
+                "Risolto il selettore \"Modelli per Analizza\": ora si apre in un foglio a tutta larghezza con contatore animato, nomi completi mai tagliati, badge nella riga secondaria e cerchietti di selezione sempre ben visibili.",
+                "Risposta tattile più viva su tutta l'interfaccia: pillola bottom bar e controlli segmentati più elastici, cascata fluidReveal visibile all'ingresso di ogni schermata e barre macro della Home con riempimento sfalsato.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.6",
             categories = listOf("Animazioni Fluide", "Zero Lag", "UI & Grafici"),
             highlights = listOf(

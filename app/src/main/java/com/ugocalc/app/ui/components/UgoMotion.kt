@@ -27,23 +27,36 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,13 +66,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +83,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -76,11 +94,17 @@ import kotlin.math.abs
  * di iOS, ColorOS (Aquamorphic Engine) e OriginOS (Atomic Motion):
  * - tutte le micro-interazioni lavorano in `graphicsLayer` (zero relayout, 60-120fps fluidi);
  * - molle fisicamente smorzate e interrompibili senza scatti né rimbalzi eccessivi;
- * - transizioni coerenti per navigazione, pannelli, dialoghi, segmenti e liste.
+ * - transizioni coerenti per navigazione, pannelli, dialoghi, switch, segmenti e liste.
  */
 object UgoMotion {
 
-    /** Decelerazione rapida con coda vellutata (stile iOS / OriginOS). */
+    /**
+     * Decelerazione ultra-vellutata con coda lunghissima per push/pop e fogli modali
+     * (stile iOS UINavigationController / OriginOS Atomic Motion).
+     */
+    val iOSNavCurve = CubicBezierEasing(0.16f, 1f, 0.30f, 1f)
+
+    /** Decelerazione rapida con coda morbida (stile iOS / ColorOS). */
     val FluidDecelerate = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
 
     /** Curva enfatizzata standard per transizioni simmetriche (stile ColorOS / M3). */
@@ -91,45 +115,45 @@ object UgoMotion {
 
     /** Molla scattante per micro-interazioni (tap, chip, icone, switch). */
     fun <T> snappySpring(visibilityThreshold: T? = null): SpringSpec<T> = spring(
-        dampingRatio = 0.82f,
-        stiffness = 620f,
+        dampingRatio = 0.78f,
+        stiffness = 580f,
         visibilityThreshold = visibilityThreshold,
     )
 
-    /** Molla fluida quasi-critica per pannelli, card, pillole e selettori. */
+    /** Molla fluida organica per pannelli, card, pillole e selettori. */
     fun <T> fluidSpring(visibilityThreshold: T? = null): SpringSpec<T> = spring(
-        dampingRatio = 0.88f,
-        stiffness = 380f,
+        dampingRatio = 0.82f,
+        stiffness = 340f,
         visibilityThreshold = visibilityThreshold,
     )
 
-    /** Molla leggermente elastica per badge, stelle preferiti, indicatori attivi. */
+    /** Molla elastica espressiva per badge, stelle preferiti, indicatori attivi e conferme. */
     fun <T> bouncySpring(visibilityThreshold: T? = null): SpringSpec<T> = spring(
-        dampingRatio = 0.66f,
-        stiffness = 460f,
+        dampingRatio = 0.60f,
+        stiffness = 420f,
         visibilityThreshold = visibilityThreshold,
     )
 
     /** Molla morbida per contatori, anelli, grafici e modali. */
     fun <T> gentleSpring(visibilityThreshold: T? = null): SpringSpec<T> = spring(
-        dampingRatio = 0.92f,
-        stiffness = 240f,
+        dampingRatio = 0.88f,
+        stiffness = 220f,
         visibilityThreshold = visibilityThreshold,
     )
 
     /** Spec per espansione/compressione di dimensioni senza rimbalzo. */
     fun sizeSpring(): SpringSpec<IntSize> = spring(
         dampingRatio = Spring.DampingRatioNoBouncy,
-        stiffness = 380f,
+        stiffness = 340f,
     )
 
     /** Spec per offset fluidi. */
     fun offsetSpring(): SpringSpec<IntOffset> = spring(
-        dampingRatio = 0.88f,
-        stiffness = 380f,
+        dampingRatio = 0.82f,
+        stiffness = 340f,
     )
 
-    fun <T> fluidTween(durationMillis: Int = 280): TweenSpec<T> = tween(
+    fun <T> fluidTween(durationMillis: Int = 300): TweenSpec<T> = tween(
         durationMillis = durationMillis,
         easing = FluidDecelerate,
     )
@@ -139,7 +163,7 @@ object UgoMotion {
         easing = FluidExit,
     )
 
-    fun <T> colorTween(durationMillis: Int = 200): TweenSpec<T> = tween(
+    fun <T> colorTween(durationMillis: Int = 220): TweenSpec<T> = tween(
         durationMillis = durationMillis,
         easing = FluidDecelerate,
     )
@@ -149,35 +173,35 @@ object UgoMotion {
     fun expandEnter(): EnterTransition =
         expandVertically(
             animationSpec = spring(
-                dampingRatio = 0.90f,
-                stiffness = 380f,
+                dampingRatio = 0.80f,
+                stiffness = 290f,
             ),
             expandFrom = Alignment.Top,
         ) + fadeIn(
-            animationSpec = tween(durationMillis = 220, easing = FluidDecelerate),
+            animationSpec = tween(durationMillis = 240, easing = FluidDecelerate),
         )
 
     fun expandExit(): ExitTransition =
         shrinkVertically(
-            animationSpec = tween(durationMillis = 190, easing = FluidStandard),
+            animationSpec = tween(durationMillis = 220, easing = FluidStandard),
             shrinkTowards = Alignment.Top,
         ) + fadeOut(
-            animationSpec = tween(durationMillis = 140, easing = FastOutLinearInEasing),
+            animationSpec = tween(durationMillis = 160, easing = FastOutLinearInEasing),
         )
 
-    /** Transizione verticale morbida per overlay, barra ricerca o banner inline. */
+    /** Transizione elastica per overlay, barra ricerca o banner inline. */
     fun popEnter(): EnterTransition =
-        fadeIn(tween(220, easing = FluidDecelerate)) +
+        fadeIn(tween(240, easing = FluidDecelerate)) +
             scaleIn(
-                initialScale = 0.94f,
-                animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f),
+                initialScale = 0.90f,
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = 360f),
             )
 
     fun popExit(): ExitTransition =
-        fadeOut(tween(150, easing = FluidExit)) +
+        fadeOut(tween(170, easing = FluidExit)) +
             scaleOut(
-                targetScale = 0.95f,
-                animationSpec = tween(150, easing = FluidExit),
+                targetScale = 0.92f,
+                animationSpec = tween(170, easing = FluidExit),
             )
 
     /** Transizione orizzontale direzionale per step (es. ManualEntry, BottomSheet pages). */
@@ -185,30 +209,36 @@ object UgoMotion {
         val dir = if (forward) 1 else -1
         return (
             slideInHorizontally(
-                animationSpec = tween(300, easing = FluidDecelerate),
-                initialOffsetX = { (it * 0.24f * dir).toInt() },
-            ) + fadeIn(tween(220, easing = FluidDecelerate))
+                animationSpec = tween(360, easing = iOSNavCurve),
+                initialOffsetX = { (it * 0.45f * dir).toInt() },
+            ) + scaleIn(
+                initialScale = 0.97f,
+                animationSpec = tween(340, easing = iOSNavCurve),
+            ) + fadeIn(tween(240, easing = FluidDecelerate))
             ) togetherWith (
             slideOutHorizontally(
-                animationSpec = tween(220, easing = FluidStandard),
-                targetOffsetX = { (-it * 0.14f * dir).toInt() },
-            ) + fadeOut(tween(150, easing = FluidExit))
+                animationSpec = tween(280, easing = FluidStandard),
+                targetOffsetX = { (-it * 0.25f * dir).toInt() },
+            ) + scaleOut(
+                targetScale = 0.97f,
+                animationSpec = tween(260, easing = FluidStandard),
+            ) + fadeOut(tween(170, easing = FluidExit))
             )
     }
 
-    /** Crossfade fluido con leggero lift per cambi di stato schermo (es. Barcode, Search). */
+    /** Crossfade fluido con respiro di scala per cambi di stato schermo (es. Barcode, Search). */
     fun stateCrossfade(): ContentTransform =
         (
-            fadeIn(tween(230, easing = FluidDecelerate)) +
+            fadeIn(tween(260, easing = FluidDecelerate)) +
                 scaleIn(
-                    initialScale = 0.985f,
-                    animationSpec = tween(240, easing = FluidDecelerate),
+                    initialScale = 0.965f,
+                    animationSpec = tween(280, easing = iOSNavCurve),
                 )
             ) togetherWith (
-            fadeOut(tween(150, easing = FluidExit)) +
+            fadeOut(tween(170, easing = FluidExit)) +
                 scaleOut(
-                    targetScale = 0.99f,
-                    animationSpec = tween(150, easing = FluidExit),
+                    targetScale = 0.98f,
+                    animationSpec = tween(170, easing = FluidExit),
                 )
             )
 
@@ -216,41 +246,41 @@ object UgoMotion {
     fun verticalLabelSwap(upward: Boolean = true): ContentTransform {
         val dir = if (upward) 1 else -1
         return (
-            fadeIn(tween(190, easing = FluidDecelerate)) +
-                slideInVertically(tween(210, easing = FluidDecelerate)) { (it * 0.35f * dir).toInt() }
+            fadeIn(tween(220, easing = FluidDecelerate)) +
+                slideInVertically(tween(250, easing = iOSNavCurve)) { (it * 0.55f * dir).toInt() }
             ) togetherWith (
-            fadeOut(tween(120, easing = FluidExit)) +
-                slideOutVertically(tween(140, easing = FluidExit)) { (-it * 0.30f * dir).toInt() }
+            fadeOut(tween(140, easing = FluidExit)) +
+                slideOutVertically(tween(160, easing = FluidExit)) { (-it * 0.45f * dir).toInt() }
             )
     }
 
     /** Limita lo stagger per mantenere istantanee anche le liste lunghe. */
-    fun clampStaggerDelayMs(index: Int, stepMs: Int = 28, maxSteps: Int = 6): Long =
+    fun clampStaggerDelayMs(index: Int, stepMs: Int = 42, maxSteps: Int = 6): Long =
         (index.coerceIn(0, maxSteps) * stepMs).toLong()
 }
 
 /**
- * Animazione di pressione GPU-accelerated (scale + leggerissimo softening alpha),
- * zero relayout e risposta immediata con rilascio elastico stile iOS / ColorOS.
+ * Animazione di pressione GPU-accelerated (scale + softening alpha),
+ * zero relayout e rilascio elastico vivo stile iOS / ColorOS / OriginOS.
  */
 fun Modifier.springPressScale(
     interactionSource: MutableInteractionSource,
-    pressedScale: Float = 0.96f,
-    pressedAlpha: Float = 0.94f,
+    pressedScale: Float = 0.94f,
+    pressedAlpha: Float = 0.92f,
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
         animationSpec = if (pressed) {
-            spring(dampingRatio = 0.92f, stiffness = 900f)
+            spring(dampingRatio = 0.90f, stiffness = 850f)
         } else {
-            spring(dampingRatio = 0.68f, stiffness = 480f)
+            spring(dampingRatio = 0.60f, stiffness = 420f)
         },
         label = "ugo_press_scale",
     )
     val alpha by animateFloatAsState(
         targetValue = if (pressed) pressedAlpha else 1f,
-        animationSpec = tween(durationMillis = if (pressed) 70 else 150, easing = UgoMotion.FluidDecelerate),
+        animationSpec = tween(durationMillis = if (pressed) 70 else 160, easing = UgoMotion.FluidDecelerate),
         label = "ugo_press_alpha",
     )
     this.graphicsLayer {
@@ -262,12 +292,14 @@ fun Modifier.springPressScale(
 
 /**
  * Ingresso staggerato fluido eseguito una sola volta (GPU `graphicsLayer`, zero relayout).
- * L'elemento scorre leggermente verso l'alto e sboccia in scala/opacità con curva OriginOS/iOS.
+ * Attende un breve lead (`45ms`) per sbocciare visibilmente mentre la transizione di pagina
+ * si assesta, con molla morbida stile OriginOS / iOS.
  */
 fun Modifier.fluidReveal(
     index: Int = 0,
-    initialOffsetY: Dp = 14.dp,
-    initialScale: Float = 0.975f,
+    initialOffsetY: Dp = 24.dp,
+    initialScale: Float = 0.94f,
+    leadDelayMs: Long = 45L,
 ): Modifier = composed {
     var revealed by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (revealed) 1f else 0f) }
@@ -276,11 +308,14 @@ fun Modifier.fluidReveal(
 
     LaunchedEffect(Unit) {
         if (!revealed) {
-            val staggerMs = UgoMotion.clampStaggerDelayMs(index)
-            if (staggerMs > 0L) delay(staggerMs)
+            val totalDelayMs = leadDelayMs + UgoMotion.clampStaggerDelayMs(index)
+            if (totalDelayMs > 0L) delay(totalDelayMs)
             progress.animateTo(
                 targetValue = 1f,
-                animationSpec = tween(durationMillis = 320, easing = UgoMotion.FluidDecelerate),
+                animationSpec = spring(
+                    dampingRatio = 0.80f,
+                    stiffness = 260f,
+                ),
             )
             revealed = true
         }
@@ -288,7 +323,8 @@ fun Modifier.fluidReveal(
 
     this.graphicsLayer {
         val p = progress.value
-        alpha = p
+        val clampedAlpha = p.coerceIn(0f, 1f)
+        alpha = clampedAlpha
         translationY = offsetYPx * (1f - p)
         val s = initialScale + (1f - initialScale) * p
         scaleX = s
@@ -302,7 +338,7 @@ fun Modifier.fluidReveal(
  */
 fun Modifier.fluidPopOnChange(
     triggerKey: Any?,
-    popScale: Float = 1.18f,
+    popScale: Float = 1.20f,
 ): Modifier = composed {
     val scale = remember { Animatable(1f) }
     var initialized by remember { mutableStateOf(false) }
@@ -326,7 +362,8 @@ fun Modifier.fluidPopOnChange(
 }
 
 /**
- * Contenitore con ingresso fluido stile iOS / ColorOS per dialoghi (scale spring + micro-lift + fade).
+ * Contenitore con ingresso elastico deciso stile iOS / ColorOS per dialoghi
+ * (scale spring 0.85 -> 1.0 + lift 22dp + fade).
  */
 @Composable
 fun UgoDialogMotion(
@@ -335,15 +372,15 @@ fun UgoDialogMotion(
 ) {
     val progress = remember { Animatable(0f) }
     val density = LocalDensity.current
-    val liftPx = with(density) { 12.dp.toPx() }
+    val liftPx = with(density) { 22.dp.toPx() }
 
     LaunchedEffect(Unit) {
         launch {
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.84f,
-                    stiffness = 440f,
+                    dampingRatio = 0.74f,
+                    stiffness = 350f,
                 ),
             )
         }
@@ -354,10 +391,10 @@ fun UgoDialogMotion(
             val p = progress.value.coerceIn(0f, 1.08f)
             val clampedAlpha = p.coerceIn(0f, 1f)
             alpha = clampedAlpha
-            val s = 0.91f + 0.09f * p
+            val s = 0.85f + 0.15f * p
             scaleX = s
             scaleY = s
-            translationY = liftPx * (1f - clampedAlpha)
+            translationY = liftPx * (1f - p)
             transformOrigin = TransformOrigin.Center
         },
     ) {
@@ -366,8 +403,237 @@ fun UgoDialogMotion(
 }
 
 /**
+ * Dialogo modale flagship stile iOS / ColorOS / OriginOS (sostituto drop-in di `AlertDialog`):
+ * ingresso con molla elastica GPU (`UgoDialogMotion`), larghezza generosa senza tagli,
+ * bordi arrotondati `28.dp` e hairline nitido in dark mode.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun UgoModalDialog(
+    onDismissRequest: () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null,
+    icon: (@Composable () -> Unit)? = null,
+    title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null,
+    shape: Shape = RoundedCornerShape(28.dp),
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    iconContentColor: Color = MaterialTheme.colorScheme.primary,
+    titleContentColor: Color = MaterialTheme.colorScheme.onSurface,
+    textContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    tonalElevation: Dp = 6.dp,
+    properties: DialogProperties = DialogProperties(usePlatformDefaultWidth = false),
+) {
+    val isDark = isDarkSurfaceTheme()
+    val effectiveProperties = remember(properties) {
+        DialogProperties(
+            dismissOnBackPress = properties.dismissOnBackPress,
+            dismissOnClickOutside = properties.dismissOnClickOutside,
+            securePolicy = properties.securePolicy,
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = properties.decorFitsSystemWindows,
+        )
+    }
+
+    Dialog(
+        onDismissRequest = onDismissRequest,
+        properties = effectiveProperties,
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            UgoDialogMotion(modifier = Modifier.widthIn(min = 280.dp, max = 420.dp)) {
+                Surface(
+                    modifier = modifier.fillMaxWidth(),
+                    shape = shape,
+                    color = containerColor,
+                    tonalElevation = tonalElevation,
+                    shadowElevation = if (isDark) 0.dp else 12.dp,
+                    border = if (isDark) {
+                        BorderStroke(
+                            0.75.dp,
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                        )
+                    } else {
+                        null
+                    },
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(24.dp),
+                    ) {
+                        if (icon != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = 12.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides iconContentColor) {
+                                    icon()
+                                }
+                            }
+                        }
+                        if (title != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(bottom = if (text != null) 14.dp else 20.dp),
+                                contentAlignment = if (icon != null) Alignment.Center else Alignment.CenterStart,
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides titleContentColor) {
+                                    ProvideTextStyle(MaterialTheme.typography.headlineSmall) {
+                                        title()
+                                    }
+                                }
+                            }
+                        }
+                        if (text != null) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f, fill = false)
+                                    .padding(bottom = 22.dp),
+                            ) {
+                                CompositionLocalProvider(LocalContentColor provides textContentColor) {
+                                    ProvideTextStyle(MaterialTheme.typography.bodyMedium) {
+                                        text()
+                                    }
+                                }
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            if (dismissButton != null) {
+                                dismissButton()
+                            }
+                            confirmButton()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Switch liquido stile iOS / ColorOS Aquamorphic:
+ * cursore scorrevole su molla GPU con stretch elastico durante la corsa,
+ * espansione tattile alla pressione e feedback aptico immediato.
+ */
+@Composable
+fun UgoSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    checkedTrackColor: Color = MaterialTheme.colorScheme.primary,
+    uncheckedTrackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
+    thumbColor: Color = Color.White,
+) {
+    val haptic = LocalHapticFeedback.current
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val density = LocalDensity.current
+
+    val trackWidth = 52.dp
+    val trackHeight = 30.dp
+    val thumbSize = 24.dp
+    val thumbPadding = 3.dp
+    val travelPx = with(density) { (trackWidth - thumbSize - thumbPadding * 2).toPx() }
+
+    val progress by animateFloatAsState(
+        targetValue = if (checked) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = 0.68f,
+            stiffness = 460f,
+        ),
+        label = "ugo_switch_progress",
+    )
+
+    val pressExpand by animateFloatAsState(
+        targetValue = if (pressed && enabled) 1f else 0f,
+        animationSpec = spring(dampingRatio = 0.85f, stiffness = 700f),
+        label = "ugo_switch_press",
+    )
+
+    val trackColor by animateColorAsState(
+        targetValue = if (checked) checkedTrackColor else uncheckedTrackColor,
+        animationSpec = UgoMotion.colorTween(220),
+        label = "ugo_switch_track",
+    )
+
+    val borderColor by animateColorAsState(
+        targetValue = if (checked) {
+            Color.Transparent
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f)
+        },
+        animationSpec = UgoMotion.colorTween(200),
+        label = "ugo_switch_border",
+    )
+
+    // Stretch liquido orizzontale durante la corsa centrale del cursore (picco a progress = 0.5)
+    val clampedP = progress.coerceIn(0f, 1f)
+    val midTravel = (1f - abs(clampedP * 2f - 1f)).coerceIn(0f, 1f)
+    val thumbScaleX = 1f + midTravel * 0.24f + pressExpand * 0.14f
+    val thumbScaleY = 1f - midTravel * 0.06f
+
+    Box(
+        modifier = modifier
+            .size(width = trackWidth, height = trackHeight)
+            .alpha(if (enabled) 1f else 0.45f)
+            .clip(CircleShape)
+            .background(trackColor)
+            .border(width = 1.dp, color = borderColor, shape = CircleShape)
+            .then(
+                if (onCheckedChange != null) {
+                    Modifier.toggleable(
+                        value = checked,
+                        enabled = enabled,
+                        role = Role.Switch,
+                        interactionSource = interaction,
+                        indication = null,
+                        onValueChange = { next ->
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onCheckedChange(next)
+                        },
+                    )
+                } else {
+                    Modifier
+                },
+            )
+            .padding(thumbPadding),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Surface(
+            modifier = Modifier
+                .size(thumbSize)
+                .graphicsLayer {
+                    translationX = progress * travelPx
+                    scaleX = thumbScaleX
+                    scaleY = thumbScaleY
+                    transformOrigin = TransformOrigin(if (checked) 0.72f else 0.28f, 0.5f)
+                },
+            shape = CircleShape,
+            color = thumbColor,
+            shadowElevation = 2.5.dp,
+            content = {},
+        )
+    }
+}
+
+/**
  * Controllo segmentato con pillola elastica scorrevole su GPU (stile iOS UISegmentedControl /
- * OriginOS Atomic Pill): zero relayout durante il movimento, feedback aptico e stretch leggero.
+ * OriginOS Atomic Pill): zero relayout durante il movimento, feedback aptico e stretch liquido.
  */
 @Composable
 fun <T> UgoSegmentedControl(
@@ -392,16 +658,16 @@ fun <T> UgoSegmentedControl(
     val animatedIndex by animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.82f,
-            stiffness = 440f,
+            dampingRatio = 0.72f,
+            stiffness = 360f,
         ),
         label = "segmented_pill_index",
     )
 
-    // Leggero stretch orizzontale durante la corsa della pillola (effetto liquido Aquamorphic/iOS)
+    // Stretch liquido orizzontale durante la corsa della pillola (effetto Aquamorphic / iOS)
     val travelDelta = abs(animatedIndex - selectedIndex.toFloat()).coerceIn(0f, 1f)
-    val pillScaleX = 1f + travelDelta * 0.07f
-    val pillScaleY = 1f - travelDelta * 0.04f
+    val pillScaleX = 1f + travelDelta * 0.13f
+    val pillScaleY = 1f - travelDelta * 0.07f
 
     BoxWithConstraints(
         modifier = modifier
@@ -440,7 +706,7 @@ fun <T> UgoSegmentedControl(
                 val isSelected = index == selectedIndex
                 val contentColor by animateColorAsState(
                     targetValue = if (isSelected) selectedContentColor else unselectedContentColor,
-                    animationSpec = UgoMotion.colorTween(180),
+                    animationSpec = UgoMotion.colorTween(200),
                     label = "seg_fg_$index",
                 )
                 val interaction = remember { MutableInteractionSource() }
@@ -449,7 +715,7 @@ fun <T> UgoSegmentedControl(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(50))
-                        .springPressScale(interaction, pressedScale = 0.95f, pressedAlpha = 0.90f)
+                        .springPressScale(interaction, pressedScale = 0.93f, pressedAlpha = 0.88f)
                         .clickable(
                             interactionSource = interaction,
                             indication = null,

@@ -606,9 +606,8 @@ fun GlycemicCurveCard(
         }
         val parsedValue = inputText.trim().toIntOrNull()
         val isValid = parsedValue != null && parsedValue in 40..400
-        AlertDialog(
+        UgoModalDialog(
             onDismissRequest = { showBaselineDialog = false },
-            shape = RoundedCornerShape(20.dp),
             title = { Text("Glicemia pre-pasto", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -640,7 +639,7 @@ fun GlycemicCurveCard(
                         }
                     },
                     enabled = isValid,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Text("Applica")
                 }
@@ -659,9 +658,8 @@ fun GlycemicCurveCard(
         }
         val parsedUnits = inputText.trim().replace(',', '.').toDoubleOrNull()
         val isValid = parsedUnits != null && parsedUnits in 0.0..100.0
-        AlertDialog(
+        UgoModalDialog(
             onDismissRequest = { showInsulinDialog = false },
-            shape = RoundedCornerShape(20.dp),
             title = { Text("Insulina da fare", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

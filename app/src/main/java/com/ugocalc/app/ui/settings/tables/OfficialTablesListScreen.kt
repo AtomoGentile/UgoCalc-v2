@@ -211,10 +211,8 @@ fun OfficialTablesListScreen(
     }
 
     if (showImportChoiceDialog) {
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { showImportChoiceDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Come vuoi aggiungere la tabella?", fontWeight = FontWeight.Bold) },
             text = {
                 Text(

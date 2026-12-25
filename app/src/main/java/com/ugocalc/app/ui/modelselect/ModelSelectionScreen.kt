@@ -427,6 +427,7 @@ fun ModelGuidanceRow(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     val tier = remember(model.id) { model.recommendedTier() }
     val efforts = remember(model.id, model.provider) { model.supportedEfforts() }
     val effortHint = remember(efforts) {
@@ -445,7 +446,7 @@ fun ModelGuidanceRow(
         } else {
             MaterialTheme.colorScheme.surfaceContainerLow
         },
-        animationSpec = UgoMotion.colorTween(200),
+        animationSpec = UgoMotion.colorTween(220),
         label = "model_row_bg_${model.uid}",
     )
     val borderColor by animateColorAsState(
@@ -454,12 +455,29 @@ fun ModelGuidanceRow(
         } else {
             MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
         },
-        animationSpec = UgoMotion.colorTween(200),
+        animationSpec = UgoMotion.colorTween(220),
         label = "model_row_border_${model.uid}",
+    )
+    val checkBg by animateColorAsState(
+        targetValue = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        animationSpec = UgoMotion.colorTween(200),
+        label = "model_check_bg_${model.uid}",
+    )
+    val checkBorder by animateColorAsState(
+        targetValue = if (isSelected) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)
+        },
+        animationSpec = UgoMotion.colorTween(200),
+        label = "model_check_border_${model.uid}",
     )
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            onClick()
+        },
         interactionSource = interaction,
         shape = RoundedCornerShape(16.dp),
         color = cardBg,
@@ -469,7 +487,7 @@ fun ModelGuidanceRow(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .springPressScale(interaction, pressedScale = 0.975f),
+            .springPressScale(interaction, pressedScale = 0.965f),
     ) {
         Row(
             modifier = Modifier
@@ -484,19 +502,18 @@ fun ModelGuidanceRow(
                 subtitle = model.subtitle,
                 modifier = Modifier.size(40.dp),
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = model.displayName,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Text(
-                        text = model.displayName,
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
                     if (tier != AiModelTier.STANDARD) {
                         Surface(shape = RoundedCornerShape(50), color = badgeBg) {
                             Text(
@@ -505,46 +522,51 @@ fun ModelGuidanceRow(
                                 fontWeight = FontWeight.SemiBold,
                                 color = badgeFg,
                                 maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
                             )
                         }
                     }
+                    Text(
+                        text = buildString {
+                            if (model.subtitle.isNotBlank()) {
+                                append(model.subtitle)
+                                append(" · ")
+                            }
+                            append(tier.hint)
+                            if (effortHint != null) {
+                                append(" · ")
+                                append(effortHint)
+                            }
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
                 }
-                Text(
-                    text = buildString {
-                        if (model.subtitle.isNotBlank()) {
-                            append(model.subtitle)
-                            append(" · ")
-                        }
-                        append(tier.hint)
-                        if (effortHint != null) {
-                            append(" · ")
-                            append(effortHint)
-                        }
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
             }
-            Box(
+            Surface(
                 modifier = Modifier
                     .size(24.dp)
-                    .fluidPopOnChange(isSelected, popScale = 1.18f)
-                    .clip(CircleShape)
-                    .background(
-                        if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    ),
-                contentAlignment = Alignment.Center,
+                    .fluidPopOnChange(isSelected, popScale = 1.24f),
+                shape = CircleShape,
+                color = checkBg,
+                border = BorderStroke(1.5.dp, checkBorder),
             ) {
-                if (isSelected) {
-                    Icon(
-                        imageVector = Icons.Filled.Check,
-                        contentDescription = "Selezionato",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(16.dp),
-                    )
+                Box(contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = isSelected,
+                        enter = UgoMotion.popEnter(),
+                        exit = UgoMotion.popExit(),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "Selezionato",
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
                 }
             }
         }

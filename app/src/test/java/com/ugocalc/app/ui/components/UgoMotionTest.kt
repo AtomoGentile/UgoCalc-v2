@@ -10,17 +10,18 @@ class UgoMotionTest {
     fun `clampStaggerDelayMs handles negative, zero, normal, and capped indices`() {
         assertEquals(0L, UgoMotion.clampStaggerDelayMs(-5))
         assertEquals(0L, UgoMotion.clampStaggerDelayMs(0))
-        assertEquals(28L, UgoMotion.clampStaggerDelayMs(1))
-        assertEquals(84L, UgoMotion.clampStaggerDelayMs(3))
-        assertEquals(168L, UgoMotion.clampStaggerDelayMs(6))
+        assertEquals(42L, UgoMotion.clampStaggerDelayMs(1))
+        assertEquals(126L, UgoMotion.clampStaggerDelayMs(3))
+        assertEquals(252L, UgoMotion.clampStaggerDelayMs(6))
         // Indici molto alti restano cappati per mantenere istantanee le liste lunghe
-        assertEquals(168L, UgoMotion.clampStaggerDelayMs(50))
+        assertEquals(252L, UgoMotion.clampStaggerDelayMs(50))
         assertEquals(100L, UgoMotion.clampStaggerDelayMs(10, stepMs = 25, maxSteps = 4))
     }
 
     @Test
     fun `easing curves map 0 to 0, 1 to 1, and remain monotonic across unit interval`() {
         val curves = listOf(
+            UgoMotion.iOSNavCurve,
             UgoMotion.FluidDecelerate,
             UgoMotion.FluidStandard,
             UgoMotion.FluidExit,

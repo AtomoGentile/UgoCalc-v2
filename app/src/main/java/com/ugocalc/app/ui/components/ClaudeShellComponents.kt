@@ -513,7 +513,7 @@ fun FramelessListRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .springPressScale(interaction, pressedScale = 0.985f, pressedAlpha = 0.94f)
+                .springPressScale(interaction, pressedScale = 0.968f, pressedAlpha = 0.92f)
                 .clickable(
                     interactionSource = interaction,
                     indication = androidx.compose.foundation.LocalIndication.current,

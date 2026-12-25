@@ -15,7 +15,6 @@ import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -33,6 +32,7 @@ import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 
 /**
@@ -79,7 +79,7 @@ fun ConfidenceSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    UgoSwitch(
                         checked = state.userSettings.confidenceIndicatorEnabled,
                         onCheckedChange = { viewModel.setConfidenceIndicatorEnabled(it) },
                     )

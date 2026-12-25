@@ -248,10 +248,8 @@ fun BackupScreen(onBack: () -> Unit, viewModel: BackupViewModel = hiltViewModel(
     val pending = pendingImport
     if (pending != null) {
         val (content, summary) = pending
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { pendingImport = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Sostituire i dati esistenti?", fontWeight = FontWeight.Bold) },
             text = {
                 Column {

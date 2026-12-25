@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
@@ -58,65 +57,59 @@ fun ColorPickerDialog(
         "#%06X".format(0xFFFFFF and previewColor.toArgb())
     }
 
-    AlertDialog(
+    UgoModalDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            UgoDialogMotion {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
-            UgoDialogMotion {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(16.dp),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(64.dp)
-                                .clip(CircleShape)
-                                .background(previewColor)
-                                .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .background(previewColor)
+                            .border(2.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                    )
+                    Column {
+                        Text(
+                            text = "Anteprima",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        Column {
-                            Text(
-                                text = "Anteprima",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                text = hexString,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
+                        Text(
+                            text = hexString,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    SliderLabel("Tonalità", "${hue.toInt()}°")
-                    Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
-
-                    SliderLabel("Saturazione", "${(saturation * 100).toInt()}%")
-                    Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..1f)
-
-                    SliderLabel("Luminosità", "${(brightness * 100).toInt()}%")
-                    Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0f..1f)
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                SliderLabel("Tonalità", "${hue.toInt()}°")
+                Slider(value = hue, onValueChange = { hue = it }, valueRange = 0f..360f)
+
+                SliderLabel("Saturazione", "${(saturation * 100).toInt()}%")
+                Slider(value = saturation, onValueChange = { saturation = it }, valueRange = 0f..1f)
+
+                SliderLabel("Luminosità", "${(brightness * 100).toInt()}%")
+                Slider(value = brightness, onValueChange = { brightness = it }, valueRange = 0f..1f)
             }
         },
         confirmButton = {
             Button(
                 onClick = { onColorSelected(previewColor) },
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
             ) {
                 Text("Applica")
             }

@@ -16,7 +16,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -34,72 +33,64 @@ import androidx.compose.ui.unit.dp
  */
 @Composable
 fun DataDisclaimerDialog(onDismiss: () -> Unit) {
-    AlertDialog(
+    UgoModalDialog(
         onDismissRequest = {},
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         icon = {
-            UgoDialogMotion {
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Shield,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            }
-        },
-        title = {
-            UgoDialogMotion {
-                Text(
-                    text = "Benvenuto in UgoCalc",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.Shield,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(24.dp),
                 )
             }
         },
+        title = {
+            Text(
+                text = "Benvenuto in UgoCalc",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+        },
         text = {
-            UgoDialogMotion {
-                Column(
-                    modifier = Modifier.verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = "App personale per uso privato, non distribuita su store pubblici.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    DisclaimerBullet(
-                        title = "Analisi AI",
-                        body = "Per riconoscere gli alimenti dalle foto e cercare i valori nutrizionali mancanti, UgoCalc invia i dati necessari (foto, tabelle, testo di ricerca) solo al servizio AI che scegli in Impostazioni > API. Nulla parte finché non imposti almeno una chiave.",
-                        modifier = Modifier.fluidReveal(index = 0),
-                    )
-                    DisclaimerBullet(
-                        title = "Codici a barre",
-                        body = "Lo scanner codici a barre interroga il database pubblico OpenFoodFacts.",
-                        modifier = Modifier.fluidReveal(index = 1),
-                    )
-                    DisclaimerBullet(
-                        title = "Archivio locale",
-                        body = "Cronologia, preferiti e tabelle restano salvati solo sul telefono.",
-                        modifier = Modifier.fluidReveal(index = 2),
-                    )
-                }
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = "App personale per uso privato, non distribuita su store pubblici.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                DisclaimerBullet(
+                    title = "Analisi AI",
+                    body = "Per riconoscere gli alimenti dalle foto e cercare i valori nutrizionali mancanti, UgoCalc invia i dati necessari (foto, tabelle, testo di ricerca) solo al servizio AI che scegli in Impostazioni > API. Nulla parte finché non imposti almeno una chiave.",
+                    modifier = Modifier.fluidReveal(index = 0),
+                )
+                DisclaimerBullet(
+                    title = "Codici a barre",
+                    body = "Lo scanner codici a barre interroga il database pubblico OpenFoodFacts.",
+                    modifier = Modifier.fluidReveal(index = 1),
+                )
+                DisclaimerBullet(
+                    title = "Archivio locale",
+                    body = "Cronologia, preferiti e tabelle restano salvati solo sul telefono.",
+                    modifier = Modifier.fluidReveal(index = 2),
+                )
             }
         },
         confirmButton = {
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
             ) {
                 Text("Ho capito")
             }

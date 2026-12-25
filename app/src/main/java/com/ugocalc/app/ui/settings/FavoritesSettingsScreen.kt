@@ -29,7 +29,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,8 +49,10 @@ import com.ugocalc.app.ui.components.EmptyStateMessage
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
+import com.ugocalc.app.ui.components.UgoModalDialog
 import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,7 +121,7 @@ fun FavoritesSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    UgoSwitch(
                         checked = settingsState.userSettings.favoritesEnabled,
                         onCheckedChange = { settingsViewModel.setFavoritesEnabled(it) },
                     )
@@ -209,11 +210,9 @@ fun FavoritesSettingsScreen(
     }
 
     if (showHistoryPicker) {
-        AlertDialog(
+        UgoModalDialog(
             onDismissRequest = { showHistoryPicker = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            title = { Text("Aggiungi da cronologia") },
+            title = { Text("Aggiungi da cronologia", fontWeight = FontWeight.Bold) },
             text = {
                 if (state.history.isEmpty()) {
                     Text(

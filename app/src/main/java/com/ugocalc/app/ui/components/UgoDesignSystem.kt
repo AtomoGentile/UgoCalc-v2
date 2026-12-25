@@ -92,7 +92,7 @@ fun UgoCard(
         Surface(
             onClick = onClick,
             interactionSource = interaction,
-            modifier = modifier.springPressScale(interaction, pressedScale = 0.975f, pressedAlpha = 0.95f),
+            modifier = modifier.springPressScale(interaction, pressedScale = 0.962f, pressedAlpha = 0.93f),
             shape = shape,
             color = containerColor,
             contentColor = MaterialTheme.colorScheme.onSurface,
@@ -310,13 +310,15 @@ fun MacroProgressBarRow(
     modifier: Modifier = Modifier,
     decimals: Int = 0,
     percentLabel: String? = null,
+    delayMillis: Int = 0,
 ) {
     val clampedTarget = fraction.coerceIn(0f, 1f)
     val animatedProgress = remember { Animatable(0f) }
     LaunchedEffect(clampedTarget) {
+        if (delayMillis > 0) kotlinx.coroutines.delay(delayMillis.toLong())
         animatedProgress.animateTo(
             targetValue = clampedTarget,
-            animationSpec = tween(durationMillis = 540, easing = UgoMotion.FluidDecelerate),
+            animationSpec = tween(durationMillis = 720, easing = UgoMotion.iOSNavCurve),
         )
     }
     val valueText = if (decimals <= 0) {
@@ -563,35 +565,29 @@ fun UgoConfirmDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    UgoModalDialog(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         title = {
-            UgoDialogMotion {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
         },
         text = {
-            UgoDialogMotion {
-                Text(
-                    text = message,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         },
         confirmButton = {
             val confirmInteraction = remember { MutableInteractionSource() }
             Button(
                 onClick = onConfirm,
                 interactionSource = confirmInteraction,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.springPressScale(confirmInteraction, pressedScale = 0.94f),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.springPressScale(confirmInteraction, pressedScale = 0.93f),
                 colors = if (isDestructive) {
                     ButtonDefaults.buttonColors(
                         containerColor = MaterialTheme.colorScheme.error,
