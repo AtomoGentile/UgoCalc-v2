@@ -236,10 +236,8 @@ private fun V2WeightEstimateCard(
     }
 
     if (showDensityDialog) {
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { showDensityDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = { Text("Correggi densità per ${stima.nome}", fontWeight = FontWeight.Bold) },
             text = {
                 Column {

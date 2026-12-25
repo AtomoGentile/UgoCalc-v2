@@ -58,6 +58,7 @@ import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
 import com.ugocalc.app.ui.components.UgoSegmentedControl
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.springPressScale
 import java.util.Locale
@@ -230,7 +231,7 @@ fun GlycemicProfileSettingsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(
+                        UgoSwitch(
                             checked = settings.showGlycemicCurve,
                             onCheckedChange = viewModel::setShowGlycemicCurve,
                         )
@@ -419,7 +420,7 @@ fun GlycemicProfileSettingsScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         )
                                     }
-                                    Switch(
+                                    UgoSwitch(
                                         checked = settings.includeFpuInBolus,
                                         onCheckedChange = viewModel::setIncludeFpuInBolus,
                                     )

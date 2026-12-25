@@ -35,7 +35,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -69,6 +68,7 @@ import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
 import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.springChevronRotation
 import com.ugocalc.app.ui.components.springPressScale
@@ -283,7 +283,7 @@ private fun SettingsRow(
             Text(title, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        UgoSwitch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 

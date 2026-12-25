@@ -224,30 +224,26 @@ fun UgoCalcNavHost(
                     targetIdx != null && sourceIdx != null -> {
                         val dir = if (targetIdx >= sourceIdx) 1 else -1
                         slideInHorizontally(
-                            animationSpec = tween(280, easing = UgoMotion.FluidDecelerate),
-                            initialOffsetX = { (it * 0.06f * dir).roundToInt() },
-                        ) + fadeIn(tween(220, easing = UgoMotion.FluidDecelerate)) +
-                            scaleIn(
-                                initialScale = 0.988f,
-                                animationSpec = tween(280, easing = UgoMotion.FluidDecelerate),
-                            )
+                            animationSpec = tween(360, easing = UgoMotion.iOSNavCurve),
+                            initialOffsetX = { (it * 0.26f * dir).roundToInt() },
+                        ) + scaleIn(
+                            initialScale = 0.95f,
+                            animationSpec = tween(360, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeIn(tween(260, easing = UgoMotion.FluidDecelerate))
                     }
                     targetRoute in MODAL_RISE_ROUTES -> {
+                        // Foglio modale pieno dal basso stile iOS / OriginOS (solido, zero fade)
                         slideInVertically(
-                            animationSpec = tween(340, easing = UgoMotion.FluidDecelerate),
-                            initialOffsetY = { (it * 0.16f).roundToInt() },
-                        ) + fadeIn(tween(220, easing = UgoMotion.FluidDecelerate)) +
-                            scaleIn(
-                                initialScale = 0.96f,
-                                animationSpec = tween(340, easing = UgoMotion.FluidDecelerate),
-                            )
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                            initialOffsetY = { it },
+                        )
                     }
                     else -> {
-                        // Push stile iOS / ColorOS / OriginOS: entrata fluida da destra con decelerazione lunga
+                        // Push edge-to-edge stile iOS / ColorOS / OriginOS: foglio solido da destra
                         slideInHorizontally(
-                            animationSpec = tween(330, easing = UgoMotion.FluidDecelerate),
-                            initialOffsetX = { (it * 0.28f).roundToInt() },
-                        ) + fadeIn(tween(200, easing = UgoMotion.FluidDecelerate))
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                            initialOffsetX = { it },
+                        )
                     }
                 }
             },
@@ -260,61 +256,107 @@ fun UgoCalcNavHost(
                     targetIdx != null && sourceIdx != null -> {
                         val dir = if (targetIdx >= sourceIdx) -1 else 1
                         slideOutHorizontally(
-                            animationSpec = tween(220, easing = UgoMotion.FluidStandard),
-                            targetOffsetX = { (it * 0.04f * dir).roundToInt() },
-                        ) + fadeOut(tween(150, easing = UgoMotion.FluidExit))
+                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
+                            targetOffsetX = { (it * 0.16f * dir).roundToInt() },
+                        ) + scaleOut(
+                            targetScale = 0.95f,
+                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
+                        ) + fadeOut(tween(180, easing = UgoMotion.FluidExit))
                     }
                     targetRoute in MODAL_RISE_ROUTES -> {
+                        // Lo schermo sottostante indietreggia dolcemente in profondità (effetto carta iOS)
                         scaleOut(
-                            targetScale = 0.96f,
-                            animationSpec = tween(280, easing = UgoMotion.FluidStandard),
-                        ) + fadeOut(tween(200, easing = UgoMotion.FluidExit))
+                            targetScale = 0.92f,
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeOut(
+                            targetAlpha = 0.55f,
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                        )
                     }
                     else -> {
-                        // Parallasse e profondità sullo schermo sottostante
+                        // Parallasse decisa e profondità sullo schermo sottostante
                         slideOutHorizontally(
-                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
-                            targetOffsetX = { (-it * 0.12f).roundToInt() },
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                            targetOffsetX = { (-it * 0.28f).roundToInt() },
                         ) + scaleOut(
-                            targetScale = 0.96f,
-                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
-                        ) + fadeOut(tween(200, easing = UgoMotion.FluidExit))
+                            targetScale = 0.92f,
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeOut(
+                            targetAlpha = 0.55f,
+                            animationSpec = tween(440, easing = UgoMotion.iOSNavCurve),
+                        )
                     }
                 }
             },
             popEnterTransition = {
+                val targetRoute = targetState.destination.route
                 val sourceRoute = initialState.destination.route
-                if (sourceRoute in MODAL_RISE_ROUTES) {
-                    scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(300, easing = UgoMotion.FluidDecelerate),
-                    ) + fadeIn(tween(210, easing = UgoMotion.FluidDecelerate))
-                } else {
-                    // Ritorno fluido dello schermo sottostante dalla profondità
-                    slideInHorizontally(
-                        animationSpec = tween(310, easing = UgoMotion.FluidDecelerate),
-                        initialOffsetX = { (-it * 0.12f).roundToInt() },
-                    ) + scaleIn(
-                        initialScale = 0.96f,
-                        animationSpec = tween(310, easing = UgoMotion.FluidDecelerate),
-                    ) + fadeIn(tween(200, easing = UgoMotion.FluidDecelerate))
+                val targetIdx = TOP_LEVEL_INDEX[targetRoute]
+                val sourceIdx = TOP_LEVEL_INDEX[sourceRoute]
+                when {
+                    targetIdx != null && sourceIdx != null -> {
+                        val dir = if (targetIdx >= sourceIdx) 1 else -1
+                        slideInHorizontally(
+                            animationSpec = tween(360, easing = UgoMotion.iOSNavCurve),
+                            initialOffsetX = { (it * 0.26f * dir).roundToInt() },
+                        ) + scaleIn(
+                            initialScale = 0.95f,
+                            animationSpec = tween(360, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeIn(tween(260, easing = UgoMotion.FluidDecelerate))
+                    }
+                    sourceRoute in MODAL_RISE_ROUTES -> {
+                        scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = tween(380, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeIn(
+                            initialAlpha = 0.55f,
+                            animationSpec = tween(380, easing = UgoMotion.iOSNavCurve),
+                        )
+                    }
+                    else -> {
+                        // Ritorno fluido dello schermo sottostante dalla profondità
+                        slideInHorizontally(
+                            animationSpec = tween(400, easing = UgoMotion.iOSNavCurve),
+                            initialOffsetX = { (-it * 0.28f).roundToInt() },
+                        ) + scaleIn(
+                            initialScale = 0.92f,
+                            animationSpec = tween(400, easing = UgoMotion.iOSNavCurve),
+                        ) + fadeIn(
+                            initialAlpha = 0.55f,
+                            animationSpec = tween(400, easing = UgoMotion.iOSNavCurve),
+                        )
+                    }
                 }
             },
             popExitTransition = {
+                val targetRoute = targetState.destination.route
                 val sourceRoute = initialState.destination.route
-                if (sourceRoute in MODAL_RISE_ROUTES) {
-                    slideOutVertically(
-                        animationSpec = tween(260, easing = UgoMotion.FluidStandard),
-                        targetOffsetY = { (it * 0.14f).roundToInt() },
-                    ) + scaleOut(
-                        targetScale = 0.96f,
-                        animationSpec = tween(260, easing = UgoMotion.FluidStandard),
-                    ) + fadeOut(tween(170, easing = UgoMotion.FluidExit))
-                } else {
-                    slideOutHorizontally(
-                        animationSpec = tween(280, easing = UgoMotion.FluidStandard),
-                        targetOffsetX = { (it * 0.30f).roundToInt() },
-                    ) + fadeOut(tween(180, easing = UgoMotion.FluidExit))
+                val targetIdx = TOP_LEVEL_INDEX[targetRoute]
+                val sourceIdx = TOP_LEVEL_INDEX[sourceRoute]
+                when {
+                    targetIdx != null && sourceIdx != null -> {
+                        val dir = if (targetIdx >= sourceIdx) -1 else 1
+                        slideOutHorizontally(
+                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
+                            targetOffsetX = { (it * 0.16f * dir).roundToInt() },
+                        ) + scaleOut(
+                            targetScale = 0.95f,
+                            animationSpec = tween(300, easing = UgoMotion.FluidStandard),
+                        ) + fadeOut(tween(180, easing = UgoMotion.FluidExit))
+                    }
+                    sourceRoute in MODAL_RISE_ROUTES -> {
+                        slideOutVertically(
+                            animationSpec = tween(380, easing = UgoMotion.iOSNavCurve),
+                            targetOffsetY = { it },
+                        )
+                    }
+                    else -> {
+                        // Uscita solida edge-to-edge verso destra stile iOS
+                        slideOutHorizontally(
+                            animationSpec = tween(400, easing = UgoMotion.iOSNavCurve),
+                            targetOffsetX = { it },
+                        )
+                    }
                 }
             },
         ) {
@@ -650,13 +692,22 @@ fun UgoCalcNavHost(
             visible = showBottomBar,
             enter = slideInVertically(
                 animationSpec = spring(
-                    dampingRatio = 0.82f,
-                    stiffness = 380f,
+                    dampingRatio = 0.74f,
+                    stiffness = 340f,
                 ),
-            ) { it } + fadeIn(tween(220, easing = UgoMotion.FluidDecelerate)),
+            ) { it } + scaleIn(
+                initialScale = 0.92f,
+                animationSpec = spring(
+                    dampingRatio = 0.76f,
+                    stiffness = 340f,
+                ),
+            ) + fadeIn(tween(240, easing = UgoMotion.FluidDecelerate)),
             exit = slideOutVertically(
+                animationSpec = tween(220, easing = UgoMotion.FluidStandard),
+            ) { it } + scaleOut(
+                targetScale = 0.93f,
                 animationSpec = tween(200, easing = UgoMotion.FluidStandard),
-            ) { it } + fadeOut(tween(150, easing = UgoMotion.FluidExit)),
+            ) + fadeOut(tween(160, easing = UgoMotion.FluidExit)),
             modifier = Modifier.align(Alignment.BottomCenter),
         ) {
             UgoBottomNavigationBar(
@@ -795,15 +846,15 @@ private fun UgoBottomNavigationBar(
                 val animatedIndex by animateFloatAsState(
                     targetValue = displayedIndex.toFloat(),
                     animationSpec = spring(
-                        dampingRatio = 0.76f,
-                        stiffness = 400f,
+                        dampingRatio = 0.68f,
+                        stiffness = 340f,
                     ),
                     label = "bottom_bar_pill_idx",
                 )
-                val travelDelta = abs(animatedIndex - displayedIndex.toFloat()).coerceIn(0f, 1.2f)
-                val scrubBoost = if (isScrubbing) 1.04f else 1f
-                val pillScaleX = (1f + travelDelta * 0.09f) * scrubBoost
-                val pillScaleY = (1f - travelDelta * 0.05f) * (if (isScrubbing) 1.02f else 1f)
+                val travelDelta = abs(animatedIndex - displayedIndex.toFloat()).coerceIn(0f, 1.3f)
+                val scrubBoost = if (isScrubbing) 1.06f else 1f
+                val pillScaleX = (1f + travelDelta * 0.16f) * scrubBoost
+                val pillScaleY = (1f - travelDelta * 0.08f) * (if (isScrubbing) 1.03f else 1f)
 
                 // Pillola elastica scorrevole interamente su GPU (zero relayout per frame)
                 Box(
@@ -831,21 +882,21 @@ private fun UgoBottomNavigationBar(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
                             },
-                            animationSpec = UgoMotion.colorTween(180),
+                            animationSpec = UgoMotion.colorTween(200),
                             label = "nav_icon_${destination.route}",
                         )
                         val iconScale by animateFloatAsState(
                             targetValue = when {
-                                isActive && isScrubbing -> 1.15f
-                                isActive -> 1.07f
-                                else -> 0.95f
+                                isActive && isScrubbing -> 1.22f
+                                isActive -> 1.14f
+                                else -> 0.94f
                             },
                             animationSpec = UgoMotion.bouncySpring(),
                             label = "nav_scale_${destination.route}",
                         )
                         val iconLiftPx by animateFloatAsState(
-                            targetValue = with(density) { if (isActive) (-1.5).dp.toPx() else 0f },
-                            animationSpec = UgoMotion.fluidSpring(),
+                            targetValue = with(density) { if (isActive) (-2.2).dp.toPx() else 0f },
+                            animationSpec = UgoMotion.bouncySpring(),
                             label = "nav_lift_${destination.route}",
                         )
                         val interactionSource = remember { MutableInteractionSource() }
@@ -854,7 +905,7 @@ private fun UgoBottomNavigationBar(
                             modifier = Modifier
                                 .weight(1f)
                                 .fillMaxHeight()
-                                .springPressScale(interactionSource, pressedScale = 0.91f, pressedAlpha = 0.92f)
+                                .springPressScale(interactionSource, pressedScale = 0.88f, pressedAlpha = 0.90f)
                                 .semantics {
                                     role = Role.Tab
                                     selected = currentRoute == destination.route

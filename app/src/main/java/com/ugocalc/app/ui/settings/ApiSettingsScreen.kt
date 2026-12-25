@@ -7,14 +7,17 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -29,7 +32,7 @@ import androidx.compose.material.icons.filled.OpenInFull
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -42,6 +45,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -49,6 +53,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -75,6 +80,7 @@ import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.fluidPopOnChange
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.springChevronRotation
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.components.ugoTopAppBarColors
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
@@ -190,14 +196,21 @@ fun ApiSettingsScreen(
 
             if (availableModels.isNotEmpty()) {
                 Spacer(Modifier.height(4.dp))
+                val pickerBtnInteraction = remember { MutableInteractionSource() }
                 Button(
                     onClick = { viewModel.openAllModelsPicker() },
-                    shape = RoundedCornerShape(14.dp),
+                    interactionSource = pickerBtnInteraction,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .fluidReveal(index = 6),
+                        .height(50.dp)
+                        .fluidReveal(index = 6)
+                        .springPressScale(pickerBtnInteraction),
                 ) {
-                    Text("Scegli modelli per \"Analizza\" (${availableModels.size} disponibili)")
+                    Text(
+                        text = "Scegli modelli per \"Analizza\" (${availableModels.size} disponibili)",
+                        fontWeight = FontWeight.SemiBold,
+                    )
                 }
             }
 
@@ -206,7 +219,7 @@ fun ApiSettingsScreen(
     }
 
     if (showAllPicker) {
-        AllModelsPickerDialog(
+        AllModelsPickerSheet(
             models = availableModels,
             currentSelection = state.userSettings.enabledAnalysisModelIds,
             onConfirm = { viewModel.saveAllEnabledModels(it) },
@@ -748,32 +761,63 @@ private fun RegionDropdownField(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AllModelsPickerDialog(
+private fun AllModelsPickerSheet(
     models: List<AiModel>,
     currentSelection: Set<String>,
     onConfirm: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
     onOpenFullscreen: () -> Unit,
 ) {
-    var selected by remember { mutableStateOf(currentSelection) }
+    var selected by remember(currentSelection) { mutableStateOf(currentSelection) }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val cancelInteraction = remember { MutableInteractionSource() }
+    val confirmInteraction = remember { MutableInteractionSource() }
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(24.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-        title = {
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        dragHandle = { BottomSheetDefaults.DragHandle() },
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .fillMaxHeight(0.86f)
+                .navigationBarsPadding(),
+        ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                Text(
-                    text = "Modelli per \"Analizza\"",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
+                Column(
                     modifier = Modifier.weight(1f),
-                )
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = "Modelli per \"Analizza\"",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    AnimatedContent(
+                        targetState = selected.size,
+                        transitionSpec = { UgoMotion.verticalLabelSwap(upward = targetState >= initialState) },
+                        label = "picker_selected_count",
+                    ) { count ->
+                        Text(
+                            text = if (count == 1) "1 modello selezionato" else "$count modelli selezionati",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                }
                 IconButton(onClick = onOpenFullscreen) {
                     Icon(
                         imageVector = Icons.Filled.OpenInFull,
@@ -781,32 +825,61 @@ private fun AllModelsPickerDialog(
                     )
                 }
             }
-        },
-        text = {
+
             BrandFilteredModelGrid(
                 models = models,
                 selectedIds = selected,
                 onToggleModel = { model ->
                     selected = toggleModelSelection(selected, model)
                 },
-                gridModifier = Modifier.height(300.dp),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 20.dp),
+                gridModifier = Modifier.weight(1f),
             )
-        },
-        confirmButton = {
-            Button(
-                onClick = { onConfirm(selected) },
-                enabled = selected.isNotEmpty(),
-                shape = RoundedCornerShape(12.dp),
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+            )
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text("Conferma (${selected.size})")
+                OutlinedButton(
+                    onClick = onDismiss,
+                    interactionSource = cancelInteraction,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .springPressScale(cancelInteraction),
+                ) {
+                    Text("Annulla", fontWeight = FontWeight.SemiBold)
+                }
+                Button(
+                    onClick = { onConfirm(selected) },
+                    enabled = selected.isNotEmpty(),
+                    interactionSource = confirmInteraction,
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .springPressScale(confirmInteraction),
+                ) {
+                    AnimatedContent(
+                        targetState = selected.size,
+                        transitionSpec = { UgoMotion.verticalLabelSwap(upward = targetState >= initialState) },
+                        label = "picker_confirm_btn_count",
+                    ) { count ->
+                        Text("Conferma ($count)", fontWeight = FontWeight.SemiBold)
+                    }
+                }
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Annulla")
-            }
-        },
-    )
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -818,6 +891,8 @@ fun AllModelsPickerScreen(
     onConfirm: (Set<String>) -> Unit = {},
 ) {
     var selected by remember(currentSelection) { mutableStateOf(currentSelection) }
+    val cancelInteraction = remember { MutableInteractionSource() }
+    val confirmInteraction = remember { MutableInteractionSource() }
 
     EditorialDetailScaffold(
         title = "Seleziona modelli",
@@ -846,10 +921,14 @@ fun AllModelsPickerScreen(
             ) {
                 OutlinedButton(
                     onClick = onBack,
+                    interactionSource = cancelInteraction,
                     shape = RoundedCornerShape(50),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .springPressScale(cancelInteraction),
                 ) {
-                    Text("Annulla")
+                    Text("Annulla", fontWeight = FontWeight.SemiBold)
                 }
                 Button(
                     onClick = {
@@ -857,10 +936,20 @@ fun AllModelsPickerScreen(
                         onBack()
                     },
                     enabled = selected.isNotEmpty(),
+                    interactionSource = confirmInteraction,
                     shape = RoundedCornerShape(50),
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                        .springPressScale(confirmInteraction),
                 ) {
-                    Text("Conferma (${selected.size})")
+                    AnimatedContent(
+                        targetState = selected.size,
+                        transitionSpec = { UgoMotion.verticalLabelSwap(upward = targetState >= initialState) },
+                        label = "picker_screen_confirm_count",
+                    ) { count ->
+                        Text("Conferma ($count)", fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
         }

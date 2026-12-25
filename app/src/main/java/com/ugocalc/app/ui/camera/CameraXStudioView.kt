@@ -1086,9 +1086,8 @@ fun CameraXStudioView(
         }
         val parsed = inputText.trim().toIntOrNull()
         val isValid = inputText.isBlank() || (parsed != null && parsed in 40..400)
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { showPreMealGlucoseDialog = false },
-            shape = RoundedCornerShape(20.dp),
             title = { Text("Glicemia pre-pasto", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

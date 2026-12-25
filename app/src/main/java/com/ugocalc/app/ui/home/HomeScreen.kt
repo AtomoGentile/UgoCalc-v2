@@ -529,10 +529,8 @@ fun HomeScreen(
     }
 
     if (showAiSetupDialog) {
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { showAiSetupDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             icon = {
                 Box(
                     modifier = Modifier
@@ -593,10 +591,8 @@ fun HomeScreen(
     }
 
     if (showOfflineAiDialog) {
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { showOfflineAiDialog = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             icon = {
                 Box(
                     modifier = Modifier
@@ -802,7 +798,7 @@ private fun HomePrimaryActionsBento(
             shadowElevation = if (isDark) 0.dp else 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .springPressScale(scanInteraction, pressedScale = 0.972f),
+                .springPressScale(scanInteraction, pressedScale = 0.955f),
         ) {
             Row(
                 modifier = Modifier
@@ -1356,6 +1352,7 @@ private fun TodayNutritionCard(
                 grams = choG,
                 fraction = choFrac,
                 accentColor = UgoSemanticColors.cho,
+                delayMillis = 0,
                 modifier = Modifier.weight(1f),
             )
             MacroProgressBarRow(
@@ -1363,6 +1360,7 @@ private fun TodayNutritionCard(
                 grams = proteineG,
                 fraction = protFrac,
                 accentColor = UgoSemanticColors.protein,
+                delayMillis = 90,
                 modifier = Modifier.weight(1f),
             )
             MacroProgressBarRow(
@@ -1370,6 +1368,7 @@ private fun TodayNutritionCard(
                 grams = grassiG,
                 fraction = fatFrac,
                 accentColor = UgoSemanticColors.fat,
+                delayMillis = 180,
                 modifier = Modifier.weight(1f),
             )
         }

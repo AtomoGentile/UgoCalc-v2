@@ -12,7 +12,6 @@ import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -27,6 +26,7 @@ import com.ugocalc.app.ui.components.BannerTone
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidReveal
 
 /** Impostazioni > Grafico cronologia (§ richiesta utente): attiva/disattiva il grafico CHO/grassi per pasto. */
@@ -70,7 +70,7 @@ fun HistoryChartSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    UgoSwitch(
                         checked = state.userSettings.historyChartEnabled,
                         onCheckedChange = { viewModel.setHistoryChartEnabled(it) },
                     )

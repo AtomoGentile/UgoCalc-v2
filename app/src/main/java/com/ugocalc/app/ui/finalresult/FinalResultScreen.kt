@@ -376,10 +376,8 @@ fun FinalResultScreen(
         val isGramsError = editingGramsText.isNotBlank() && parsedEditGrams == null
         val canSaveEdit = editingNameText.isNotBlank() && parsedEditGrams != null
 
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { editingLineIndex = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Text(
                     text = "Correggi l'alimento",
@@ -421,7 +419,7 @@ fun FinalResultScreen(
                         viewModel.correctRecognizedFood(editIndex, editingNameText, parsedEditGrams)
                         editingLineIndex = null
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(14.dp),
                 ) {
                     Text("Salva")
                 }
@@ -459,10 +457,8 @@ fun FinalResultScreen(
         val parsedManualGrams = pendingManualGramsText.parsePositiveLocaleDoubleOrNull()
         val isManualGramsError = pendingManualGramsText.isNotBlank() && parsedManualGrams == null
 
-        AlertDialog(
+        com.ugocalc.app.ui.components.UgoModalDialog(
             onDismissRequest = { pendingManualEntry = null },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
             title = {
                 Text(
                     text = "Quanti grammi di ${manualEntry.nome}?",

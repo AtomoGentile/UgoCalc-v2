@@ -31,7 +31,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -54,6 +53,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoMotion
+import com.ugocalc.app.ui.components.UgoSwitch
 import com.ugocalc.app.ui.components.fluidPopOnChange
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.theme.UgoSemanticColors
@@ -198,7 +198,7 @@ fun PermissionsSettingsScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(
+                    UgoSwitch(
                         checked = state.userSettings.notificationsEnabled && notificationGranted,
                         onCheckedChange = { enabled ->
                             viewModel.setNotificationsEnabled(enabled)

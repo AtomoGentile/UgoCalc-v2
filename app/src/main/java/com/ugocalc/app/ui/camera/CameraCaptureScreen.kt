@@ -315,10 +315,8 @@ fun CameraCaptureScreen(
         }
 
         if (showEditNoteDialog) {
-            AlertDialog(
+            com.ugocalc.app.ui.components.UgoModalDialog(
                 onDismissRequest = { showEditNoteDialog = false },
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 title = {
                     Text(
                         text = "Nota per il prompt AI",
@@ -364,10 +362,8 @@ fun CameraCaptureScreen(
 
         val qualityWarning = uiState.qualityWarning
         if (qualityWarning != null) {
-            AlertDialog(
+            com.ugocalc.app.ui.components.UgoModalDialog(
                 onDismissRequest = viewModel::dismissQualityWarning,
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 icon = {
                     Icon(
                         imageVector = Icons.Filled.Warning,
