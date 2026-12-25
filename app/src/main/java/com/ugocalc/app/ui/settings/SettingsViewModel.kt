@@ -199,7 +199,7 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setStageModel(stage, uid) }
     }
 
-    fun setStageEffort(stage: com.ugocalc.app.domain.model.AiStage, effort: AiEffort?) {
+    fun setStageEffort(stage: com.ugocalc.app.domain.model.AiStage, effort: com.ugocalc.app.domain.model.AiEffort?) {
         viewModelScope.launch { settingsRepository.setStageEffort(stage, effort) }
     }
 
