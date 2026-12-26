@@ -5,9 +5,11 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -23,7 +25,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -37,10 +41,10 @@ import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.TravelExplore
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -49,11 +53,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -63,11 +66,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.domain.glycemic.GlycemicIndexResolver
@@ -78,21 +84,23 @@ import com.ugocalc.app.domain.model.OnlineFoodResearchResult
 import com.ugocalc.app.domain.model.OnlineResearchReliability
 import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingSplitPillActions
 import com.ugocalc.app.ui.components.FoodSearchPicker
 import com.ugocalc.app.ui.components.GlycemicCurveCard
-import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.MacroPill
 import com.ugocalc.app.ui.components.MacroProgressBarRow
 import com.ugocalc.app.ui.components.MacroProgressRing
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
+import com.ugocalc.app.ui.components.UgoModalDialog
 import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatMealShareSummary
+import com.ugocalc.app.ui.components.isDarkSurfaceTheme
 import com.ugocalc.app.ui.components.shareText
 import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
@@ -155,7 +163,10 @@ fun FinalResultScreen(
                     onLeftClick = onShare,
                     rightIcon = if (uiState.favoriteRequested) Icons.Filled.Star else Icons.Filled.StarBorder,
                     rightDescription = if (uiState.favoriteRequested) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
-                    onRightClick = { viewModel.toggleFavoriteRequested() },
+                    onRightClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.toggleFavoriteRequested()
+                    },
                     rightActive = uiState.favoriteRequested,
                     activeColor = MaterialTheme.colorScheme.tertiary,
                 )
@@ -163,7 +174,10 @@ fun FinalResultScreen(
                 FloatingCircleIconButton(
                     icon = if (uiState.favoriteRequested) Icons.Filled.Star else Icons.Filled.StarBorder,
                     contentDescription = if (uiState.favoriteRequested) "Rimuovi dai preferiti" else "Aggiungi ai preferiti",
-                    onClick = { viewModel.toggleFavoriteRequested() },
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        viewModel.toggleFavoriteRequested()
+                    },
                     contentColor = if (uiState.favoriteRequested) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface,
                     size = 40.dp,
                 )
@@ -173,41 +187,69 @@ fun FinalResultScreen(
             Surface(
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 tonalElevation = 0.dp,
-                shadowElevation = 4.dp,
+                shadowElevation = 6.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    val finishInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
-                    Button(
-                        onClick = { viewModel.finish() },
-                        interactionSource = finishInteraction,
-                        enabled = !uiState.isFinishing,
-                        shape = RoundedCornerShape(50),
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                            .height(52.dp)
-                            .springPressScale(finishInteraction, pressedScale = 0.965f),
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        androidx.compose.animation.AnimatedContent(
-                            targetState = uiState.isFinishing,
-                            transitionSpec = { UgoMotion.stateCrossfade() },
-                            label = "final_save_cta",
-                        ) { finishing ->
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (finishing) {
-                                    CircularProgressIndicator(
-                                        modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp,
-                                        color = MaterialTheme.colorScheme.onPrimary,
-                                    )
-                                    Spacer(Modifier.width(10.dp))
-                                    Text("Salvataggio...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                                } else {
-                                    Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
-                                    Spacer(Modifier.width(8.dp))
-                                    Text("Fatto", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                        val addInteraction = remember { MutableInteractionSource() }
+                        FilledTonalButton(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                addingManualFood = true
+                            },
+                            interactionSource = addInteraction,
+                            shape = RoundedCornerShape(50),
+                            contentPadding = PaddingValues(horizontal = 16.dp),
+                            modifier = Modifier
+                                .height(50.dp)
+                                .springPressScale(addInteraction, pressedScale = 0.94f),
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(5.dp))
+                            Text("Alimento", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                        }
+
+                        val finishInteraction = remember { MutableInteractionSource() }
+                        Button(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                viewModel.finish()
+                            },
+                            interactionSource = finishInteraction,
+                            enabled = !uiState.isFinishing,
+                            shape = RoundedCornerShape(50),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(50.dp)
+                                .springPressScale(finishInteraction, pressedScale = 0.965f),
+                        ) {
+                            AnimatedContent(
+                                targetState = uiState.isFinishing,
+                                transitionSpec = { UgoMotion.stateCrossfade() },
+                                label = "final_save_cta",
+                            ) { finishing ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    if (finishing) {
+                                        CircularProgressIndicator(
+                                            modifier = Modifier.size(18.dp),
+                                            strokeWidth = 2.dp,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                        )
+                                        Spacer(Modifier.width(10.dp))
+                                        Text("Salvataggio...", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(8.dp))
+                                        Text("Fatto", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                                    }
                                 }
                             }
                         }
@@ -219,36 +261,28 @@ fun FinalResultScreen(
         val totals = uiState.totals
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "__title_field__") {
-                OutlinedTextField(
-                    value = uiState.foodTitle,
-                    onValueChange = viewModel::setFoodTitle,
-                    label = { Text("Nome del piatto") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
-                    ),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .fluidReveal(index = 0),
+                InlineMealTitleBar(
+                    title = uiState.foodTitle,
+                    onTitleChange = viewModel::setFoodTitle,
+                    modifier = Modifier.fluidReveal(index = 0),
                 )
             }
 
             if (totals != null) {
                 item(key = "__hero_card__") {
-                    androidx.compose.foundation.layout.Box(
+                    Box(
                         modifier = Modifier
                             .animateItem()
                             .fluidReveal(index = 1),
                     ) {
                         HeroNutritionCard(
                             totals = totals,
+                            modelNames = uiState.modelNames,
+                            glycemicLoad = uiState.glycemicSimulation?.totalGlycemicLoad,
                             isSaving = uiState.isSaving,
                             hasSavedSnapshot = uiState.hasSavedSnapshot,
                         )
@@ -257,7 +291,7 @@ fun FinalResultScreen(
 
                 uiState.glycemicSimulation?.let { simulation ->
                     item(key = "__glycemic_curve_card__") {
-                        androidx.compose.foundation.layout.Box(
+                        Box(
                             modifier = Modifier
                                 .animateItem()
                                 .fluidReveal(index = 2),
@@ -300,7 +334,7 @@ fun FinalResultScreen(
                 item(key = "__detail_header__") {
                     UgoSectionHeader(
                         title = "Dettaglio alimenti (${totals.lines.size})",
-                        subtitle = "Tocca un alimento per correggere nome, peso o abbinamento",
+                        subtitle = "Usa − / + o tocca il peso per correggere la porzione",
                         actionLabel = "+ Aggiungi",
                         onAction = { addingManualFood = true },
                         modifier = Modifier.animateItem(),
@@ -308,10 +342,10 @@ fun FinalResultScreen(
                 }
 
                 itemsIndexed(totals.lines) { index, line ->
-                    androidx.compose.foundation.layout.Box(
+                    Box(
                         modifier = Modifier
                             .animateItem()
-                            .fluidReveal(index = (index + 3).coerceAtMost(6)),
+                            .fluidReveal(index = (index + 3).coerceAtMost(5)),
                     ) {
                         FoodLineCard(
                             line = line,
@@ -337,7 +371,7 @@ fun FinalResultScreen(
 
             if (uiState.showGroundTruthCta || uiState.showBenchmarkGroundTruthCta) {
                 item(key = "__ground_truth__") {
-                    androidx.compose.foundation.layout.Box(modifier = Modifier.animateItem()) {
+                    Box(modifier = Modifier.animateItem()) {
                         GroundTruthPromptCard(
                             showGroundTruth = uiState.showGroundTruthCta,
                             showBenchmark = uiState.showBenchmarkGroundTruthCta,
@@ -352,10 +386,29 @@ fun FinalResultScreen(
 
     val lineIndex = correctingLineIndex
     if (lineIndex != null) {
-        ModalBottomSheet(onDismissRequest = { correctingLineIndex = null }) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { correctingLineIndex = null },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 4.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
                 Text(
-                    text = "Cerca l'alimento nelle tue tabelle",
+                    text = "Abbina alimento dalle tabelle",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -376,7 +429,7 @@ fun FinalResultScreen(
         val isGramsError = editingGramsText.isNotBlank() && parsedEditGrams == null
         val canSaveEdit = editingNameText.isNotBlank() && parsedEditGrams != null
 
-        com.ugocalc.app.ui.components.UgoModalDialog(
+        UgoModalDialog(
             onDismissRequest = { editingLineIndex = null },
             title = {
                 Text(
@@ -393,7 +446,7 @@ fun FinalResultScreen(
                         label = { Text("Nome") },
                         singleLine = true,
                         isError = editingNameText.isBlank(),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
@@ -407,9 +460,25 @@ fun FinalResultScreen(
                             { Text("Inserisci un valore positivo (es. 80 o 80,5)") }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        QUICK_PORTIONS_G.forEach { grams ->
+                            val selected = parsedEditGrams == grams.toDouble()
+                            FilterChip(
+                                selected = selected,
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    editingGramsText = grams.toString()
+                                },
+                                label = { Text("${grams}g") },
+                            )
+                        }
+                    }
                 }
             },
             confirmButton = {
@@ -419,7 +488,7 @@ fun FinalResultScreen(
                         viewModel.correctRecognizedFood(editIndex, editingNameText, parsedEditGrams)
                         editingLineIndex = null
                     },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(50),
                 ) {
                     Text("Salva")
                 }
@@ -433,10 +502,29 @@ fun FinalResultScreen(
     }
 
     if (addingManualFood) {
-        ModalBottomSheet(onDismissRequest = { addingManualFood = false }) {
-            Column(modifier = Modifier.padding(16.dp)) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        ModalBottomSheet(
+            onDismissRequest = { addingManualFood = false },
+            sheetState = sheetState,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+            containerColor = MaterialTheme.colorScheme.surface,
+            dragHandle = {
+                Box(
+                    modifier = Modifier
+                        .padding(top = 12.dp, bottom = 4.dp)
+                        .size(width = 36.dp, height = 4.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(MaterialTheme.colorScheme.outlineVariant),
+                )
+            },
+        ) {
+            Column(
+                modifier = Modifier
+                    .navigationBarsPadding()
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+            ) {
                 Text(
-                    text = "Aggiungi un alimento dalle tue tabelle",
+                    text = "Aggiungi alimento al pasto",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(bottom = 12.dp),
@@ -457,7 +545,7 @@ fun FinalResultScreen(
         val parsedManualGrams = pendingManualGramsText.parsePositiveLocaleDoubleOrNull()
         val isManualGramsError = pendingManualGramsText.isNotBlank() && parsedManualGrams == null
 
-        com.ugocalc.app.ui.components.UgoModalDialog(
+        UgoModalDialog(
             onDismissRequest = { pendingManualEntry = null },
             title = {
                 Text(
@@ -479,7 +567,7 @@ fun FinalResultScreen(
                             { Text("Inserisci una quantità positiva") }
                         } else null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(14.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
                     FlowRow(
@@ -490,7 +578,10 @@ fun FinalResultScreen(
                             val selected = parsedManualGrams == grams.toDouble()
                             FilterChip(
                                 selected = selected,
-                                onClick = { pendingManualGramsText = grams.toString() },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    pendingManualGramsText = grams.toString()
+                                },
                                 label = { Text("${grams}g") },
                             )
                         }
@@ -504,7 +595,7 @@ fun FinalResultScreen(
                         parsedManualGrams?.let { grams -> viewModel.addManualFood(manualEntry, grams) }
                         pendingManualEntry = null
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(50),
                 ) {
                     Text("Aggiungi")
                 }
@@ -519,8 +610,81 @@ fun FinalResultScreen(
 }
 
 @Composable
+private fun InlineMealTitleBar(
+    title: String,
+    onTitleChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    UgoCard(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(30.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Edit,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(15.dp),
+                )
+            }
+            Box(
+                modifier = Modifier.weight(1f),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                if (title.isEmpty()) {
+                    Text(
+                        text = "Nome del piatto…",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                BasicTextField(
+                    value = title,
+                    onValueChange = onTitleChange,
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    ),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            if (title.isNotEmpty()) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Cancella nome",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                    modifier = Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .clickable { onTitleChange("") },
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun HeroNutritionCard(
     totals: AnalysisTotals,
+    modelNames: List<String>,
+    glycemicLoad: Double?,
     isSaving: Boolean,
     hasSavedSnapshot: Boolean,
 ) {
@@ -556,25 +720,31 @@ private fun HeroNutritionCard(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (isSaving || hasSavedSnapshot) {
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = if (isSaving) {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            } else {
-                                UgoSemanticColors.successContainer
-                            },
-                        ) {
-                            Text(
-                                text = if (isSaving) "Salvataggio..." else "Salvato ✓",
-                                style = MaterialTheme.typography.labelSmall,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isSaving) {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
+                        AnimatedContent(
+                            targetState = isSaving,
+                            transitionSpec = { UgoMotion.stateCrossfade() },
+                            label = "hero_save_badge",
+                        ) { saving ->
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = if (saving) {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
                                 } else {
-                                    UgoSemanticColors.onSuccessContainer
+                                    UgoSemanticColors.successContainer
                                 },
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                            )
+                            ) {
+                                Text(
+                                    text = if (saving) "Salvataggio..." else "Salvato ✓",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (saving) {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    } else {
+                                        UgoSemanticColors.onSuccessContainer
+                                    },
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                                )
+                            }
                         }
                     }
                 }
@@ -602,6 +772,9 @@ private fun HeroNutritionCard(
                 Text(
                     text = buildString {
                         append("~$estimatedKcal kcal")
+                        if (glycemicLoad != null && glycemicLoad > 0.0) {
+                            append(" · GL ${"%.1f".format(Locale.ITALIAN, glycemicLoad)}")
+                        }
                         if (totals.fpuCount >= 0.5) {
                             append(" · FPU ${"%.1f".format(Locale.ITALIAN, totals.fpuCount)}")
                         }
@@ -609,6 +782,7 @@ private fun HeroNutritionCard(
                     style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
 
@@ -633,6 +807,7 @@ private fun HeroNutritionCard(
                 fraction = if (hasData) ((totals.totalChoG * 4.0) / totalMacroEnergy).toFloat() else 0f,
                 percentLabel = if (hasData) "${choPct.roundToInt()}%" else null,
                 accentColor = UgoSemanticColors.cho,
+                delayMillis = 0,
             )
             MacroProgressBarRow(
                 label = "Proteine",
@@ -641,6 +816,7 @@ private fun HeroNutritionCard(
                 fraction = if (hasData) ((totals.totalProteineG * 4.0) / totalMacroEnergy).toFloat() else 0f,
                 percentLabel = if (hasData) "${protPct.roundToInt()}%" else null,
                 accentColor = UgoSemanticColors.protein,
+                delayMillis = 80,
             )
             MacroProgressBarRow(
                 label = "Grassi",
@@ -649,7 +825,31 @@ private fun HeroNutritionCard(
                 fraction = if (hasData) ((totals.totalGrassiG * 9.0) / totalMacroEnergy).toFloat() else 0f,
                 percentLabel = if (hasData) "${fatPct.roundToInt()}%" else null,
                 accentColor = UgoSemanticColors.fat,
+                delayMillis = 160,
             )
+        }
+
+        if (modelNames.isNotEmpty()) {
+            Spacer(Modifier.height(12.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                modelNames.forEach { name ->
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Text(
+                            text = name,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -669,6 +869,7 @@ private fun FoodLineCard(
 ) {
     val minusInteraction = remember { MutableInteractionSource() }
     val plusInteraction = remember { MutableInteractionSource() }
+    val changeInteraction = remember { MutableInteractionSource() }
     UgoCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -677,7 +878,7 @@ private fun FoodLineCard(
         borderColor = if (line.isExcluded) {
             MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
         } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (com.ugocalc.app.ui.components.isDarkSurfaceTheme()) 0.45f else 0.35f)
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkSurfaceTheme()) 0.45f else 0.35f)
         },
         contentPadding = PaddingValues(15.dp),
     ) {
@@ -736,7 +937,10 @@ private fun FoodLineCard(
                                 style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onSurface,
-                                modifier = Modifier.padding(horizontal = 10.dp),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(50))
+                                    .clickable(onClick = onEdit)
+                                    .padding(horizontal = 10.dp, vertical = 3.dp),
                             )
                             Surface(
                                 onClick = { onAdjustWeight(10f) },
@@ -795,9 +999,9 @@ private fun FoodLineCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                OutlinedButton(
+                FilledTonalButton(
                     onClick = onMatchManually,
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(50),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                 ) {
                     Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -807,7 +1011,7 @@ private fun FoodLineCard(
                 if (onlineResearchState == null) {
                     OutlinedButton(
                         onClick = onSearchOnline,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(50),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     ) {
                         Icon(Icons.Filled.TravelExplore, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -837,27 +1041,35 @@ private fun FoodLineCard(
                 glycemicLoad = lineGl,
                 showDecimals = true,
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    text = "Abbinato: ${line.match?.voceTabellaAbbinata}",
+                    text = "Tabella: ${line.match?.voceTabellaAbbinata}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(
-                    text = "Cambia",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .clickable(onClick = onMatchManually)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
-                )
+                Surface(
+                    onClick = onMatchManually,
+                    interactionSource = changeInteraction,
+                    shape = RoundedCornerShape(50),
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                    modifier = Modifier.springPressScale(changeInteraction, pressedScale = 0.92f),
+                ) {
+                    Text(
+                        text = "Cambia",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
         }
     }

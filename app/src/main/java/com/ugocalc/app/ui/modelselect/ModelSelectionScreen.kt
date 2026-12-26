@@ -154,20 +154,28 @@ fun ModelSelectionScreen(
         onBack = onBack,
         bottomBar = {
             Surface(
-                color = MaterialTheme.colorScheme.surface,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 tonalElevation = 0.dp,
+                shadowElevation = 6.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    val proceedInteraction = remember { MutableInteractionSource() }
+                    val proceedHaptic = LocalHapticFeedback.current
                     Button(
                         enabled = canProceed,
-                        onClick = { onNext(viewModel.confirmSelectionAndProceed()) },
+                        onClick = {
+                            proceedHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onNext(viewModel.confirmSelectionAndProceed())
+                        },
+                        interactionSource = proceedInteraction,
                         shape = RoundedCornerShape(50),
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding()
                             .padding(horizontal = 20.dp, vertical = 12.dp)
-                            .height(52.dp),
+                            .height(52.dp)
+                            .springPressScale(proceedInteraction, pressedScale = 0.965f),
                     ) {
                         val ctaLabel = when {
                             selectedCount == 0 -> "Seleziona almeno 1 modello"
@@ -442,20 +450,20 @@ fun ModelGuidanceRow(
     val interaction = remember { MutableInteractionSource() }
     val cardBg by animateColorAsState(
         targetValue = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainerLowest
         },
-        animationSpec = UgoMotion.colorTween(220),
+        animationSpec = UgoMotion.colorTween(200),
         label = "model_row_bg_${model.uid}",
     )
     val borderColor by animateColorAsState(
         targetValue = if (isSelected) {
             MaterialTheme.colorScheme.primary
         } else {
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
         },
-        animationSpec = UgoMotion.colorTween(220),
+        animationSpec = UgoMotion.colorTween(200),
         label = "model_row_border_${model.uid}",
     )
     val checkBg by animateColorAsState(
@@ -479,15 +487,15 @@ fun ModelGuidanceRow(
             onClick()
         },
         interactionSource = interaction,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
         color = cardBg,
         border = BorderStroke(
-            width = if (isSelected) 1.5.dp else 1.dp,
+            width = if (isSelected) 1.5.dp else 0.75.dp,
             color = borderColor,
         ),
         modifier = modifier
             .fillMaxWidth()
-            .springPressScale(interaction, pressedScale = 0.965f),
+            .springPressScale(interaction, pressedScale = 0.97f),
     ) {
         Row(
             modifier = Modifier
@@ -496,12 +504,21 @@ fun ModelGuidanceRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            ModelLogoBox(
-                logoRes = model.logoRes,
-                displayName = model.displayName,
-                subtitle = model.subtitle,
+            Surface(
                 modifier = Modifier.size(40.dp),
-            )
+                shape = RoundedCornerShape(11.dp),
+                color = Color.White,
+                border = BorderStroke(0.5.dp, Color.Black.copy(alpha = 0.08f)),
+            ) {
+                ModelLogoBox(
+                    logoRes = model.logoRes,
+                    displayName = model.displayName,
+                    subtitle = model.subtitle,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(5.dp),
+                )
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = model.displayName,

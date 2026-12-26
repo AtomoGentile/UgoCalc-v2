@@ -1,6 +1,7 @@
 package com.ugocalc.app.ui.history
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -25,12 +27,9 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,20 +46,22 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import com.ugocalc.app.domain.glycemic.GlycemicIndexResolver
 import com.ugocalc.app.domain.inference.model.SessionMode
 import com.ugocalc.app.domain.model.CalculatedFoodLine
-import com.ugocalc.app.ui.components.AnimatedMacroMetricTile
+import com.ugocalc.app.ui.components.AnimatedMetricValue
 import com.ugocalc.app.ui.components.BannerTone
+import com.ugocalc.app.ui.components.CompactMacroSummaryRow
 import com.ugocalc.app.ui.components.EditorialDetailScaffold
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FloatingSplitPillActions
 import com.ugocalc.app.ui.components.GlycemicCurveCard
-import com.ugocalc.app.ui.components.MacroPill
-import com.ugocalc.app.ui.components.MacronutrientPieChart
+import com.ugocalc.app.ui.components.MacroProgressBarRow
+import com.ugocalc.app.ui.components.MacroProgressRing
 import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoConfirmDialog
 import com.ugocalc.app.ui.components.UgoSectionHeader
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.formatMealShareSummary
+import com.ugocalc.app.ui.components.isDarkSurfaceTheme
 import com.ugocalc.app.ui.components.shareText
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 import java.text.SimpleDateFormat
@@ -84,11 +85,15 @@ fun HistoryDetailScreen(
     var showDeleteConfirm by remember { mutableStateOf(false) }
 
     val macroSum = uiState.totalChoG + uiState.totalProteineG + uiState.totalGrassiG
-    val choPercent = if (macroSum > 0) uiState.totalChoG / macroSum * 100.0 else 0.0
-    val proteinePercent = if (macroSum > 0) uiState.totalProteineG / macroSum * 100.0 else 0.0
-    val grassiPercent = if (macroSum > 0) (100.0 - choPercent - proteinePercent).coerceIn(0.0, 100.0) else 0.0
+    val hasData = macroSum > 0.0
+    val totalMacroEnergy = (uiState.totalChoG * 4.0 + uiState.totalProteineG * 4.0 + uiState.totalGrassiG * 9.0).coerceAtLeast(1.0)
+    val choPercent = if (hasData) uiState.totalChoG / macroSum * 100.0 else 0.0
+    val proteinePercent = if (hasData) uiState.totalProteineG / macroSum * 100.0 else 0.0
+    val grassiPercent = if (hasData) (100.0 - choPercent - proteinePercent).coerceIn(0.0, 100.0) else 0.0
     val kcalEstimate = (uiState.totalChoG * 4.0 + uiState.totalGrassiG * 9.0 + uiState.totalProteineG * 4.0).roundToInt()
     val isRistorante = uiState.sessionMode == SessionMode.RISTORANTE.name
+    val resolvedGl = uiState.glycemicSimulation?.totalGlycemicLoad
+        ?: uiState.glycemicLoad.takeIf { it > 0.0 }
     val canShare = uiState.lines.isNotEmpty() || uiState.foodTitle.isNotBlank() ||
         uiState.totalChoG > 0.0 || uiState.totalGrassiG > 0.0 || uiState.totalProteineG > 0.0
 
@@ -109,8 +114,7 @@ fun HistoryDetailScreen(
                     lines = uiState.lines,
                     totalProteineG = uiState.totalProteineG,
                     estimatedKcal = kcalEstimate,
-                    glycemicLoad = uiState.glycemicSimulation?.totalGlycemicLoad
-                        ?: uiState.glycemicLoad.takeIf { it > 0.0 },
+                    glycemicLoad = resolvedGl,
                     sessionModeLabel = modeText,
                     dateLabel = dateText,
                 )
@@ -139,7 +143,9 @@ fun HistoryDetailScreen(
         },
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .navigationBarsPadding(),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -148,7 +154,8 @@ fun HistoryDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .fluidReveal(index = 0),
-                    contentPadding = PaddingValues(16.dp),
+                    shape = RoundedCornerShape(26.dp),
+                    contentPadding = PaddingValues(20.dp),
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -158,7 +165,7 @@ fun HistoryDetailScreen(
                         uiState.analyzedAtEpochMillis?.let { millis ->
                             Text(
                                 text = detailDateFormat.format(Date(millis)),
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -168,7 +175,7 @@ fun HistoryDetailScreen(
                                 color = if (isRistorante) {
                                     MaterialTheme.colorScheme.secondaryContainer
                                 } else {
-                                    MaterialTheme.colorScheme.surfaceContainerHigh
+                                    MaterialTheme.colorScheme.surfaceContainerLow
                                 },
                             ) {
                                 Row(
@@ -179,12 +186,22 @@ fun HistoryDetailScreen(
                                     Icon(
                                         imageVector = if (isRistorante) Icons.Default.Restaurant else Icons.Default.Home,
                                         contentDescription = null,
-                                        modifier = Modifier.size(14.dp),
+                                        tint = if (isRistorante) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.primary
+                                        },
+                                        modifier = Modifier.size(13.dp),
                                     )
                                     Text(
                                         text = if (isRistorante) "Ristorante" else "Casa",
                                         style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Medium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isRistorante) {
+                                            MaterialTheme.colorScheme.onSecondaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
                                     )
                                 }
                             }
@@ -193,58 +210,98 @@ fun HistoryDetailScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    MacronutrientPieChart(
-                        choPercent = choPercent,
-                        grassiPercent = grassiPercent,
-                        proteinePercent = proteinePercent,
-                        choGrams = uiState.totalChoG,
-                        grassiGrams = uiState.totalGrassiG,
-                        proteineGrams = uiState.totalProteineG,
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
                     ) {
-                        AnimatedMacroMetricTile(
-                            label = "CHO",
-                            targetValue = uiState.totalChoG.toFloat(),
-                            decimals = 1,
-                            unit = "g",
-                            accentColor = UgoSemanticColors.cho,
+                        Column(
                             modifier = Modifier.weight(1f),
-                        )
-                        AnimatedMacroMetricTile(
-                            label = "Proteine",
-                            targetValue = uiState.totalProteineG.toFloat(),
-                            decimals = 1,
-                            unit = "g",
-                            accentColor = UgoSemanticColors.protein,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AnimatedMacroMetricTile(
-                            label = "Grassi",
-                            targetValue = uiState.totalGrassiG.toFloat(),
-                            decimals = 1,
-                            unit = "g",
-                            accentColor = UgoSemanticColors.fat,
-                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = "CARBOIDRATI TOTALI",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                AnimatedMetricValue(
+                                    targetValue = uiState.totalChoG.toFloat(),
+                                    decimals = 1,
+                                    style = MaterialTheme.typography.displayMedium,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = "g",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = UgoSemanticColors.cho,
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                )
+                            }
+                            Text(
+                                text = buildString {
+                                    append("~$kcalEstimate kcal")
+                                    if (resolvedGl != null && resolvedGl > 0.0) {
+                                        append(" · GL ${"%.1f".format(Locale.ITALIAN, resolvedGl)}")
+                                    }
+                                },
+                                style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+
+                        MacroProgressRing(
+                            choG = uiState.totalChoG,
+                            grassiG = uiState.totalGrassiG,
+                            proteineG = uiState.totalProteineG,
+                            estimatedKcal = kcalEstimate,
+                            dailyKcalTarget = kcalEstimate.coerceAtLeast(1),
+                            size = 90.dp,
+                            strokeWidth = 9.dp,
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(18.dp))
 
-                    MacroPill(
-                        label = "Energia stimata",
-                        value = "~$kcalEstimate kcal",
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MacroProgressBarRow(
+                            label = "Carboidrati",
+                            grams = uiState.totalChoG,
+                            decimals = 1,
+                            fraction = if (hasData) ((uiState.totalChoG * 4.0) / totalMacroEnergy).toFloat() else 0f,
+                            percentLabel = if (hasData) "${choPercent.roundToInt()}%" else null,
+                            accentColor = UgoSemanticColors.cho,
+                            delayMillis = 0,
+                        )
+                        MacroProgressBarRow(
+                            label = "Proteine",
+                            grams = uiState.totalProteineG,
+                            decimals = 1,
+                            fraction = if (hasData) ((uiState.totalProteineG * 4.0) / totalMacroEnergy).toFloat() else 0f,
+                            percentLabel = if (hasData) "${proteinePercent.roundToInt()}%" else null,
+                            accentColor = UgoSemanticColors.protein,
+                            delayMillis = 80,
+                        )
+                        MacroProgressBarRow(
+                            label = "Grassi",
+                            grams = uiState.totalGrassiG,
+                            decimals = 1,
+                            fraction = if (hasData) ((uiState.totalGrassiG * 9.0) / totalMacroEnergy).toFloat() else 0f,
+                            percentLabel = if (hasData) "${grassiPercent.roundToInt()}%" else null,
+                            accentColor = UgoSemanticColors.fat,
+                            delayMillis = 160,
+                        )
+                    }
 
                     if (uiState.modelNames.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -252,11 +309,12 @@ fun HistoryDetailScreen(
                             uiState.modelNames.forEach { modelName ->
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
                                 ) {
                                     Text(
                                         text = modelName,
                                         style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                                     )
@@ -269,7 +327,7 @@ fun HistoryDetailScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Button(
                             onClick = { onOpenV2Details(record.id) },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(50),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Icon(
@@ -278,7 +336,7 @@ fun HistoryDetailScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(modifier = Modifier.size(8.dp))
-                            Text("Mostra analisi V2 (Shadow)")
+                            Text("Mostra analisi V2 (Shadow)", fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -286,9 +344,7 @@ fun HistoryDetailScreen(
 
             uiState.glycemicSimulation?.let { simulation ->
                 item(key = "glycemic_curve") {
-                    androidx.compose.foundation.layout.Box(
-                        modifier = Modifier.fluidReveal(index = 1),
-                    ) {
+                    Box(modifier = Modifier.fluidReveal(index = 1)) {
                         GlycemicCurveCard(
                             simulation = simulation,
                             targetMaxMgDl = uiState.targetPostPrandialMaxMgDl,
@@ -310,17 +366,17 @@ fun HistoryDetailScreen(
 
             item(key = "breakdown_header") {
                 UgoSectionHeader(
-                    title = "Dettaglio alimenti",
-                    subtitle = "${uiState.lines.size} elementi analizzati",
+                    title = "Dettaglio alimenti (${uiState.lines.size})",
+                    subtitle = if (uiState.lines.size == 1) "1 elemento analizzato" else "${uiState.lines.size} elementi analizzati",
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
 
             itemsIndexed(uiState.lines, key = { idx, line -> "${idx}_${line.recognizedFood.nome}" }) { idx, line ->
-                androidx.compose.foundation.layout.Box(
+                Box(
                     modifier = Modifier
                         .animateItem()
-                        .fluidReveal(index = (idx + 2).coerceAtMost(6)),
+                        .fluidReveal(index = (idx + 2).coerceAtMost(5)),
                 ) {
                     HistoryFoodLineCard(line = line)
                 }
@@ -343,12 +399,17 @@ fun HistoryDetailScreen(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
     UgoCard(
         modifier = Modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(14.dp),
+        shape = RoundedCornerShape(20.dp),
+        borderColor = if (line.isExcluded) {
+            MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+        } else {
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDarkSurfaceTheme()) 0.45f else 0.35f)
+        },
+        contentPadding = PaddingValues(15.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -359,18 +420,27 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
                 text = line.recognizedFood.nome,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.weight(1f).padding(end = 8.dp),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(end = 8.dp),
             )
             Surface(
                 shape = RoundedCornerShape(50),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
             ) {
                 Text(
-                    text = "${line.recognizedFood.pesoStimatoG.toInt()} g",
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
+                    text = if (line.recognizedFood.isTrascurabile) {
+                        "trascurabile"
+                    } else {
+                        "${line.recognizedFood.pesoStimatoG.roundToInt()} g"
+                    },
+                    style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                 )
             }
         }
@@ -384,47 +454,24 @@ private fun HistoryFoodLineCard(line: CalculatedFoodLine) {
                 tone = BannerTone.ERROR,
             )
         } else {
+            Spacer(modifier = Modifier.height(8.dp))
+            val lineGl = line.tableEntry?.takeIf { line.choContributionG > 0.0 }?.let { entry ->
+                GlycemicIndexResolver.resolve(entry).gi * line.choContributionG / 100.0
+            }
+            CompactMacroSummaryRow(
+                choG = line.choContributionG,
+                proteineG = line.proteineContributionG,
+                grassiG = line.grassiContributionG,
+                glycemicLoad = lineGl,
+                showDecimals = true,
+            )
             line.tableEntry?.nome?.takeIf { !it.equals(line.recognizedFood.nome, ignoreCase = true) }?.let { matchedName ->
                 Text(
                     text = "Tabella: $matchedName",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 4.dp),
+                    modifier = Modifier.padding(top = 6.dp),
                 )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                MacroPill(
-                    label = "CHO",
-                    value = "${"%.1f".format(line.choContributionG)} g",
-                    containerColor = UgoSemanticColors.choContainer,
-                    contentColor = UgoSemanticColors.onChoContainer,
-                )
-                MacroPill(
-                    label = "Prot",
-                    value = "${"%.1f".format(line.proteineContributionG)} g",
-                    containerColor = UgoSemanticColors.proteinContainer,
-                    contentColor = UgoSemanticColors.onProteinContainer,
-                )
-                MacroPill(
-                    label = "Grassi",
-                    value = "${"%.1f".format(line.grassiContributionG)} g",
-                    containerColor = UgoSemanticColors.fatContainer,
-                    contentColor = UgoSemanticColors.onFatContainer,
-                )
-                line.tableEntry?.takeIf { line.choContributionG > 0.0 }?.let { entry ->
-                    val resolvedGi = GlycemicIndexResolver.resolve(entry)
-                    val lineGl = resolvedGi.gi * line.choContributionG / 100.0
-                    MacroPill(
-                        label = "GL",
-                        value = "%.1f".format(Locale.ITALIAN, lineGl),
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
             }
         }
     }

@@ -57,25 +57,19 @@ fun ShadowModelSettingsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            UgoCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fluidReveal(index = 0),
-                contentPadding = PaddingValues(14.dp),
-            ) {
-                StatusBanner(
-                    icon = Icons.Filled.Science,
-                    title = if (selectedIds.isEmpty()) {
-                        "Nessun modello shadow attivo"
-                    } else {
-                        "${selectedIds.size} modelli in shadow mode"
-                    },
-                    subtitle = "La pipeline V1 rimane visibile mentre i modelli selezionati testano il motore V2 in background.",
-                    tone = if (selectedIds.isEmpty()) BannerTone.INFO else BannerTone.WARNING,
-                )
-            }
+            StatusBanner(
+                icon = Icons.Filled.Science,
+                title = if (selectedIds.isEmpty()) {
+                    "Nessun modello shadow attivo"
+                } else {
+                    "${selectedIds.size} modelli in shadow mode"
+                },
+                subtitle = "La pipeline V1 rimane visibile mentre i modelli selezionati testano il motore V2 in background.",
+                tone = if (selectedIds.isEmpty()) BannerTone.INFO else BannerTone.WARNING,
+                modifier = Modifier.fluidReveal(index = 0),
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             BrandFilteredModelGrid(
                 models = analysisModels,

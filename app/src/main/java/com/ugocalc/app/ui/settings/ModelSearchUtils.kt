@@ -169,21 +169,10 @@ internal fun BrandFilteredModelGrid(
         }
 
         if (models.size > 5) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Cerca modello…") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (searchQuery.isNotEmpty()) {
-                        IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Filled.Close, contentDescription = "Cancella")
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier.fillMaxWidth(),
+            com.ugocalc.app.ui.components.EditorialSearchBarRow(
+                query = searchQuery,
+                onQueryChange = { searchQuery = it },
+                placeholder = "Cerca modello o provider…",
             )
 
             Spacer(modifier = Modifier.height(10.dp))

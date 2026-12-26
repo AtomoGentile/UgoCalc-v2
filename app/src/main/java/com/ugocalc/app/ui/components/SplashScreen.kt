@@ -78,12 +78,12 @@ fun SplashScreen(isLoading: Boolean = true) {
         }
     }
 
-    val backgroundColor = if (isDark) Color(0xFF0E1113) else Color(0xFFFAF9F6)
-    val glowColor = if (isDark) Color(0xFF34D399) else Color(0xFF15803D)
-    val titleColor = if (isDark) Color(0xFFF4F6F8) else Color(0xFF18181B)
-    val subtitleColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF52525B)
-    val cardColor = if (isDark) Color(0xFF15191C) else Color(0xFFFFFFFF)
-    val borderColor = if (isDark) Color(0xFF2A3339) else Color(0xFFE5E2DC)
+    val backgroundColor = if (isDark) Color(0xFF0B0F14) else Color(0xFFF4F6F8)
+    val glowColor = if (isDark) Color(0xFF34D399) else Color(0xFF059669)
+    val titleColor = if (isDark) Color(0xFFF1F5F9) else Color(0xFF0F172A)
+    val subtitleColor = if (isDark) Color(0xFF94A3B8) else Color(0xFF64748B)
+    val cardColor = if (isDark) Color(0xFF141A22) else Color(0xFFFFFFFF)
+    val borderColor = if (isDark) Color(0xFF25303F) else Color(0xFFE2E8F0)
     val liftPx = with(density) { 16.dp.toPx() }
 
     Box(

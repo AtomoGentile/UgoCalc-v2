@@ -1,8 +1,10 @@
 package com.ugocalc.app.ui.results
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,8 +25,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CenterFocusStrong
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Refresh
@@ -36,22 +38,23 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,8 +73,10 @@ import com.ugocalc.app.ui.components.StatusBanner
 import com.ugocalc.app.ui.components.UgoCard
 import com.ugocalc.app.ui.components.UgoMotion
 import com.ugocalc.app.ui.components.UgoSectionHeader
+import com.ugocalc.app.ui.components.fluidPopOnChange
 import com.ugocalc.app.ui.components.fluidReveal
 import com.ugocalc.app.ui.components.springChevronRotation
+import com.ugocalc.app.ui.components.springPressScale
 import com.ugocalc.app.ui.theme.UgoSemanticColors
 
 /** Visualizzazione dei risultati del Passaggio 1, separati per modello (§2.4 punto 4). */
@@ -87,6 +92,7 @@ fun VisionResultsScreen(
     viewModel: VisionResultsViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val haptic = LocalHapticFeedback.current
 
     LaunchedEffect(uiState.matchingDone) {
         if (uiState.matchingDone) {
@@ -101,28 +107,35 @@ fun VisionResultsScreen(
         bottomBar = {
             if (!uiState.allFailed && uiState.successfulOutcomes.isNotEmpty()) {
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     tonalElevation = 0.dp,
+                    shadowElevation = 6.dp,
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .navigationBarsPadding(),
                     ) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 20.dp, vertical = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
+                            val ctaInteraction = remember { MutableInteractionSource() }
                             Button(
-                                onClick = { viewModel.receiveCho() },
+                                onClick = {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    viewModel.receiveCho()
+                                },
+                                interactionSource = ctaInteraction,
                                 enabled = !uiState.isMatching,
                                 shape = RoundedCornerShape(50),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(52.dp),
+                                    .height(52.dp)
+                                    .springPressScale(ctaInteraction, pressedScale = 0.965f),
                             ) {
                                 Text(
                                     text = "Calcola CHO e Grassi",
@@ -527,9 +540,10 @@ private fun ModelResultCard(
     confidenceAlertThresholdPercent: Int = ConfidenceScore.DEFAULT_ALERT_THRESHOLD_PERCENT,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
     val isSelectedHighlight = showReferencePicker && isSelectedAsReference && outcome is ModelVisionOutcome.Success
     var showReasoning by rememberSaveable(outcome.model.uid) { mutableStateOf(false) }
-    val animatedBorderColor by androidx.compose.animation.animateColorAsState(
+    val animatedBorderColor by animateColorAsState(
         targetValue = when {
             outcome is ModelVisionOutcome.Failure -> MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
             isSelectedHighlight -> MaterialTheme.colorScheme.primary
@@ -543,12 +557,25 @@ private fun ModelResultCard(
         modifier = modifier.fillMaxWidth(),
         borderColor = animatedBorderColor,
         elevation = if (isSelectedHighlight) 3.dp else 1.dp,
-        contentPadding = PaddingValues(14.dp),
+        contentPadding = PaddingValues(15.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(
+                    if (showReferencePicker && outcome is ModelVisionOutcome.Success) {
+                        Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectAsReference()
+                            }
+                    } else {
+                        Modifier
+                    },
+                ),
         ) {
             Surface(
                 modifier = Modifier.size(40.dp),
@@ -572,33 +599,72 @@ private fun ModelResultCard(
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (outcome.model.subtitle.isNotBlank()) {
                     Text(
                         text = outcome.model.subtitle,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
             if (showReferencePicker && outcome is ModelVisionOutcome.Success) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                val pillBg by animateColorAsState(
+                    targetValue = if (isSelectedAsReference) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    animationSpec = UgoMotion.colorTween(180),
+                    label = "ref_pill_bg_${outcome.model.uid}",
+                )
+                val pillFg by animateColorAsState(
+                    targetValue = if (isSelectedAsReference) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = UgoMotion.colorTween(180),
+                    label = "ref_pill_fg_${outcome.model.uid}",
+                )
+                val refInteraction = remember { MutableInteractionSource() }
+                Surface(
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectAsReference()
+                    },
+                    interactionSource = refInteraction,
+                    shape = RoundedCornerShape(50),
+                    color = pillBg,
                     modifier = Modifier
-                        .clickable(onClick = onSelectAsReference)
-                        .padding(horizontal = 4.dp, vertical = 2.dp),
+                        .springPressScale(refInteraction, pressedScale = 0.92f)
+                        .fluidPopOnChange(isSelectedAsReference, popScale = 1.10f),
                 ) {
-                    RadioButton(
-                        selected = isSelectedAsReference,
-                        onClick = onSelectAsReference,
-                    )
-                    Text(
-                        text = "Usa",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (isSelectedAsReference) FontWeight.Bold else FontWeight.Normal,
-                        color = if (isSelectedAsReference) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (isSelectedAsReference) {
+                            Icon(
+                                imageVector = Icons.Filled.Check,
+                                contentDescription = null,
+                                tint = pillFg,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                        Text(
+                            text = if (isSelectedAsReference) "Attivo" else "Usa",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pillFg,
+                        )
+                    }
                 }
             }
         }
@@ -649,10 +715,10 @@ private fun ModelResultCard(
                         }
 
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                             border = BorderStroke(
-                                1.dp,
+                                0.75.dp,
                                 if (isCautious) {
                                     UgoSemanticColors.warning.copy(alpha = 0.45f)
                                 } else {
@@ -662,7 +728,7 @@ private fun ModelResultCard(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(
-                                modifier = Modifier.padding(10.dp),
+                                modifier = Modifier.padding(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                             ) {
                                 Row(
@@ -679,31 +745,42 @@ private fun ModelResultCard(
                                             .weight(1f)
                                             .padding(end = 8.dp),
                                     )
-                                    MacroPill(
-                                        label = "Peso",
-                                        value = weightDisplay,
-                                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    )
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                    ) {
+                                        Text(
+                                            text = weightDisplay,
+                                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
 
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    MacroPill(
-                                        label = "Confidenza",
-                                        value = food.confidenza.name.lowercase().replaceFirstChar { it.uppercase() },
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    Text(
+                                        text = "Confidenza ${food.confidenza.name.lowercase().replaceFirstChar { it.uppercase() }}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     if (isCautious) {
-                                        MacroPill(
-                                            label = "Cautela",
-                                            value = "CHO più alto",
-                                            containerColor = UgoSemanticColors.warningContainer,
-                                            contentColor = UgoSemanticColors.onWarningContainer,
-                                        )
+                                        Surface(
+                                            shape = RoundedCornerShape(50),
+                                            color = UgoSemanticColors.warningContainer,
+                                        ) {
+                                            Text(
+                                                text = "Cautela CHO",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = UgoSemanticColors.onWarningContainer,
+                                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                                            )
+                                        }
                                     }
                                 }
 

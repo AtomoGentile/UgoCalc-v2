@@ -44,25 +44,19 @@ fun NormalizationModelSettingsScreen(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            UgoCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .fluidReveal(index = 0),
-                contentPadding = PaddingValues(14.dp),
-            ) {
-                StatusBanner(
-                    icon = Icons.Filled.Tune,
-                    title = if (selectedIds.isEmpty()) {
-                        "Tutti i modelli attivi abilitati"
-                    } else {
-                        "${selectedIds.size} modelli selezionati"
-                    },
-                    subtitle = "Scegli quali modelli utilizzare per importare e normalizzare le tabelle nutrizionali.",
-                    tone = BannerTone.INFO,
-                )
-            }
+            StatusBanner(
+                icon = Icons.Filled.Tune,
+                title = if (selectedIds.isEmpty()) {
+                    "Tutti i modelli attivi abilitati"
+                } else {
+                    "${selectedIds.size} modelli selezionati"
+                },
+                subtitle = "Scegli quali modelli utilizzare per importare e normalizzare le tabelle nutrizionali.",
+                tone = BannerTone.INFO,
+                modifier = Modifier.fluidReveal(index = 0),
+            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             BrandFilteredModelGrid(
                 models = availableModels,

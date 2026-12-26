@@ -380,9 +380,20 @@ fun HistoryScreen(
                 var groupIdx = 0
                 groupedHistory.forEach { (dateLabel, entries) ->
                     val currentRevealIdx = (groupIdx++ + 2).coerceAtMost(5)
+                    val dayTotalCho = entries.sumOf { it.totalChoG }
+                    val dayMeta = buildString {
+                        append(dateLabel)
+                        append(" · ")
+                        append(if (entries.size == 1) "1 pasto" else "${entries.size} pasti")
+                        if (dayTotalCho > 0.0) {
+                            append(" · ")
+                            append(formatCompactGrams(dayTotalCho))
+                            append(" CHO")
+                        }
+                    }
                     item(key = "header_$dateLabel") {
                         EditorialSectionLabel(
-                            title = "$dateLabel · ${if (entries.size == 1) "1 pasto" else "${entries.size} pasti"}",
+                            title = dayMeta,
                             modifier = Modifier
                                 .animateItem()
                                 .padding(top = 6.dp),

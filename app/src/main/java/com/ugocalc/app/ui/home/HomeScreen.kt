@@ -53,6 +53,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
@@ -121,6 +122,7 @@ import com.ugocalc.app.ui.components.EditorialCanvasShell
 import com.ugocalc.app.ui.components.EditorialSearchBarRow
 import com.ugocalc.app.ui.components.EditorialSectionLabel
 import com.ugocalc.app.ui.components.EditorialTopBar
+import com.ugocalc.app.ui.components.EffortDotsIndicator
 import com.ugocalc.app.ui.components.FloatingCircleIconButton
 import com.ugocalc.app.ui.components.FramelessListRow
 import com.ugocalc.app.ui.components.MacroProgressBarRow
@@ -769,14 +771,18 @@ private fun HomePrimaryActionsBento(
         else primaryModel?.effortLabel(effectiveEffort) ?: effectiveEffort.label
     }
 
-    val modelSummary = when {
+    val scanSubtitle = when {
         uiState.tableCount == 0 -> "Ripristina le tabelle per iniziare"
-        !uiState.hasAnyAiKey -> "Tocca per collegare una chiave API"
+        !uiState.hasAnyAiKey -> "Collega una chiave API per attivare l'AI"
         !uiState.isOnline -> "Modalità offline · usa Manuale"
-        activeModels.size > 1 -> "${activeModels.size} modelli attivi"
-        primaryModel != null && realEffortLabel != null -> "${primaryModel.displayName} · $realEffortLabel"
+        else -> "Scatta o importa una foto del pasto"
+    }
+
+    val modelChipLabel = when {
+        !uiState.hasAnyAiKey -> "Configura AI"
+        activeModels.size > 1 -> "${activeModels.size} modelli"
         primaryModel != null -> primaryModel.displayName
-        else -> "Scegli modello AI"
+        else -> "Scegli modello"
     }
 
     val hasNote = uiState.promptNote.isNotBlank()
@@ -787,7 +793,7 @@ private fun HomePrimaryActionsBento(
             .animateContentSize(animationSpec = UgoMotion.sizeSpring()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        // Hero CTA: Scansiona piatto (stile Cal AI)
+        // Hero CTA: Scansiona piatto (stile Cal AI / Apple Health)
         val scanInteraction = remember { MutableInteractionSource() }
         Surface(
             onClick = onPhotoAiClick,
@@ -798,7 +804,7 @@ private fun HomePrimaryActionsBento(
             shadowElevation = if (isDark) 0.dp else 4.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .springPressScale(scanInteraction, pressedScale = 0.955f),
+                .springPressScale(scanInteraction, pressedScale = 0.96f),
         ) {
             Row(
                 modifier = Modifier
@@ -834,7 +840,7 @@ private fun HomePrimaryActionsBento(
                         maxLines = 1,
                     )
                     Text(
-                        text = modelSummary,
+                        text = scanSubtitle,
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.86f),
                         maxLines = 1,
@@ -842,58 +848,89 @@ private fun HomePrimaryActionsBento(
                     )
                 }
 
-                val pickerInteraction = remember { MutableInteractionSource() }
-                Surface(
-                    onClick = onOpenModelPicker,
-                    interactionSource = pickerInteraction,
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.18f),
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                Box(
                     modifier = Modifier
-                        .size(36.dp)
-                        .springPressScale(pickerInteraction, pressedScale = 0.88f),
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Rounded.KeyboardArrowDown,
-                            contentDescription = "Cambia modello AI",
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(20.dp),
+                    )
                 }
             }
         }
 
-        // Riga 2: Azioni secondarie pulite e simmetriche (Manuale + Barcode)
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            HomeQuickTileCard(
-                icon = Icons.Rounded.EditNote,
-                title = "Manuale",
-                subtitle = "${uiState.totalFoodCount} alimenti",
-                accent = UgoSemanticColors.protein,
-                onClick = onManualClick,
-                modifier = Modifier.weight(1f),
-            )
-            HomeQuickTileCard(
-                icon = Icons.Rounded.QrCodeScanner,
-                title = "Barcode",
-                subtitle = "Etichetta rapida",
-                accent = UgoSemanticColors.fat,
-                onClick = onBarcodeClick,
-                modifier = Modifier.weight(1f),
-            )
-        }
-
-        // Riga 3 discreta: chip Effort + toggle Nota AI (si espande solo al tocco)
+        // Riga 2: Barra rapida Modello AI + Effort + Nota AI (1 tocco, subito leggibile)
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (realEffortLabel != null && uiState.hasAnyAiKey && uiState.isOnline) {
+            val modelInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = onOpenModelPicker,
+                interactionSource = modelInteraction,
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = BorderStroke(
+                    width = 0.75.dp,
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f),
+                ),
+                shadowElevation = if (isDark) 0.dp else 1.dp,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .springPressScale(modelInteraction, pressedScale = 0.95f),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (primaryModel?.logoRes != null && activeModels.size <= 1) {
+                        Surface(
+                            modifier = Modifier.size(18.dp),
+                            shape = CircleShape,
+                            color = Color.White,
+                        ) {
+                            ModelLogoBox(
+                                logoRes = primaryModel.logoRes,
+                                displayName = primaryModel.displayName,
+                                subtitle = primaryModel.subtitle,
+                                modifier = Modifier.padding(2.dp),
+                            )
+                        }
+                    } else {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                    Text(
+                        text = modelChipLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    Icon(
+                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                        contentDescription = "Cambia modello AI",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+
+            if (effectiveEffort != null && realEffortLabel != null && uiState.hasAnyAiKey && uiState.isOnline) {
                 val effortInteraction = remember { MutableInteractionSource() }
                 Surface(
                     onClick = onOpenEffortPicker,
@@ -901,42 +938,32 @@ private fun HomePrimaryActionsBento(
                     shape = RoundedCornerShape(50),
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     border = BorderStroke(
-                        width = 0.5.dp,
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.5f else 0.4f),
+                        width = 0.75.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f),
                     ),
+                    shadowElevation = if (isDark) 0.dp else 1.dp,
                     modifier = Modifier.springPressScale(effortInteraction, pressedScale = 0.94f),
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        if (primaryModel?.logoRes != null && activeModels.size == 1) {
-                            Surface(
-                                modifier = Modifier.size(14.dp),
-                                shape = CircleShape,
-                                color = Color.White,
-                            ) {
-                                ModelLogoBox(
-                                    logoRes = primaryModel.logoRes,
-                                    displayName = primaryModel.displayName,
-                                    subtitle = primaryModel.subtitle,
-                                    modifier = Modifier.padding(1.5.dp),
-                                )
-                            }
-                        }
+                        EffortDotsIndicator(
+                            efforts = supportedEfforts,
+                            selectedEffort = effectiveEffort,
+                            activeColor = MaterialTheme.colorScheme.primary,
+                        )
                         Text(
-                            text = "Effort: $realEffortLabel",
+                            text = realEffortLabel,
                             style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
                         )
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.weight(1f))
 
             val noteActive = hasNote || showNoteField
             val noteBg by animateColorAsState(
@@ -964,30 +991,31 @@ private fun HomePrimaryActionsBento(
                 shape = RoundedCornerShape(50),
                 color = noteBg,
                 border = BorderStroke(
-                    width = 0.5.dp,
+                    width = 0.75.dp,
                     color = if (noteActive) {
                         MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
                     } else {
-                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.5f else 0.4f)
+                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = if (isDark) 0.55f else 0.45f)
                     },
                 ),
+                shadowElevation = if (isDark) 0.dp else 1.dp,
                 modifier = Modifier.springPressScale(noteInteraction, pressedScale = 0.94f),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
+                        imageVector = Icons.Rounded.EditNote,
                         contentDescription = null,
                         tint = noteFg,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(15.dp),
                     )
                     Text(
-                        text = if (hasNote) "Nota AI ✓" else "Aggiungi nota",
+                        text = if (hasNote) "Nota ✓" else "Nota",
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.SemiBold,
                         color = noteFg,
                         maxLines = 1,
                     )
@@ -1047,6 +1075,29 @@ private fun HomePrimaryActionsBento(
                     }
                 }
             }
+        }
+
+        // Riga 3: Azioni secondarie pulite e simmetriche (Manuale + Barcode)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            HomeQuickTileCard(
+                icon = Icons.Rounded.EditNote,
+                title = "Manuale",
+                subtitle = "${uiState.totalFoodCount} alimenti",
+                accent = UgoSemanticColors.protein,
+                onClick = onManualClick,
+                modifier = Modifier.weight(1f),
+            )
+            HomeQuickTileCard(
+                icon = Icons.Rounded.QrCodeScanner,
+                title = "Barcode",
+                subtitle = "Etichetta rapida",
+                accent = UgoSemanticColors.fat,
+                onClick = onBarcodeClick,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -1319,10 +1370,14 @@ private fun TodayNutritionCard(
                     )
                 }
                 Text(
-                    text = buildString {
-                        append(if (mealsCount == 1) "1 pasto" else "$mealsCount pasti")
-                        if (glycemicLoad > 0.0) {
-                            append(" · GL ${"%.1f".format(Locale.ITALIAN, glycemicLoad)}")
+                    text = if (mealsCount == 0) {
+                        "Nessun pasto oggi · inizia ora"
+                    } else {
+                        buildString {
+                            append(if (mealsCount == 1) "1 pasto" else "$mealsCount pasti")
+                            if (glycemicLoad > 0.0) {
+                                append(" · GL ${"%.1f".format(Locale.ITALIAN, glycemicLoad)}")
+                            }
                         }
                     },
                     style = MaterialTheme.typography.labelMedium,
@@ -1559,37 +1614,43 @@ private fun RecentMealsSection(
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
         ) {
             if (recentMeals.isEmpty()) {
-                FramelessListRow(
-                    onClick = {},
-                    showDivider = false,
-                    leading = {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(MaterialTheme.colorScheme.surfaceContainerLow),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Schedule,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    },
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 14.dp, horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(
-                        text = "Nessun pasto registrato",
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = "I tuoi pasti salvati appariranno qui.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Schedule,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        Text(
+                            text = "Nessun pasto registrato",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = "I tuoi pasti salvati appariranno qui.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             } else {
                 Column {
