@@ -724,34 +724,39 @@ fun EffortDotsIndicator(
 ) {
     if (efforts.isEmpty()) return
     val activeIdx = efforts.indexOf(selectedEffort).coerceAtLeast(0)
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    val animatedIdxState = animateFloatAsState(
+        targetValue = activeIdx.toFloat(),
+        animationSpec = UgoMotion.snappySpring(),
+        label = "effort_dot_active_idx",
+    )
+    val totalWidth = (efforts.size * 9).dp
+
+    Canvas(
+        modifier = modifier
+            .width(totalWidth)
+            .height(14.dp),
     ) {
-        efforts.forEachIndexed { index, _ ->
-            val isActive = index == activeIdx
-            val w by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (isActive) 2.4.dp else 3.5.dp,
-                animationSpec = UgoMotion.snappySpring(),
-                label = "effort_dot_w_$index",
-            )
-            val h by androidx.compose.animation.core.animateDpAsState(
-                targetValue = if (isActive) 12.dp else 3.5.dp,
-                animationSpec = UgoMotion.snappySpring(),
-                label = "effort_dot_h_$index",
-            )
-            val c by animateColorAsState(
-                targetValue = if (isActive) activeColor else inactiveColor,
-                animationSpec = UgoMotion.colorTween(160),
-                label = "effort_dot_c_$index",
-            )
-            Box(
-                modifier = Modifier
-                    .width(w)
-                    .height(h)
-                    .clip(RoundedCornerShape(50))
-                    .background(c),
+        val count = efforts.size
+        val stepX = if (count <= 1) 0f else (size.width - 4.dp.toPx()) / (count - 1).toFloat()
+        val startX = if (count <= 1) size.width / 2f else 2.dp.toPx()
+        val centerY = size.height / 2f
+        val baseDotW = 3.5.dp.toPx()
+        val activeBarW = 2.6.dp.toPx()
+        val baseDotH = 3.5.dp.toPx()
+        val activeBarH = 12.dp.toPx()
+        val animatedIdx = animatedIdxState.value
+
+        for (i in 0 until count) {
+            val proximity = (1f - kotlin.math.abs(animatedIdx - i.toFloat())).coerceIn(0f, 1f)
+            val w = baseDotW + (activeBarW - baseDotW) * proximity
+            val h = baseDotH + (activeBarH - baseDotH) * proximity
+            val color = androidx.compose.ui.graphics.lerp(inactiveColor, activeColor, proximity)
+            val cx = startX + i * stepX
+            drawRoundRect(
+                color = color,
+                topLeft = Offset(cx - w / 2f, centerY - h / 2f),
+                size = Size(w, h),
+                cornerRadius = CornerRadius(w / 2f, w / 2f),
             )
         }
     }
@@ -790,7 +795,7 @@ fun TactilePillEffortSlider(
 
     val stepCount = efforts.size
     val targetFraction = if (stepCount <= 1) 1f else activeIndex.toFloat() / (stepCount - 1).toFloat()
-    val animatedFraction by animateFloatAsState(
+    val animatedFractionState = animateFloatAsState(
         targetValue = if (isDragging) dragFraction else targetFraction,
         animationSpec = spring(
             dampingRatio = 0.78f,
@@ -798,7 +803,7 @@ fun TactilePillEffortSlider(
         ),
         label = "effort_pill_fraction",
     )
-    val dragScaleY by animateFloatAsState(
+    val dragScaleYState = animateFloatAsState(
         targetValue = if (isDragging) 1.045f else 1f,
         animationSpec = UgoMotion.snappySpring(),
         label = "effort_drag_scale",
@@ -843,7 +848,7 @@ fun TactilePillEffortSlider(
                 .fillMaxWidth()
                 .height(58.dp)
                 .graphicsLayer {
-                    scaleY = dragScaleY
+                    scaleY = dragScaleYState.value
                 }
                 .clip(RoundedCornerShape(50))
                 .onSizeChanged { trackWidthPx = it.width.toFloat().coerceAtLeast(1f) }
@@ -894,6 +899,7 @@ fun TactilePillEffortSlider(
                 val radius = h / 2f
                 val horizontalInset = radius * 0.92f
                 val usableWidth = (w - horizontalInset * 2f).coerceAtLeast(1f)
+                val animatedFraction = animatedFractionState.value
 
                 // Traccia completa a pillola
                 drawRoundRect(

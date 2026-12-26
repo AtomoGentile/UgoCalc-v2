@@ -281,17 +281,17 @@ fun FoodHubScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp)
-                    .padding(top = 20.dp),
+                    .padding(top = 8.dp),
             ) {
                 Text(
                     text = "Alimenti",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fluidReveal(index = 0),
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 // 3 visual quick-access pills
                 Row(
@@ -324,7 +324,7 @@ fun FoodHubScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Spacer(modifier = Modifier.height(16.dp))
 
                 EditorialSectionLabel(
                     title = "Database locale · valori per 100g",

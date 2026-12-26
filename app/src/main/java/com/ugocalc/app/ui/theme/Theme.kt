@@ -17,9 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -283,7 +283,7 @@ private val DefaultDarkSemanticColors = UgoSemanticPalette(
     onWarningContainer = Color(0xFFFEF3C7),
 )
 
-val LocalUgoSemanticColors = staticCompositionLocalOf { DefaultLightSemanticColors }
+val LocalUgoSemanticColors = compositionLocalOf { DefaultLightSemanticColors }
 
 /**
  * Palette semantica dedicata ai macronutrienti e agli stati di feedback.
@@ -664,10 +664,12 @@ fun UgoCalcTheme(
     }
 
     // Transizione cromatica fluida completa (cambio Casa ↔ Ristorante o Chiaro ↔ Scuro)
-    val themeAnimSpec = tween<Color>(
-        durationMillis = 340,
-        easing = com.ugocalc.app.ui.components.UgoMotion.FluidDecelerate,
-    )
+    val themeAnimSpec = remember {
+        tween<Color>(
+            durationMillis = 300,
+            easing = com.ugocalc.app.ui.components.UgoMotion.FluidDecelerate,
+        )
+    }
     val animatedPrimary by animateColorAsState(targetColors.primary, themeAnimSpec, label = "theme_primary")
     val animatedOnPrimary by animateColorAsState(targetColors.onPrimary, themeAnimSpec, label = "theme_on_primary")
     val animatedPrimaryContainer by animateColorAsState(targetColors.primaryContainer, themeAnimSpec, label = "theme_primary_container")

@@ -269,37 +269,38 @@ fun Modifier.springPressScale(
     pressedAlpha: Float = 0.92f,
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
-    val scale by animateFloatAsState(
+    val scaleState = animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
         animationSpec = if (pressed) {
             spring(dampingRatio = 0.90f, stiffness = 850f)
         } else {
-            spring(dampingRatio = 0.60f, stiffness = 420f)
+            spring(dampingRatio = 0.62f, stiffness = 440f)
         },
         label = "ugo_press_scale",
     )
-    val alpha by animateFloatAsState(
+    val alphaState = animateFloatAsState(
         targetValue = if (pressed) pressedAlpha else 1f,
-        animationSpec = tween(durationMillis = if (pressed) 70 else 160, easing = UgoMotion.FluidDecelerate),
+        animationSpec = tween(durationMillis = if (pressed) 65 else 150, easing = UgoMotion.FluidDecelerate),
         label = "ugo_press_alpha",
     )
     this.graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-        this.alpha = alpha
+        val s = scaleState.value
+        scaleX = s
+        scaleY = s
+        alpha = alphaState.value
     }
 }
 
 /**
  * Ingresso staggerato fluido eseguito una sola volta (GPU `graphicsLayer`, zero relayout).
- * Attende un breve lead (`45ms`) per sbocciare visibilmente mentre la transizione di pagina
+ * Attende un breve lead (`18ms`) per sbocciare istantaneamente mentre la transizione di pagina
  * si assesta, con molla morbida stile OriginOS / iOS.
  */
 fun Modifier.fluidReveal(
     index: Int = 0,
-    initialOffsetY: Dp = 24.dp,
-    initialScale: Float = 0.94f,
-    leadDelayMs: Long = 45L,
+    initialOffsetY: Dp = 16.dp,
+    initialScale: Float = 0.965f,
+    leadDelayMs: Long = 18L,
 ): Modifier = composed {
     var revealed by rememberSaveable { mutableStateOf(false) }
     val progress = remember { Animatable(if (revealed) 1f else 0f) }
@@ -308,13 +309,13 @@ fun Modifier.fluidReveal(
 
     LaunchedEffect(Unit) {
         if (!revealed) {
-            val totalDelayMs = leadDelayMs + UgoMotion.clampStaggerDelayMs(index)
+            val totalDelayMs = leadDelayMs + UgoMotion.clampStaggerDelayMs(index, stepMs = 30, maxSteps = 5)
             if (totalDelayMs > 0L) delay(totalDelayMs)
             progress.animateTo(
                 targetValue = 1f,
                 animationSpec = spring(
-                    dampingRatio = 0.80f,
-                    stiffness = 260f,
+                    dampingRatio = 0.82f,
+                    stiffness = 320f,
                 ),
             )
             revealed = true
@@ -550,7 +551,7 @@ fun UgoSwitch(
     val thumbPadding = 3.dp
     val travelPx = with(density) { (trackWidth - thumbSize - thumbPadding * 2).toPx() }
 
-    val progress by animateFloatAsState(
+    val progressState = animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = spring(
             dampingRatio = 0.68f,
@@ -559,7 +560,7 @@ fun UgoSwitch(
         label = "ugo_switch_progress",
     )
 
-    val pressExpand by animateFloatAsState(
+    val pressExpandState = animateFloatAsState(
         targetValue = if (pressed && enabled) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.85f, stiffness = 700f),
         label = "ugo_switch_press",
@@ -580,12 +581,6 @@ fun UgoSwitch(
         animationSpec = UgoMotion.colorTween(200),
         label = "ugo_switch_border",
     )
-
-    // Stretch liquido orizzontale durante la corsa centrale del cursore (picco a progress = 0.5)
-    val clampedP = progress.coerceIn(0f, 1f)
-    val midTravel = (1f - abs(clampedP * 2f - 1f)).coerceIn(0f, 1f)
-    val thumbScaleX = 1f + midTravel * 0.24f + pressExpand * 0.14f
-    val thumbScaleY = 1f - midTravel * 0.06f
 
     Box(
         modifier = modifier
@@ -618,9 +613,14 @@ fun UgoSwitch(
             modifier = Modifier
                 .size(thumbSize)
                 .graphicsLayer {
+                    val progress = progressState.value
+                    val pressExpand = pressExpandState.value
+                    // Stretch liquido orizzontale durante la corsa centrale del cursore (picco a progress = 0.5)
+                    val clampedP = progress.coerceIn(0f, 1f)
+                    val midTravel = (1f - abs(clampedP * 2f - 1f)).coerceIn(0f, 1f)
                     translationX = progress * travelPx
-                    scaleX = thumbScaleX
-                    scaleY = thumbScaleY
+                    scaleX = 1f + midTravel * 0.24f + pressExpand * 0.14f
+                    scaleY = 1f - midTravel * 0.06f
                     transformOrigin = TransformOrigin(if (checked) 0.72f else 0.28f, 0.5f)
                 },
             shape = CircleShape,
@@ -633,7 +633,8 @@ fun UgoSwitch(
 
 /**
  * Controllo segmentato con pillola elastica scorrevole su GPU (stile iOS UISegmentedControl /
- * OriginOS Atomic Pill): zero relayout durante il movimento, feedback aptico e stretch liquido.
+ * OriginOS Atomic Pill): zero relayout e zero ricomposizioni durante il movimento,
+ * feedback aptico e stretch liquido.
  */
 @Composable
 fun <T> UgoSegmentedControl(
@@ -655,19 +656,14 @@ fun <T> UgoSegmentedControl(
     val isDark = isDarkSurfaceTheme()
     val selectedIndex = options.indexOf(selectedOption).coerceAtLeast(0)
 
-    val animatedIndex by animateFloatAsState(
+    val animatedIndexState = animateFloatAsState(
         targetValue = selectedIndex.toFloat(),
         animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = 360f,
+            dampingRatio = 0.74f,
+            stiffness = 380f,
         ),
         label = "segmented_pill_index",
     )
-
-    // Stretch liquido orizzontale durante la corsa della pillola (effetto Aquamorphic / iOS)
-    val travelDelta = abs(animatedIndex - selectedIndex.toFloat()).coerceIn(0f, 1f)
-    val pillScaleX = 1f + travelDelta * 0.13f
-    val pillScaleY = 1f - travelDelta * 0.07f
 
     BoxWithConstraints(
         modifier = modifier
@@ -680,15 +676,17 @@ fun <T> UgoSegmentedControl(
         val slotWidth = maxWidth / count
         val slotWidthPx = with(LocalDensity.current) { slotWidth.toPx() }
 
-        // Pillola attiva GPU-composited
+        // Pillola attiva GPU-composited (zero recomposition per frame)
         Surface(
             modifier = Modifier
                 .width(slotWidth)
                 .fillMaxHeight()
                 .graphicsLayer {
+                    val animatedIndex = animatedIndexState.value
+                    val travelDelta = abs(animatedIndex - selectedIndex.toFloat()).coerceIn(0f, 1f)
                     translationX = animatedIndex * slotWidthPx
-                    scaleX = pillScaleX
-                    scaleY = pillScaleY
+                    scaleX = 1f + travelDelta * 0.13f
+                    scaleY = 1f - travelDelta * 0.07f
                 },
             shape = RoundedCornerShape(50),
             color = indicatorColor,
@@ -746,10 +744,10 @@ fun <T> UgoSegmentedControl(
  * Helper per rotazione fluida del chevron su `graphicsLayer` (0° chiuso -> 180° aperto).
  */
 fun Modifier.springChevronRotation(expanded: Boolean): Modifier = composed {
-    val rotation by animateFloatAsState(
+    val rotationState = animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
         animationSpec = UgoMotion.fluidSpring(),
         label = "ugo_chevron_rot",
     )
-    this.graphicsLayer { rotationZ = rotation }
+    this.graphicsLayer { rotationZ = rotationState.value }
 }

@@ -2,6 +2,14 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.9] - 2026-12-26
+
+### Added & Changed
+- **Animazioni e fluidità GPU a zero ricomposizioni**: lettura degli stati animati spostata dentro `graphicsLayer`/`Canvas` per `UgoSwitch`, `UgoSegmentedControl`, `UgoBottomNavigationBar`, `TactilePillEffortSlider`, `EffortDotsIndicator`, `springPressScale` e `LoadingOverlay`; `LocalUgoSemanticColors` passato a `compositionLocalOf` per eliminare i rallentamenti nei cambi *Casa ↔ Ristorante* e *Chiaro ↔ Scuro*; transizioni tab/dettaglio più rapide e `SplashScreen` allineato alla palette attuale.
+- **Sezioni e schermate unificate**: nuova barra rapida **Modello + Effort + Nota AI** subito sotto *Scansiona piatto* in Home, riepilogo CHO giornaliero sulle intestazioni di Cronologia, restyling completo di *Dettaglio pasto* con hero card moderna (`MacroProgressRing` + `MacroProgressBarRow`), icone/tinte semantiche in Impostazioni e allineamento spaziatura in *Alimenti*.
+- **Menù di risultato migliorato**: titolo piatto inline compatto in `FinalResultScreen`, barra inferiore a doppia azione (`+ Alimento` + `Fatto`), modifica diretta toccando i grammi con chip di porzione rapida anche nel dialogo di modifica, `ModalBottomSheet` arrotondati e pillola selezione modello al posto del `RadioButton` in `VisionResultsScreen`.
+- **Scelta modelli e passaggi AI ridisegnata**: restyling completo di *Modello & effort per passaggio* (banner riepilogativo con *Ripristina*, foglio modale dedicato con ricerca e filtri brand, pillole effort adattate al modello) e potenziamento di `ModelEffortBottomSheet` e picker completi con badge tier, conteggi brand e barra di ricerca editoriale.
+
 ## [1.0.0-beta.8] - 2026-12-25
 
 ### Added & Changed

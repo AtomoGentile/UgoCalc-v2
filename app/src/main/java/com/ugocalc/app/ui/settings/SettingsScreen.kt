@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Key
+import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Payments
@@ -69,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -103,6 +105,7 @@ private data class SettingsMenuItemData(
     val subtitle: String,
     val badgeText: String? = null,
     val badgePositive: Boolean = true,
+    val iconTint: Color? = null,
     val onClick: () -> Unit,
 )
 
@@ -199,10 +202,11 @@ fun SettingsScreen(
                 ),
                 SettingsMenuItemData(
                     id = "stage_models",
-                    icon = Icons.Outlined.AutoAwesome,
+                    icon = Icons.Outlined.Layers,
                     title = "Modello & effort per passaggio",
                     subtitle = "Percezione, arbitrato, matching, normalizzazione, ricerca online",
-                    badgeText = (settings.stageModelUids.size + settings.stageEfforts.size).takeIf { it > 0 }?.toString(),
+                    badgeText = (settings.stageModelUids.size + settings.stageEfforts.size).takeIf { it > 0 }?.let { "$it attivi" },
+                    iconTint = UgoSemanticColors.protein,
                     onClick = onOpenStageModels,
                 ),
             ),
@@ -215,6 +219,7 @@ fun SettingsScreen(
                     icon = Icons.Outlined.Palette,
                     title = "Tema e accessibilità",
                     subtitle = "Tema $activeThemeLabel · Testo ${(settings.textScale * 100).toInt()}%",
+                    iconTint = MaterialTheme.colorScheme.tertiary,
                     onClick = onOpenAccessibility,
                 ),
                 SettingsMenuItemData(
@@ -238,6 +243,7 @@ fun SettingsScreen(
                     },
                     badgeText = if (settings.showGlycemicCurve) "Attiva" else "Off",
                     badgePositive = settings.showGlycemicCurve,
+                    iconTint = MaterialTheme.colorScheme.secondary,
                     onClick = onOpenGlycemicProfile,
                 ),
                 SettingsMenuItemData(
@@ -245,6 +251,7 @@ fun SettingsScreen(
                     icon = Icons.Outlined.Backup,
                     title = "Backup e ripristino",
                     subtitle = "Esporta, importa o ripristina i dati locali",
+                    iconTint = UgoSemanticColors.protein,
                     onClick = onOpenBackup,
                 ),
                 SettingsMenuItemData(
@@ -390,14 +397,14 @@ fun SettingsScreen(
     ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = navBarBottom + 108.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = navBarBottom + 108.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             item(key = "settings_title") {
                 Text(
                     text = "Impostazioni",
                     style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.ExtraBold,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.fluidReveal(index = 0),
                 )
@@ -426,6 +433,11 @@ fun SettingsScreen(
             }
 
             item(key = "advanced_section") {
+                val advancedStatusLabel = when {
+                    settings.v2VisibleModeEnabled -> "V2"
+                    settings.v2ShadowModeEnabled -> "Shadow"
+                    else -> null
+                }
                 UgoCard(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -471,6 +483,20 @@ fun SettingsScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                        if (advancedStatusLabel != null) {
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = advancedStatusLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                )
+                            }
                         }
                         Icon(
                             imageVector = Icons.Filled.KeyboardArrowDown,
@@ -540,6 +566,7 @@ private fun SettingsMenuItemRow(item: SettingsMenuItemData) {
     val interaction = androidx.compose.runtime.remember {
         androidx.compose.foundation.interaction.MutableInteractionSource()
     }
+    val resolvedTint = item.iconTint ?: MaterialTheme.colorScheme.primary
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -557,13 +584,13 @@ private fun SettingsMenuItemRow(item: SettingsMenuItemData) {
             modifier = Modifier
                 .size(36.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
+                .background(resolvedTint.copy(alpha = 0.13f)),
             contentAlignment = Alignment.Center,
         ) {
             Icon(
                 imageVector = item.icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = resolvedTint,
                 modifier = Modifier.size(20.dp),
             )
         }

@@ -122,8 +122,11 @@ fun ModelEffortBottomSheet(
             ?: currentEffort
     }
 
-    val brands = remember(availableModels) {
-        availableModels.map { quickBrandName(it) }.distinct()
+    val brandCounts = remember(availableModels) {
+        availableModels.groupingBy { quickBrandName(it) }.eachCount()
+    }
+    val brands = remember(brandCounts) {
+        brandCounts.keys.toList()
     }
 
     val filteredModels = remember(availableModels, selectedBrand, searchQuery) {
@@ -196,12 +199,12 @@ fun ModelEffortBottomSheet(
 
                 AnimatedContent(
                     targetState = if (currentPage == ModelSheetPage.MODEL) {
-                        if (selectedModels.size > 1) "Modelli (${selectedModels.size})" else "Modello"
+                        if (selectedModels.size > 1) "Modelli (${selectedModels.size})" else "Modello AI"
                     } else {
                         if (selectedModels.size > 1) {
                             "Effort · ${selectedModels.size} modelli"
                         } else {
-                            "Effort · ${primarySelected?.displayName ?: "AI"}"
+                            "Effort AI"
                         }
                     },
                     transitionSpec = { UgoMotion.verticalLabelSwap(upward = currentPage == ModelSheetPage.EFFORT) },
@@ -213,7 +216,7 @@ fun ModelEffortBottomSheet(
                     Text(
                         text = headerTitle,
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -319,11 +322,11 @@ fun ModelEffortBottomSheet(
                                             },
                                             labelFor = { if (it) "Multi" else "Singolo" },
                                             containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                            indicatorColor = MaterialTheme.colorScheme.surface,
+                                            indicatorColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                             height = 34.dp,
                                             textStyle = MaterialTheme.typography.labelMedium,
                                             horizontalItemPadding = 6.dp,
-                                            modifier = Modifier.width(138.dp),
+                                            modifier = Modifier.width(136.dp),
                                         )
                                     }
 
@@ -334,14 +337,15 @@ fun ModelEffortBottomSheet(
                                         ) {
                                             item(key = "__all_brands__") {
                                                 BrandMiniPill(
-                                                    label = "Tutti",
+                                                    label = "Tutti (${availableModels.size})",
                                                     selected = selectedBrand == null,
                                                     onClick = { selectedBrand = null },
                                                 )
                                             }
                                             items(brands, key = { it }) { brand ->
+                                                val count = brandCounts[brand] ?: 0
                                                 BrandMiniPill(
-                                                    label = brand,
+                                                    label = if (count > 0) "$brand ($count)" else brand,
                                                     selected = selectedBrand == brand,
                                                     onClick = {
                                                         selectedBrand = if (selectedBrand == brand) null else brand
@@ -356,165 +360,216 @@ fun ModelEffortBottomSheet(
                                     selectedModels.map { it.uid }.toSet()
                                 }
                                 val primaryUid = primarySelected?.uid
-                                val primaryIndex = filteredModels.indexOfFirst { it.uid == primaryUid }
 
                                 LazyColumn(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .heightIn(max = 310.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        .heightIn(max = 336.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp),
                                     contentPadding = PaddingValues(vertical = 2.dp),
                                 ) {
                                     itemsIndexed(
                                         items = filteredModels,
                                         key = { _, model -> model.uid },
-                                    ) { index, model ->
+                                    ) { _, model ->
                                         val isSelected = model.uid in selectedUids
                                         val isPrimary = model.uid == primaryUid
-                                        val distance = if (primaryIndex >= 0 && !multiSelectMode) {
-                                            kotlin.math.abs(index - primaryIndex)
-                                        } else {
-                                            0
-                                        }
-                                        val rowAlpha = when {
-                                            isSelected || multiSelectMode -> 1f
-                                            distance <= 1 -> 0.88f
-                                            distance == 2 -> 0.72f
-                                            else -> 0.60f
-                                        }
+                                        val tier = remember(model.id) { model.recommendedTier() }
                                         val modelEfforts = remember(model.uid, model.thinkingSupported) { model.supportedEfforts() }
                                         val resolvedEffort = remember(model.uid, currentEffort, modelEfforts) {
                                             model.effectiveEffort(currentEffort) ?: modelEfforts.firstOrNull()
                                         }
                                         val rowBg by animateColorAsState(
                                             targetValue = if (isSelected) {
-                                                MaterialTheme.colorScheme.surfaceContainer
+                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
                                             } else {
-                                                Color.Transparent
+                                                MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.55f)
                                             },
-                                            animationSpec = tween(160),
+                                            animationSpec = UgoMotion.colorTween(180),
                                             label = "sheet_model_bg_${model.uid}",
+                                        )
+                                        val rowBorder by animateColorAsState(
+                                            targetValue = if (isSelected) {
+                                                MaterialTheme.colorScheme.primary.copy(alpha = 0.75f)
+                                            } else {
+                                                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)
+                                            },
+                                            animationSpec = UgoMotion.colorTween(180),
+                                            label = "sheet_model_border_${model.uid}",
                                         )
                                         val rowInteraction = remember { MutableInteractionSource() }
 
-                                        Row(
+                                        Surface(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                if (multiSelectMode) {
+                                                    onToggleMultiModel(model)
+                                                } else {
+                                                    onSelectSingleModel(model)
+                                                }
+                                            },
+                                            interactionSource = rowInteraction,
+                                            shape = RoundedCornerShape(18.dp),
+                                            color = rowBg,
+                                            border = BorderStroke(if (isSelected) 1.25.dp else 0.75.dp, rowBorder),
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .animateItem()
-                                                .animatedPressScale(rowInteraction, pressedScale = 0.98f)
-                                                .clip(RoundedCornerShape(50))
-                                                .background(rowBg)
-                                                .clickable(
-                                                    interactionSource = rowInteraction,
-                                                    indication = null,
-                                                ) {
-                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    if (multiSelectMode) {
-                                                        onToggleMultiModel(model)
-                                                    } else {
-                                                        onSelectSingleModel(model)
-                                                    }
-                                                }
-                                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                                                .alpha(rowAlpha),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                                .springPressScale(rowInteraction, pressedScale = 0.975f),
                                         ) {
-                                            if (model.logoRes != null) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            ) {
                                                 Surface(
-                                                    modifier = Modifier.size(24.dp),
-                                                    shape = CircleShape,
+                                                    modifier = Modifier.size(32.dp),
+                                                    shape = RoundedCornerShape(9.dp),
                                                     color = Color.White,
                                                 ) {
                                                     ModelLogoBox(
                                                         logoRes = model.logoRes,
                                                         displayName = model.displayName,
                                                         subtitle = model.subtitle,
-                                                        modifier = Modifier.padding(3.dp),
+                                                        modifier = Modifier.padding(4.dp),
                                                     )
                                                 }
-                                            }
 
-                                            Text(
-                                                text = if (searchQuery.isNotBlank()) {
-                                                    buildHighlightedMatchText(
-                                                        text = model.displayName,
-                                                        query = searchQuery,
-                                                        highlightColor = MaterialTheme.colorScheme.onSurface,
-                                                        baseColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                } else {
-                                                    AnnotatedString(model.displayName)
-                                                },
-                                                style = MaterialTheme.typography.titleMedium,
-                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                                color = if (isSelected) {
-                                                    MaterialTheme.colorScheme.onSurface
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                                },
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f),
-                                            )
-
-                                            if (!multiSelectMode && isPrimary && modelEfforts.isNotEmpty() && resolvedEffort != null) {
-                                                EffortDotsIndicator(
-                                                    efforts = modelEfforts,
-                                                    selectedEffort = resolvedEffort,
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                                Row(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(50))
-                                                        .clickable {
-                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                            currentPage = ModelSheetPage.EFFORT
-                                                        }
-                                                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                                Column(
+                                                    modifier = Modifier.weight(1f),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp),
                                                 ) {
                                                     Text(
-                                                        text = model.effortLabel(resolvedEffort),
-                                                        style = MaterialTheme.typography.labelLarge,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        maxLines = 1,
-                                                    )
-                                                    Icon(
-                                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                                                        contentDescription = "Regola effort",
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            } else if (multiSelectMode) {
-                                                val checkBg by animateColorAsState(
-                                                    targetValue = if (isSelected) {
-                                                        MaterialTheme.colorScheme.primary
-                                                    } else {
-                                                        Color.Transparent
-                                                    },
-                                                    animationSpec = tween(150),
-                                                    label = "multi_check_bg_${model.uid}",
-                                                )
-                                                Surface(
-                                                    modifier = Modifier.size(22.dp),
-                                                    shape = CircleShape,
-                                                    color = checkBg,
-                                                    border = if (!isSelected) {
-                                                        BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant)
-                                                    } else null,
-                                                ) {
-                                                    if (isSelected) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            Icon(
-                                                                imageVector = Icons.Rounded.Check,
-                                                                contentDescription = "Selezionato",
-                                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                                                modifier = Modifier.size(14.dp),
+                                                        text = if (searchQuery.isNotBlank()) {
+                                                            buildHighlightedMatchText(
+                                                                text = model.displayName,
+                                                                query = searchQuery,
+                                                                highlightColor = MaterialTheme.colorScheme.onSurface,
+                                                                baseColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.78f),
                                                             )
+                                                        } else {
+                                                            AnnotatedString(model.displayName)
+                                                        },
+                                                        style = MaterialTheme.typography.titleSmall,
+                                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    ) {
+                                                        if (tier != com.ugocalc.app.domain.model.AiModelTier.STANDARD) {
+                                                            val (tBg, tFg) = when (tier) {
+                                                                com.ugocalc.app.domain.model.AiModelTier.RECOMMENDED ->
+                                                                    com.ugocalc.app.ui.theme.UgoSemanticColors.successContainer to
+                                                                        com.ugocalc.app.ui.theme.UgoSemanticColors.onSuccessContainer
+                                                                com.ugocalc.app.domain.model.AiModelTier.FAST ->
+                                                                    MaterialTheme.colorScheme.secondaryContainer to
+                                                                        MaterialTheme.colorScheme.onSecondaryContainer
+                                                                com.ugocalc.app.domain.model.AiModelTier.ACCURATE ->
+                                                                    MaterialTheme.colorScheme.tertiaryContainer to
+                                                                        MaterialTheme.colorScheme.onTertiaryContainer
+                                                                else -> MaterialTheme.colorScheme.surfaceContainerHigh to
+                                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                            }
+                                                            Surface(shape = RoundedCornerShape(50), color = tBg) {
+                                                                Text(
+                                                                    text = tier.badge,
+                                                                    style = MaterialTheme.typography.labelSmall,
+                                                                    fontWeight = FontWeight.SemiBold,
+                                                                    color = tFg,
+                                                                    maxLines = 1,
+                                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                                                )
+                                                            }
+                                                        }
+                                                        if (model.subtitle.isNotBlank()) {
+                                                            Text(
+                                                                text = model.subtitle,
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                                modifier = Modifier.weight(1f, fill = false),
+                                                            )
+                                                        }
+                                                    }
+                                                }
+
+                                                if (!multiSelectMode && isPrimary && modelEfforts.isNotEmpty() && resolvedEffort != null) {
+                                                    val effInteraction = remember { MutableInteractionSource() }
+                                                    Surface(
+                                                        onClick = {
+                                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            currentPage = ModelSheetPage.EFFORT
+                                                        },
+                                                        interactionSource = effInteraction,
+                                                        shape = RoundedCornerShape(50),
+                                                        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                                        border = BorderStroke(
+                                                            0.75.dp,
+                                                            MaterialTheme.colorScheme.primary.copy(alpha = 0.35f),
+                                                        ),
+                                                        modifier = Modifier.springPressScale(effInteraction, pressedScale = 0.92f),
+                                                    ) {
+                                                        Row(
+                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                            verticalAlignment = Alignment.CenterVertically,
+                                                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                                        ) {
+                                                            EffortDotsIndicator(
+                                                                efforts = modelEfforts,
+                                                                selectedEffort = resolvedEffort,
+                                                                activeColor = MaterialTheme.colorScheme.primary,
+                                                            )
+                                                            Text(
+                                                                text = model.effortLabel(resolvedEffort),
+                                                                style = MaterialTheme.typography.labelSmall,
+                                                                fontWeight = FontWeight.SemiBold,
+                                                                color = MaterialTheme.colorScheme.onSurface,
+                                                                maxLines = 1,
+                                                            )
+                                                            Icon(
+                                                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                                contentDescription = "Regola effort",
+                                                                tint = MaterialTheme.colorScheme.primary,
+                                                                modifier = Modifier.size(15.dp),
+                                                            )
+                                                        }
+                                                    }
+                                                } else if (multiSelectMode || isSelected) {
+                                                    val checkBg by animateColorAsState(
+                                                        targetValue = if (isSelected) {
+                                                            MaterialTheme.colorScheme.primary
+                                                        } else {
+                                                            Color.Transparent
+                                                        },
+                                                        animationSpec = tween(150),
+                                                        label = "multi_check_bg_${model.uid}",
+                                                    )
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .size(22.dp)
+                                                            .fluidPopOnChange(isSelected, popScale = 1.22f),
+                                                        shape = CircleShape,
+                                                        color = checkBg,
+                                                        border = if (!isSelected) {
+                                                            BorderStroke(1.2.dp, MaterialTheme.colorScheme.outlineVariant)
+                                                        } else null,
+                                                    ) {
+                                                        if (isSelected) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                Icon(
+                                                                    imageVector = Icons.Rounded.Check,
+                                                                    contentDescription = "Selezionato",
+                                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                                    modifier = Modifier.size(14.dp),
+                                                                )
+                                                            }
                                                         }
                                                     }
                                                 }
@@ -525,10 +580,10 @@ fun ModelEffortBottomSheet(
 
                                 // Descrizione sintetica + metadati AI Studio del modello attivo
                                 primarySelected?.let { sel ->
-                                    Spacer(modifier = Modifier.height(12.dp))
+                                    Spacer(modifier = Modifier.height(10.dp))
                                     val aiStudioBadge = when (sel.thinkingSupported) {
-                                        true -> " · Thinking verificato da AI Studio"
-                                        false -> " · Modello senza thinking"
+                                        true -> " · Thinking verificato"
+                                        false -> " · Senza thinking"
                                         null -> ""
                                     }
                                     Text(
@@ -537,7 +592,7 @@ fun ModelEffortBottomSheet(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(horizontal = 6.dp),
+                                            .padding(horizontal = 4.dp),
                                     )
                                 }
 
@@ -569,15 +624,32 @@ fun ModelEffortBottomSheet(
                                     if (activeEfforts.isNotEmpty()) {
                                         val effLabel = primarySelected?.effortLabel(effectiveCurrentEffort)
                                             ?: effectiveCurrentEffort.label
-                                        TextButton(
-                                            onClick = { currentPage = ModelSheetPage.EFFORT },
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                        Surface(
+                                            onClick = {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                currentPage = ModelSheetPage.EFFORT
+                                            },
+                                            shape = RoundedCornerShape(50),
+                                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                                         ) {
-                                            Text(
-                                                text = "Effort: $effLabel",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                fontWeight = FontWeight.SemiBold,
-                                            )
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            ) {
+                                                Text(
+                                                    text = "Effort: $effLabel",
+                                                    style = MaterialTheme.typography.labelMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                )
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -589,9 +661,48 @@ fun ModelEffortBottomSheet(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(top = 6.dp, bottom = 10.dp),
+                                .padding(top = 4.dp, bottom = 10.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
+                            if (primarySelected != null && selectedModels.size <= 1) {
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    border = BorderStroke(
+                                        0.75.dp,
+                                        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                    ),
+                                    modifier = Modifier.padding(bottom = 14.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.size(20.dp),
+                                            shape = CircleShape,
+                                            color = Color.White,
+                                        ) {
+                                            ModelLogoBox(
+                                                logoRes = primarySelected.logoRes,
+                                                displayName = primarySelected.displayName,
+                                                subtitle = primarySelected.subtitle,
+                                                modifier = Modifier.padding(2.5.dp),
+                                            )
+                                        }
+                                        Text(
+                                            text = primarySelected.displayName,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+
                             if (activeEfforts.isEmpty()) {
                                 Text(
                                     text = "Il modello selezionato non supporta livelli di effort configurabili.",

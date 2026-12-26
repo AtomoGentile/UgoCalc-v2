@@ -31,6 +31,24 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.9",
+            categories = listOf("Animazioni & Fluidità", "Menù Risultato", "Scelta Modelli"),
+            highlights = listOf(
+                "Fluidità 60–120fps senza ricomposizioni per frame su bottom bar, switch, controlli segmentati, slider Effort e cambio tema Casa ↔ Ristorante / Chiaro ↔ Scuro, con transizioni tra sezioni più snelle e scattanti.",
+                "Home e schermate principali più chiare: barra rapida dedicata con logo modello, indicatori Effort e Nota AI sotto Scansiona piatto, totale CHO giornaliero nelle intestazioni di Cronologia e Dettaglio pasto ridisegnato con hero card moderna.",
+                "Menù di risultato ripensato: nome piatto inline compatto, barra inferiore con + Alimento e Fatto, modifica porzione al tocco diretto sui grammi con chip rapidi e selezione modello a pillola nei risultati visione.",
+                "Scelta modelli e \"Modello & effort per passaggio\" completamente ridisegnate: foglio modale con ricerca e filtri brand al posto del menu a tendina, badge Consigliato/Veloce/Preciso, pillole effort reali per modello e ripristino in 1 tocco.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.8",
             categories = listOf("Costi & Velocità AI", "Modello per passaggio"),
             highlights = listOf(

@@ -68,7 +68,7 @@ fun LoadingOverlay(
     val interactionSource = remember { MutableInteractionSource() }
 
     val pulseTransition = rememberInfiniteTransition(label = "loading_halo")
-    val haloScale by pulseTransition.animateFloat(
+    val haloScaleState = pulseTransition.animateFloat(
         initialValue = 0.90f,
         targetValue = 1.18f,
         animationSpec = infiniteRepeatable(
@@ -77,7 +77,7 @@ fun LoadingOverlay(
         ),
         label = "halo_scale",
     )
-    val haloAlpha by pulseTransition.animateFloat(
+    val haloAlphaState = pulseTransition.animateFloat(
         initialValue = 0.24f,
         targetValue = 0.06f,
         animationSpec = infiniteRepeatable(
@@ -165,9 +165,10 @@ fun LoadingOverlay(
                                 modifier = Modifier
                                     .size(60.dp)
                                     .graphicsLayer {
-                                        scaleX = haloScale
-                                        scaleY = haloScale
-                                        alpha = haloAlpha
+                                        val s = haloScaleState.value
+                                        scaleX = s
+                                        scaleY = s
+                                        alpha = haloAlphaState.value
                                     }
                                     .clip(CircleShape)
                                     .background(MaterialTheme.colorScheme.primary),
