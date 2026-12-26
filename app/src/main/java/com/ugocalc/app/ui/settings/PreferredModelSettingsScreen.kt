@@ -67,7 +67,7 @@ fun PreferredModelSettingsScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             AiEffortSelectorCard(
-                effort = state.userSettings.aiEffort,
+                effort = state.userSettings.perceptionEffort,
                 supportedEfforts = supportedEfforts,
                 onSelectEffort = viewModel::setAiEffort,
                 referenceModel = selectedModels.firstOrNull() ?: availableModels.firstOrNull(),

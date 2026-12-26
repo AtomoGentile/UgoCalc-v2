@@ -31,6 +31,21 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.10",
+            categories = listOf("Fix Effort"),
+            highlights = listOf(
+                "Corretta l'incoerenza dell'Effort: lo slider in Home, il selettore modelli e le impostazioni mostrano ora l'effort realmente usato dalla percezione foto, e muovere lo slider sostituisce l'override impostato in \"Modello & effort per passaggio\".",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.5.1",
+                perceptionPrompt = "1.3.0",
+                physicalData = "1.3.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.2.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.9",
             categories = listOf("Animazioni & Fluidità", "Menù Risultato", "Scelta Modelli"),
             highlights = listOf(

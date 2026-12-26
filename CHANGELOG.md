@@ -2,6 +2,11 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.10] - 2026-12-26
+
+### Fixed
+- **Coerenza Effort**: lo slider in Home e le impostazioni mostrano l'effort effettivo della percezione; muovere lo slider sostituisce l'override per passaggio.
+
 ## [1.0.0-beta.9] - 2026-12-26
 
 ### Added & Changed
