@@ -9,6 +9,7 @@ import com.ugocalc.app.domain.inference.model.FlaggedItem
 import com.ugocalc.app.domain.inference.model.RevisedFood
 import com.ugocalc.app.domain.inference.model.SceneGraph
 import com.ugocalc.app.domain.model.AiModel
+import com.ugocalc.app.domain.model.AiStage
 import com.ugocalc.app.domain.model.ModelPricingCatalog
 import javax.inject.Inject
 import kotlinx.coroutines.coroutineScope
@@ -40,25 +41,26 @@ class SelectiveArbitrationEngine @Inject constructor(
         if (flaggati.isEmpty()) return ArbitrationOutcome.Riuscita(emptyList())
 
         val imageParts = executor.encodeImages(images, imageMimeType)
+        val callModel = executor.modelFor(AiStage.ARBITRATION, model)
         val prompt = ArbitrationPrompt.build(scene, flaggati)
         return try {
-            val (response, usage) = executor.completeJsonWithUsage<ArbitrationResponse>(model, prompt, imageParts)
+            val (response, usage) = executor.completeJsonWithUsage<ArbitrationResponse>(callModel, prompt, imageParts, AiStage.ARBITRATION)
 
             // Registra il costo reale (se disponibile) o stimato di questa chiamata (M5)
             coroutineScope {
                 launch {
                     try {
                         val costUsd = if (usage != null) {
-                            ModelPricingCatalog.calculateCost(model, usage)
+                            ModelPricingCatalog.calculateCost(callModel, usage)
                         } else {
                             val responseJson = executor.json.encodeToString(response)
-                            ModelPricingCatalog.estimateCost(model, prompt, responseJson, images.size)
+                            ModelPricingCatalog.estimateCost(callModel, prompt, responseJson, images.size)
                         }
                         val baseDesc = "M5 Arbitrato selettivo - ${flaggati.size} alimenti flaggati"
                         val description = if (usage != null) "$baseDesc · ${usage.formatCompact()}" else baseDesc
                         costManagementRepository.recordCost(
                             stage = "arbitration",
-                            modelId = model.id,
+                            modelId = callModel.id,
                             costUsd = costUsd,
                             description = description,
                             sessionId = sessionId

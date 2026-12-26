@@ -9,6 +9,7 @@ import com.ugocalc.app.domain.inference.m0.CameraMetadata
 import com.ugocalc.app.domain.inference.model.SceneGraph
 import com.ugocalc.app.domain.inference.model.SessionMode
 import com.ugocalc.app.domain.model.AiModel
+import com.ugocalc.app.domain.model.AiStage
 import com.ugocalc.app.domain.model.ModelPricingCatalog
 import javax.inject.Inject
 import kotlinx.coroutines.coroutineScope
@@ -71,7 +72,7 @@ class UnifiedPerceptionEngine @Inject constructor(
             userPromptNote = userPromptNote,
         )
         return try {
-            val (sceneGraph, usage) = executor.completeJsonWithUsage<SceneGraph>(model, prompt, allImageParts)
+            val (sceneGraph, usage) = executor.completeJsonWithUsage<SceneGraph>(model, prompt, allImageParts, AiStage.PERCEPTION)
 
             // Registra il costo reale (se disponibile) o stimato di questa chiamata (M1)
             coroutineScope {

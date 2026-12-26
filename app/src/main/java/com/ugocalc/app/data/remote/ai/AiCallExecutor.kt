@@ -8,6 +8,8 @@ import androidx.exifinterface.media.ExifInterface
 import com.ugocalc.app.data.local.prefs.SecureApiKeyStore
 import com.ugocalc.app.data.repository.SettingsRepository
 import com.ugocalc.app.domain.model.AiEffort
+import com.ugocalc.app.domain.model.AiModelCatalog
+import com.ugocalc.app.domain.model.AiStage
 import kotlinx.coroutines.flow.first
 import com.ugocalc.app.data.remote.ai.auth.VertexAiTokenProvider
 import com.ugocalc.app.data.remote.ai.client.AiCallException
@@ -479,15 +481,37 @@ class AiCallExecutor @Inject constructor(
         }
     }
 
+    /**
+     * Effort effettivo per [stage]: override utente se presente; altrimenti l'effort globale, limitato
+     * al tetto predefinito del passaggio (task meccanici come matching/normalizzazione).
+     */
+    internal suspend fun effortFor(stage: AiStage?): AiEffort {
+        val settings = runCatching { settingsRepository.settings.first() }.getOrNull()
+        val global = settings?.aiEffort ?: AiEffort.LOW
+        if (stage == null) return global
+        settings?.stageEfforts?.get(stage.name)?.let { return it }
+        val cap = stage.defaultEffortCap
+        return if (cap != null && global.ordinal > cap.ordinal) cap else global
+    }
+
+    /** Modello da usare per [stage]: override utente (se ancora disponibile nel catalogo) oppure [default]. */
+    suspend fun modelFor(stage: AiStage, default: AiModel): AiModel {
+        if (!stage.supportsModelOverride) return default
+        val uid = runCatching { settingsRepository.settings.first() }.getOrNull()?.stageModelUids?.get(stage.name)
+            ?: return default
+        return AiModelCatalog.ALL.firstOrNull { it.uid == uid } ?: default
+    }
+
     /** Chiama [AiTextCompletionClient.completeJsonWithUsage] con retry, decodifica in [T] e somma i token reali usati. */
     internal suspend inline fun <reified T> completeJsonWithUsage(
         model: AiModel,
         userText: String,
         images: List<ImagePart> = emptyList(),
+        stage: AiStage? = null,
     ): Pair<T, AiTokenUsage?> {
         val client = clientFor(model.provider)
         val apiKey = apiKeyFor(model)
-        val effort = runCatching { settingsRepository.settings.first().aiEffort }.getOrDefault(AiEffort.LOW)
+        val effort = effortFor(stage)
         var accumulatedUsage: AiTokenUsage? = null
         val decoded = withRetry {
             val response = client.completeJsonWithUsage(
@@ -510,7 +534,8 @@ class AiCallExecutor @Inject constructor(
         model: AiModel,
         userText: String,
         images: List<ImagePart> = emptyList(),
-    ): T = completeJsonWithUsage<T>(model, userText, images).first
+        stage: AiStage? = null,
+    ): T = completeJsonWithUsage<T>(model, userText, images, stage).first
 
     /** Chiama [AiTextCompletionClient.searchOnlineWithUsage] con retry, decodifica in [T] e somma i token reali usati. */
     internal suspend inline fun <reified T> searchOnlineWithUsage(

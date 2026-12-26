@@ -62,6 +62,8 @@ class SettingsRepository @Inject constructor(
     suspend fun setIncludeFpuInBolus(include: Boolean) = dataStore.setIncludeFpuInBolus(include)
     suspend fun applyGlycemicProfilePreset(preset: GlycemicProfilePreset) = dataStore.applyGlycemicProfilePreset(preset)
     suspend fun setAiEffort(effort: com.ugocalc.app.domain.model.AiEffort) = dataStore.setAiEffort(effort)
+    suspend fun setStageModel(stage: com.ugocalc.app.domain.model.AiStage, uid: String?) = dataStore.setStageModel(stage, uid)
+    suspend fun setStageEffort(stage: com.ugocalc.app.domain.model.AiStage, effort: com.ugocalc.app.domain.model.AiEffort?) = dataStore.setStageEffort(stage, effort)
     suspend fun setShowGlycemicCurve(enabled: Boolean) = dataStore.setShowGlycemicCurve(enabled)
 
     fun getApiKey(provider: AiProviderType): String? = apiKeyStore.getApiKey(provider)

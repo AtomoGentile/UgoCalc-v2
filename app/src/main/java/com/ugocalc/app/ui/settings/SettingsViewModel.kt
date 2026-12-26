@@ -195,6 +195,14 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.setAiEffort(effort) }
     }
 
+    fun setStageModel(stage: com.ugocalc.app.domain.model.AiStage, uid: String?) {
+        viewModelScope.launch { settingsRepository.setStageModel(stage, uid) }
+    }
+
+    fun setStageEffort(stage: com.ugocalc.app.domain.model.AiStage, effort: com.ugocalc.app.domain.model.AiEffort?) {
+        viewModelScope.launch { settingsRepository.setStageEffort(stage, effort) }
+    }
+
     fun setShowGlycemicCurve(enabled: Boolean) {
         viewModelScope.launch { settingsRepository.setShowGlycemicCurve(enabled) }
     }
