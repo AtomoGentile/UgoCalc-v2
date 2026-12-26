@@ -197,7 +197,7 @@ fun SettingsScreen(
                         1 -> "1 modello preferito attivo"
                         else -> "${settings.preferredModelIds.size} modelli preferiti attivi"
                     },
-                    badgeText = settings.aiEffort.label,
+                    badgeText = settings.perceptionEffort.label,
                     onClick = onOpenPreferredModel,
                 ),
                 SettingsMenuItemData(

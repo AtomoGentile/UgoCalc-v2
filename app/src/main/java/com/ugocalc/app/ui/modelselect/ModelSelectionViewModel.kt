@@ -88,7 +88,7 @@ class ModelSelectionViewModel @Inject constructor(
                     }
                 },
                 isOffline,
-                userSettings.aiEffort,
+                userSettings.perceptionEffort,
             )
         }
             .onEach { (models, isOffline, effort) ->

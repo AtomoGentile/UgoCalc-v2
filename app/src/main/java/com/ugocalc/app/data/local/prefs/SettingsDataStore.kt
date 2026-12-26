@@ -120,6 +120,10 @@ data class UserSettings(
     val stageModelUids: Map<String, String> = emptyMap(),
     val stageEfforts: Map<String, com.ugocalc.app.domain.model.AiEffort> = emptyMap(),
 ) {
+    /** Effort effettivamente usato per la percezione foto: override del passaggio, altrimenti quello globale. */
+    val perceptionEffort: com.ugocalc.app.domain.model.AiEffort
+        get() = stageEfforts[com.ugocalc.app.domain.model.AiStage.PERCEPTION.name] ?: aiEffort
+
     fun toGlycemicProfile(): GlycemicProfile {
         val preset = runCatching { GlycemicProfilePreset.valueOf(glycemicProfilePreset) }
             .getOrDefault(GlycemicProfilePreset.STANDARD)
@@ -355,7 +359,12 @@ class SettingsDataStore @Inject constructor(@param:ApplicationContext private va
         it[Keys.TARGET_POST_PRANDIAL_MAX_MG_DL] = preset.defaultTargetMaxMgDl
     }
     suspend fun setAiEffort(effort: com.ugocalc.app.domain.model.AiEffort) =
-        context.dataStore.edit { it[Keys.AI_EFFORT] = effort.name }
+        // Lo slider Home/Modelli preferiti è la scelta più recente: sostituisce l'override della percezione,
+        // altrimenti lo slider mostrerebbe un effort diverso da quello realmente usato.
+        context.dataStore.edit {
+            it[Keys.AI_EFFORT] = effort.name
+            it.remove(Keys.stageEffort(com.ugocalc.app.domain.model.AiStage.PERCEPTION.name))
+        }
     suspend fun setStageModel(stage: com.ugocalc.app.domain.model.AiStage, uid: String?) =
         context.dataStore.edit {
             if (uid.isNullOrBlank()) it.remove(Keys.stageModel(stage.name)) else it[Keys.stageModel(stage.name)] = uid

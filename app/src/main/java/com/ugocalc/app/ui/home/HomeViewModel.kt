@@ -271,7 +271,7 @@ class HomeViewModel @Inject constructor(
                         hasAnyAiKey = snap.hasKey,
                         preferredModels = snap.preferred,
                         availableModels = snap.available,
-                        aiEffort = snap.settings.aiEffort,
+                        aiEffort = snap.settings.perceptionEffort,
                         favoritesEnabled = snap.settings.favoritesEnabled,
                         sessionMode = snap.settings.activeSessionMode,
                     )
