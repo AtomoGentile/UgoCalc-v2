@@ -43,7 +43,7 @@ class PhysicsEngine(private val data: PhysicalData = PhysicalData.INSTANCE) {
             EstimationStrategy.DISTESA_SUL_PIATTO -> spread(food, scale)
             EstimationStrategy.A_CONTENITORE -> container(food, scale)
             EstimationStrategy.BLOCCO_MISURABILE -> block(food)
-            EstimationStrategy.COMPOSTO_OCCLUSO -> composite(food)
+            EstimationStrategy.COMPOSTO_OCCLUSO -> composite(food, scale)
             EstimationStrategy.TRASCURABILE -> negligible()
         }
         val confidenceScore = confidenceScore(food, strategy, scale, raw)
@@ -298,9 +298,21 @@ class PhysicsEngine(private val data: PhysicalData = PhysicalData.INSTANCE) {
         )
     }
 
-    private fun composite(food: PerceivedFood): RawEstimate {
-        // Peso totale geometrico come un blocco; la ripartizione da ricetta è demandata a M6/M7.
-        val base = block(food)
+    private fun composite(food: PerceivedFood, scale: ScaleContext): RawEstimate {
+        // Sceglie la geometria coerente con le misure realmente fornite da M1: un piatto composto
+        // servito disteso (es. pasta al sugo/pesto/ragù) ha frazione_piatto + altezza_cm, non
+        // dimensioni da blocco rettangolare; delegare ciecamente a block() lo farebbe crollare
+        // sul blocco di riserva da 200 cm³. La ripartizione da ricetta resta demandata a M6/M7.
+        val m = food.misureGrezze
+        val hasBlockDims = (m.diametroCm != null && m.altezzaCm != null) ||
+            (m.lunghezzaCm != null && m.larghezzaCm != null && m.altezzaCm != null)
+        val base = when {
+            hasBlockDims -> block(food)
+            m.frazionePiatto != null -> spread(food, scale)
+            m.contenitore != null || m.frazioneRiempimento != null || m.capacitaContenitoreMl != null ->
+                container(food, scale)
+            else -> block(food)
+        }
         return base.copy(
             chain = base.chain.copy(
                 sintesi = base.chain.sintesi + " — composto, composizione da ricetta a valle",

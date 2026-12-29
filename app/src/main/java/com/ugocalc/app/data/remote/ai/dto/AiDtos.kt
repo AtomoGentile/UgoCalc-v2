@@ -99,7 +99,8 @@ fun OnlineFoodResearchDto.toDomain() = OnlineFoodResearchResult(
 @Serializable
 data class MatchingInputFoodDto(
     val nome: String,
-    val pesoStimatoG: Double?
+    val pesoStimatoG: Double?,
+    @SerialName("base_peso") val basePeso: String? = null,
 )
 
 @Serializable

@@ -152,4 +152,12 @@ class PerceptionPromptTest {
         assertTrue(prompt.contains("inclinazione 46°"))
         assertTrue(prompt.contains("roll +2°"))
     }
+
+    @Test
+    fun `prompt avoids 70-120g pasta anchoring and instructs deep-bowl depth measurement`() {
+        val prompt = PerceptionPrompt.build(SessionMode.CASA)
+        assertFalse("prompt must not anchor pasta limits to 70–120 g crudo", prompt.contains("70–120 g crudo"))
+        assertTrue("prompt must include anti-anchoring rule", prompt.contains("REGOLA ANTI-ANCORAGGIO"))
+        assertTrue("prompt must instruct full bowl depth measurement", prompt.contains("PIATTI FONDI / CIOTOLE"))
+    }
 }

@@ -17,6 +17,10 @@ class StrategyRouterTest {
     @Test
     fun `known foods route to their expected strategy with an explicit match`() {
         assertStrategy("spaghetti", EstimationStrategy.DISTESA_SUL_PIATTO)
+        assertStrategy("sedanini", EstimationStrategy.DISTESA_SUL_PIATTO)
+        assertStrategy("mezze maniche", EstimationStrategy.DISTESA_SUL_PIATTO)
+        assertStrategy("tortiglioni", EstimationStrategy.DISTESA_SUL_PIATTO)
+        assertStrategy("bucatini", EstimationStrategy.DISTESA_SUL_PIATTO)
         assertStrategy("bistecca", EstimationStrategy.BLOCCO_MISURABILE)
         assertStrategy("mela", EstimationStrategy.CONTABILE)
         assertStrategy("minestrone", EstimationStrategy.A_CONTENITORE)

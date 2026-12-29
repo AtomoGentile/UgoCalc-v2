@@ -470,4 +470,56 @@ class V2AnalysisPipelineTest {
         assertEquals("riso in bianco", outcome.sceneGraph.alimenti.single().nome)
         assertEquals("riso in bianco", outcome.stime.single().nome)
     }
+
+    @Test
+    fun `M5 confirmed measurement revision is not re-clamped down by stale M1 limitiBuonSenso`() = runBlocking {
+        val scena = SceneGraph(
+            schemaVersion = SceneGraph.SCHEMA_VERSION,
+            ancore = listOf(
+                ScaleAnchor(
+                    tipo = ScaleAnchorType.OGGETTO_UNIVERSALE,
+                    descrizione = "ciotola confrontata con forchetta",
+                    dimensioneRealeCm = 20.0,
+                    confidenza = Confidence.ALTO,
+                ),
+            ),
+            alimenti = listOf(
+                PerceivedFood(
+                    nome = "sedanini",
+                    occlusione = OcclusionDegree.NESSUNA,
+                    misureGrezze = RawMeasurements(frazionePiatto = 0.85, altezzaCm = 4.0, profiloCumulo = "piatto"),
+                    limitiBuonSenso = PlausibilityLimits(pesoMinG = 70.0, pesoMaxG = 110.0),
+                    confidenza = Confidence.ALTO,
+                ),
+            ),
+        )
+        val pipeline = V2AnalysisPipeline(
+            perceive = { _, _, _, _, _, _, _ -> PerceptionOutcome.Riuscita(scena) },
+            arbitrate = { _, _, _, _, _ ->
+                ArbitrationOutcome.Riuscita(
+                    listOf(
+                        RevisedFood(
+                            nome = "sedanini",
+                            misureGrezze = RawMeasurements(frazionePiatto = 0.85, altezzaCm = 4.2, profiloCumulo = "piatto"),
+                            confidenza = Confidence.ALTO,
+                            risolto = true,
+                        ),
+                    ),
+                )
+            },
+        )
+
+        val outcome = pipeline.run(
+            photos = listOf(SessionPhoto(goodPhoto, ByteArray(10))),
+            imageMimeType = "image/jpeg",
+            sessionMode = SessionMode.CASA,
+            model = model,
+        ) as PipelineOutcome.Verificato
+
+        val stima = outcome.stime.single()
+        assertTrue(
+            "M5 confirmed deep-bowl measurement should stay > 150g raw instead of clamping to 110g, got ${stima.pesoCrudoG}",
+            stima.pesoCrudoG > 150.0,
+        )
+    }
 }

@@ -59,6 +59,25 @@ class PhysicalDataTest {
     }
 
     @Test
+    fun `Italian pasta shapes like sedanini, tortiglioni, and bucatini resolve non-default density and cooking yield`() {
+        val sedaniniDens = data.density("sedanini")
+        assertFalse(sedaniniDens.isDefault)
+        assertTrue(sedaniniDens.isBulkDensity)
+        assertEquals(0.52, sedaniniDens.valore, 1e-9)
+        assertEquals(2.1, data.cookingYield("sedanini").valore, 1e-9)
+
+        val tortiglioniDens = data.density("tortiglioni")
+        assertFalse(tortiglioniDens.isDefault)
+        assertEquals(0.46, tortiglioniDens.valore, 1e-9)
+        assertEquals(2.1, data.cookingYield("tortiglioni").valore, 1e-9)
+
+        val bucatiniDens = data.density("bucatini")
+        assertFalse(bucatiniDens.isDefault)
+        assertEquals(0.68, bucatiniDens.valore, 1e-9)
+        assertEquals(2.2, data.cookingYield("bucatini").valore, 1e-9)
+    }
+
+    @Test
     fun `custom unit weights override static weights and custom densities preserve isBulkDensity`() {
         val customData = PhysicalData(
             customDensities = listOf(

@@ -243,4 +243,48 @@ class PhysicsEngineTest {
         val senzaConteggio = engine.estimate(food("mele", RawMeasurements()), EstimationStrategy.CONTABILE, goodScale)
         assertTrue(senzaConteggio.confidenza.percent < pulito.confidenza.percent) // conteggio mancante → confidenza minore
     }
+
+    @Test
+    fun `sedanini in a deep bowl uses pasta corta density and yield to estimate realistic raw weight`() {
+        val bowlScale = ScaleContext(
+            plateDiameterCm = 20.0,
+            plateDiameterIsDefault = false,
+            quality = Confidence.ALTO,
+            plateShapeType = "conico",
+            plateBottomDiameterCm = 14.0,
+        )
+        val est = engine.estimate(
+            food(
+                "sedanini",
+                RawMeasurements(frazionePiatto = 0.9, altezzaCm = 5.5, profiloCumulo = "piatto"),
+            ),
+            EstimationStrategy.DISTESA_SUL_PIATTO,
+            bowlScale,
+        )
+        // Tronco di cono Ø20/Ø14, h=5.5 cm al 90% (~1135 cm³) × 0.52 g/cm³ ≈ 590 g cotti ÷ 2.1 ≈ 281 g crudi
+        assertTrue("sedanini must not fall back to default physical data", !est.usoDefaultFisico)
+        assertTrue("raw weight must be significantly higher than a 90g underestimate", est.pesoCrudoG > 140.0)
+        assertEquals(est.pesoG / 2.1, est.pesoCrudoG, 1e-6)
+    }
+
+    @Test
+    fun `composite dish with frazionePiatto uses spread geometry instead of 200cm3 fallback block`() {
+        val bowlScale = ScaleContext(
+            plateDiameterCm = 20.0,
+            plateDiameterIsDefault = false,
+            quality = Confidence.ALTO,
+        )
+        val est = engine.estimate(
+            food(
+                "maccheroni al sugo",
+                RawMeasurements(frazionePiatto = 0.85, altezzaCm = 4.5, profiloCumulo = "piatto"),
+            ),
+            EstimationStrategy.COMPOSTO_OCCLUSO,
+            bowlScale,
+        )
+        val expectedVolume = 0.85 * PI * 10.0 * 10.0 * 4.5
+        val expectedCooked = expectedVolume * 0.46
+        assertEquals(expectedCooked, est.pesoG, 1e-6)
+        assertTrue("must not fall back to default 200cm3 block", est.catenaCalcolo.valori["volume_cm3"]!! > 1000.0)
+    }
 }

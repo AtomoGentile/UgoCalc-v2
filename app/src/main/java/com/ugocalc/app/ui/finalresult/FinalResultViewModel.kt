@@ -400,10 +400,20 @@ class FinalResultViewModel @Inject constructor(
             candidates = tableRepository.searchEntries(query.dropLast(1))
         }
         if (candidates.isEmpty()) return null
+        val expectedBasis = com.ugocalc.app.domain.usecase.ItalianFoodTaxonomy.inferWeightBasis(query)
         val scored = candidates.map { candidate ->
-            candidate.entry to MatchFoodsAcrossTablesUseCase.similarity(query, candidate.entry.nome)
+            val sim = MatchFoodsAcrossTablesUseCase.semanticSimilarity(query, candidate.entry.nome)
+            val basisAligned = when (expectedBasis) {
+                com.ugocalc.app.domain.usecase.ItalianFoodTaxonomy.WeightBasis.RAW ->
+                    com.ugocalc.app.domain.inference.m7.CookingBasisResolver.isEntryCooked(candidate.entry) == false
+                com.ugocalc.app.domain.usecase.ItalianFoodTaxonomy.WeightBasis.COOKED_OR_READY ->
+                    com.ugocalc.app.domain.inference.m7.CookingBasisResolver.isEntryCooked(candidate.entry) != false
+            }
+            Triple(candidate.entry, sim, basisAligned)
         }
-        val best = scored.maxByOrNull { it.second } ?: return null
+        val best = scored.maxWithOrNull(
+            compareBy<Triple<NormalizedFoodEntry, Double, Boolean>> { it.second }.thenBy { it.third }
+        ) ?: return null
         return best.first.takeIf { best.second >= AUTO_REMATCH_MIN_SIMILARITY }
     }
 
