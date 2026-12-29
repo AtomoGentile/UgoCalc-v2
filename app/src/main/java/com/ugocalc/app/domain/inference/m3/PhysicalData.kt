@@ -21,9 +21,17 @@ open class PhysicalData(
     private val densities: List<Entry> = listOf(
         // Cereali e derivati — densità BULK (apparente): misurata su cumulo cotto, spazi d'aria già inclusi.
         // NON moltiplicare per "riempimento" in M3, altrimenti si conta la porosità due volte.
-        entry(0.68, "pasta lunga cotta (CREA)", isBulk = true, "spaghetti", "linguine", "tagliatelle"),
-        entry(0.46, "pasta corta bucata cotta (CREA)", isBulk = true, "penne", "rigatoni", "maccheroni", "mezze maniche"),
-        entry(0.52, "pasta corta cotta (CREA)", isBulk = true, "pasta", "fusilli", "farfalle", "caserecce"),
+        entry(0.68, "pasta lunga cotta (CREA)", isBulk = true,
+            "spaghetti", "spaghettoni", "spaghettini", "linguine", "tagliatelle", "pappardelle",
+            "fettuccine", "tagliolini", "bucatini", "vermicelli", "pici", "tonnarelli", "mafaldine", "reginette"),
+        entry(0.46, "pasta corta bucata cotta (CREA)", isBulk = true,
+            "penne", "pennoni", "rigatoni", "mezzi rigatoni", "maccheroni", "mezze maniche",
+            "tortiglioni", "paccheri", "calamarata", "pipe", "ziti"),
+        entry(0.52, "pasta corta cotta (CREA)", isBulk = true,
+            "pasta", "sedanini", "sedani", "pennette", "maccheroncini", "fusilli", "fusilloni",
+            "farfalle", "caserecce", "orecchiette", "trofie", "ditalini", "ditaloni", "conchiglie",
+            "conchiglioni", "pipette", "eliche", "cavatappi", "cellentani", "strozzapreti",
+            "malloreddus", "gnocchetti", "gramigna", "anelletti", "stelline", "risoni", "pastina"),
         entry(0.82, "riso cotto (CREA)", isBulk = true, "riso", "risotto"),
         entry(0.88, "cereale cotto (CREA)", isBulk = true, "orzo", "farro", "couscous", "cous cous", "quinoa", "polenta"),
         entry(0.38, "cereali secchi (CREA)", isBulk = true, "cereali", "muesli", "corn flakes", "fiocchi"),
@@ -111,8 +119,16 @@ open class PhysicalData(
      */
     private val cookingYields: List<Entry> = listOf(
         // Cereali (cottura per assorbimento acqua: resa > 1)
-        entry(2.2, "pasta lunga secca → cotta (CREA)", "spaghetti", "linguine", "tagliatelle", "fettuccine", "bucatini", "vermicelli"),
-        entry(2.1, "pasta corta secca → cotta (CREA)", "penne", "rigatoni", "maccheroni", "fusilli", "farfalle", "caserecce", "mezze maniche", "pasta"),
+        entry(2.2, "pasta lunga secca → cotta (CREA)",
+            "spaghetti", "spaghettoni", "spaghettini", "linguine", "tagliatelle", "pappardelle",
+            "fettuccine", "tagliolini", "bucatini", "vermicelli", "pici", "tonnarelli", "mafaldine", "reginette"),
+        entry(2.1, "pasta corta secca → cotta (CREA)",
+            "penne", "pennette", "pennoni", "rigatoni", "mezzi rigatoni", "maccheroni", "maccheroncini",
+            "sedanini", "sedani", "tortiglioni", "mezze maniche", "fusilli", "fusilloni", "farfalle",
+            "caserecce", "orecchiette", "trofie", "paccheri", "calamarata", "ditalini", "ditaloni",
+            "conchiglie", "conchiglioni", "pipe", "pipette", "ziti", "eliche", "cavatappi", "cellentani",
+            "strozzapreti", "malloreddus", "gnocchetti", "gramigna", "anelletti", "stelline", "risoni",
+            "pastina", "pasta"),
         entry(2.7, "riso secco → cotto (CREA)", "riso"),
         entry(2.5, "orzo/farro/quinoa secchi → cotti (CREA)", "orzo", "farro", "quinoa", "couscous", "cous cous", "grano saraceno"),
         entry(2.2, "legumi secchi → cotti (CREA)", "fagioli", "ceci", "lenticchie", "piselli secchi"),

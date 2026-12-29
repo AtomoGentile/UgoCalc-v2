@@ -63,8 +63,14 @@ object FoodCategoryRules {
             "torta", "crostata", "tiramisu", "frittata", "omelette"),
 
         rule(FoodCategory.PASTA,
-            "pasta", "spaghetti", "penne", "rigatoni", "fusilli", "farfalle", "linguine",
-            "tagliatelle", "maccheroni"),
+            "pasta", "spaghetti", "spaghettoni", "spaghettini", "penne", "pennette", "pennoni",
+            "rigatoni", "mezzi rigatoni", "mezze maniche", "tortiglioni", "sedanini", "sedani",
+            "maccheroni", "maccheroncini", "fusilli", "fusilloni", "farfalle", "linguine",
+            "bucatini", "tagliatelle", "pappardelle", "fettuccine", "tagliolini", "vermicelli",
+            "caserecce", "orecchiette", "trofie", "paccheri", "calamarata", "ditalini", "ditaloni",
+            "conchiglie", "conchiglioni", "pipe", "pipette", "ziti", "eliche", "cavatappi",
+            "cellentani", "strozzapreti", "pici", "tonnarelli", "malloreddus", "gnocchetti",
+            "mafaldine", "reginette", "gramigna", "anelletti", "stelline", "risoni", "pastina"),
 
         rule(FoodCategory.RISO_E_CEREALI,
             "riso", "risotto", "orzo", "farro", "couscous", "cous cous", "quinoa", "polenta",

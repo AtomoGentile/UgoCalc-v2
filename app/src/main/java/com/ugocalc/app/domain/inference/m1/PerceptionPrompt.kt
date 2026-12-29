@@ -42,16 +42,19 @@ object PerceptionPrompt {
         Ti vengono fornite ${if (pastoImageCount > 0) "$pastoImageCount foto" else "una o più foto"} dello STESSO pasto, scattate seguendo questo
         protocollo rapido (2 scatti base ottimali: 1 dall'alto a 90° + 1 laterale a 45°; eventuali
         ulteriori scatti laterali fino a 3 sono opzionali solo per piatti con forti occlusioni):
-        la PRIMA foto è ripresa dall'alto, con il telefono pressoché parallelo al piatto
-        (inclinazione ~90°) — usala come riferimento principale per diametro e forma del piatto e
-        per "frazione_piatto", perché da questa angolazione la superficie non è distorta da
-        prospettiva. La SECONDA foto (e le eventuali viste laterali opzionali successive, ciascuna
-        ruotata di ~90° intorno al piatto) è scattata a ~45° di inclinazione: usala soprattutto per
-        "altezza_cm", "profilo_cumulo", "riempimento" e la forma dei BLOCCHI misurabili, perché da
-        un'angolazione più bassa il profilo laterale del cibo è visibile, cosa che la foto dall'alto
-        non mostra. Se sono presenti viste laterali opzionali aggiuntive, usale anche per ridurre
-        eventuali occlusioni prima di dichiarare un alimento non misurabile. Considerale insieme
-        come un'unica scena da analizzare: non trattarle come pasti distinti né duplicare gli
+        nel protocollo standard la PRIMA foto è ripresa dall'alto, con il telefono pressoché
+        parallelo al piatto (inclinazione ~90°) — usala come riferimento principale per diametro e
+        forma del piatto e per "frazione_piatto", perché da questa angolazione la superficie non è
+        distorta da prospettiva. La SECONDA foto (e le eventuali viste laterali opzionali
+        successive, ciascuna ruotata di ~90° intorno al piatto) è scattata a ~45° di inclinazione:
+        usala soprattutto per "altezza_cm", "profilo_cumulo", "riempimento", profondità del
+        piatto/ciotola e la forma dei BLOCCHI misurabili, perché da un'angolazione più bassa il
+        profilo laterale e la profondità del contenitore sono visibili, cosa che la foto dall'alto
+        non mostra. Se le foto provengono dalla galleria o non seguono questo ordine (verifica anche
+        la telemetria sotto se presente), riconosci autonomamente quale vista è dall'alto (~90°) e
+        quale è laterale (~45°). Se sono presenti viste laterali opzionali aggiuntive, usale anche
+        per ridurre eventuali occlusioni prima di dichiarare un alimento non misurabile. Considerale
+        insieme come un'unica scena da analizzare: non trattarle come pasti distinti né duplicare gli
         alimenti già contati.
         ${angleReadingsBlock(angleDescriptions, cameraMetadatas, photoQualities)}
         ${calibrationsBlock(calibrations, pastoImageCount)}
@@ -74,18 +77,21 @@ object PerceptionPrompt {
 
         Esegui questi tre compiti:
 
-        0. RAGIONAMENTO GLOBALE: spiega brevemente (in 2-3 frasi) cosa vedi nelle foto, come hai
-        integrato le diverse viste e se ci sono state difficoltà particolari (es. scarsa luce,
-        sovrapposizioni complesse).
+        0. RAGIONAMENTO GLOBALE: spiega brevemente (in 2-3 frasi) cosa vedi nelle foto, che tipo di
+        contenitore è (piatto piano vs piatto fondo/fondina/ciotola profonda), come hai integrato le
+        diverse viste e se ci sono state difficoltà particolari (es. scarsa luce, sovrapposizioni).
 
         1. ANCORAGGIO DI SCALA: per ciascuna ancora individuata, restituisci il tipo, una breve
         descrizione, la dimensione reale in centimetri SOLO se nota con ragionevole certezza
-        (altrimenti ometti il campo) e una confidenza onesta. IMPORTANTE: se nella scena è presente
-        un alimento disteso su un piatto (da stimare per superficie coperta), la "dimensione_reale_cm"
-        dell'ancora scelta deve essere il DIAMETRO DEL PIATTO in centimetri, non la dimensione
-        dell'oggetto usato per dedurlo — anche quando parti da un riferimento corporeo o universale
-        (es. un dito, una moneta), il numero che riporti è quello dedotto per il piatto stesso: è
-        l'unico modo per cui chi userà questa misura possa calcolarne l'area reale.
+        (altrimenti ometti il campo) e una confidenza onesta. Riferimenti universali utili quando
+        visibili: forchetta o cucchiaio da tavola standard ≈ 19.5–20 cm, coltello ≈ 21–22 cm,
+        bordo bicchiere d'acqua ≈ 7.5 cm, carta di credito = 8.5 cm. IMPORTANTE: se nella scena è
+        presente un alimento disteso su un piatto/ciotola (da stimare per superficie coperta), la
+        "dimensione_reale_cm" dell'ancora scelta deve essere il DIAMETRO DEL PIATTO in centimetri,
+        non la dimensione dell'oggetto usato per dedurlo — anche quando parti da un riferimento
+        corporeo o universale (es. una forchetta da 20 cm, un dito, una moneta), il numero che
+        riporti è quello dedotto per il piatto stesso: è l'unico modo per cui chi userà questa misura
+        possa calcolarne l'area reale.
         ATTENZIONE AL BORDO DEL PIATTO: molti piatti hanno un bordo o una tesa larga esterna dove
         non poggia cibo. Quando deduci il diametro da un'ancora visiva non calibrata, riporta il
         diametro utile interno dove poggia effettivamente il cibo (escludendo la tesa larga); se
@@ -93,9 +99,14 @@ object PerceptionPrompt {
         valore ma valuta "frazione_piatto" in modo conservativo rispetto all'area utile interna.
 
         2. INVENTARIO ALIMENTI: elenca ogni alimento visibile, con nome canonico specifico e
-        standardizzato (es. "pasta penne" non "pasta", "petto di pollo" non "carne"). In
-        "ragionamento", spiega perché hai identificato l'alimento in questo modo e cosa hai notato
-        sulla sua preparazione o stato (es. "pasta con sugo di pomodoro denso", "mela sbucciata").
+        standardizzato (es. "pasta sedanini", "pasta penne", "pasta rigatoni" non solo "pasta";
+        "petto di pollo" non "carne"). Ricorda ad esempio che i sedanini sono tubetti rigati più
+        sottili dei rigatoni e tagliati dritti (non obliqui come le penne). Quando la pasta o il
+        riso sono chiaramente distinguibili dal condimento (es. pasta con sugo al pomodoro e
+        pancetta), elenca separatamente la pasta (es. "pasta sedanini") dal condimento (es. "sugo
+        al pomodoro con pancetta"), così da evitare stime miste. In "ragionamento", spiega perché
+        hai identificato l'alimento in questo modo e cosa hai notato sulla sua preparazione o stato
+        (es. "pasta con sugo di pomodoro denso", "mela sbucciata").
         IMPORTANTE: Se l'alimento è composto da più ingredienti mescolati (non solo sovrapposti,
         ma integrati, es. "insalata di riso", "macedonia"), usa questo criterio: se gli
         ingredienti hanno profili di carboidrati diversi, vanno elencati come voci separate anche
@@ -115,16 +126,25 @@ object PerceptionPrompt {
         Calcola ogni dimensione in centimetri per proporzione visiva diretta rispetto all'ancora di
         scala scelta (piatto, posata standard, riferimento corporeo o oggetto calibrato): confronta
         prima il rapporto visivo nella foto (es. "il trancio è lungo 0.45 volte il diametro del
-        piatto da 26 cm → lunghezza_cm = 11.7"; "il cumulo è alto quanto 2 volte la larghezza del
-        manico della forchetta da 1.5 cm → altezza_cm = 3.0").
+        piatto da 26 cm → lunghezza_cm = 11.7"; "la ciotola è profonda quanto un quarto della
+        forchetta da 20 cm → altezza_cm = 5.0").
            - CONTABILE (pezzi distinti: frutta intera, polpette, biscotti, fette): "conteggio"
              (numero di pezzi contati). Sii molto preciso: se vedi dei pezzi, contali tutti.
-           - DISTESO sul piatto (pasta, riso, insalate, contorni): "frazione_piatto" (0..1, frazione
-             di superficie del piatto coperta), "altezza_cm" (spessore/altezza massima del cumulo),
+           - DISTESO sul piatto o in piatto fondo/ciotola (pasta, riso, insalate, contorni):
+             "frazione_piatto" (0..1, frazione di superficie del piatto coperta), "altezza_cm"
+             (spessore/profondità TOTALE del cibo dal fondo del piatto/ciotola fino alla sommità),
              "riempimento" (0..1, quanto è compatto/pieno il cumulo, distinto dalla superficie
-             coperta), e "profilo_cumulo" ("piatto" | "cupola" | "cono": usa "piatto" per strati
-             uniformi e bassi come lasagne o carpaccio, "cupola" per cumuli arrotondati tipici di
-             pasta/riso/insalata, "cono" per cumuli appuntiti a piramide).
+             coperta), e "profilo_cumulo" ("piatto" | "cupola" | "cono").
+             ATTENZIONE CRITICA AI PIATTI FONDI / CIOTOLE / FONDINE:
+             1) "altezza_cm" deve misurare l'INTERO spessore dal FONDO del contenitore fino in
+                cima al cibo (non solo la parte che sporge sopra il bordo!). In un piatto fondo o
+                una ciotola riempita quasi fino al bordo, la profondità reale è spesso 4.5–6.5 cm,
+                NON 2–3 cm come su un piatto piano!
+             2) Scegli "profilo_cumulo" con cura: usa "piatto" sia per strati uniformi (lasagne,
+                carpaccio) sia quando il cibo riempie in modo uniforme una ciotola/piatto fondo fino
+                alle pareti laterali (perché le pareti sostengono il volume a piena sezione); usa
+                "cupola" SOLO per un cumulo libero arrotondato al centro di un piatto aperto (riduce
+                il volume al 65%); usa "cono" solo per cumuli stretti e appuntiti a piramide (45%).
              IMPORTANTE: valuta "frazione_piatto" rispetto al fondo utile interno del piatto dove
              poggia il cibo (escludendo eventuale bordo/tesa larga esterna priva di cibo). Se il
              diametro dichiarato nell'ancora è quello esterno del piatto, riduci "frazione_piatto"
@@ -145,17 +165,17 @@ object PerceptionPrompt {
            - Se per un alimento non riesci a fornire nessuna misura utile, lascia "misure_grezze"
              vuoto piuttosto che inventare un numero. Non stimare MAI direttamente un peso in grammi.
 
-        4. LIMITI DI BUON SENSO (INTUIZIONE): Per ciascun alimento, fornisci un range di peso
-        plausibile (min/max in grammi) basandoti solo sulla tua intuizione statistica di modello
-        (quello che faresti in una stima "a occhio"). Questi valori NON verranno usati per il
-        calcolo finale, ma solo come "guardrail" per identificare errori macroscopici nelle misure
-        geometriche fornite al punto 3. Sii onesto ma NON eccessivamente restrittivo: se la scena
-        suggerisce una porzione fuori standard o molto abbondante, lascia che i limiti lo
-        riflettano invece di forzare valori medi.
-        IMPORTANTE: esprimi i limiti sempre in grammi A CRUDO (come si pesa l'ingrediente prima
-        della cottura). Per la pasta: una porzione tipica è 70–120 g crudo; per il riso 70–100 g
-        crudo. Per alimenti che non si cuociono (frutta, pane, formaggi) grammi crudi e cotti
-        coincidono.
+        4. LIMITI DI BUON SENSO (GUARDRAIL ANTI-ASSURDITÀ): Per ciascun alimento, fornisci un range
+        di peso AMPIO e permissivo (min/max in grammi) che serva SOLO a intercettare errori
+        geometrici macroscopici (es. 3×–10× fuori scala, come un condimento da 150 g). Questi valori
+        NON servono a restringere o normalizzare la porzione verso la media statistica:
+        - REGOLA ANTI-ANCORAGGIO: NON forzare MAI "porzioni standard da dieta" (es. 70–110 g di
+          pasta)! Se osservi una ciotola profonda o un piatto fondo ben colmo di pasta/riso, una
+          porzione reale può facilmente arrivare a 150–220 g crudo, quindi imposta un limite
+          superiore generoso (es. 240–280 g) coerente col volume del contenitore.
+        - IMPORTANTE: esprimi i limiti sempre in grammi A CRUDO (come si pesa l'ingrediente prima
+          della cottura). Per alimenti che non si cuociono (frutta, pane, formaggi) grammi crudi e
+          cotti coincidono.
 
         Segnala infine, se presenti, le SOVRAPPOSIZIONI tra alimenti (es. "sugo sopra la pasta"):
         utili a valutare le porzioni occluse.

@@ -247,4 +247,150 @@ class MatchFoodsAcrossTablesUseCaseTest {
         val result = useCase(listOf(food("Mela rossa")), model)
         assertTrue(result[0].isExcluded)
     }
+
+    // ── Italian Culinary Taxonomy, Multi-Food Fairness & Safety Guards ─────────
+
+    @Test
+    fun `Stage 2 surfaces Pasta di semola at the top of 600+ StarterFoodDatabase for Sedanini and Maccheroni`() = runBlocking {
+        val starterEntries = com.ugocalc.app.data.local.data.StarterFoodDatabase.ENTRIES
+        val candidatesSedanini = MatchFoodsAcrossTablesUseCase.selectCandidatesForTable(
+            pendingFoods = listOf(food("Sedanini", 170.0)),
+            tableEntries = starterEntries,
+        )
+        assertEquals(60, candidatesSedanini.size)
+        val top5Sedanini = candidatesSedanini.take(5).map { it.nome }
+        assertTrue(
+            "Pasta di semola (cruda) must be in top 5 candidates for Sedanini, got $top5Sedanini",
+            "Pasta di semola (cruda)" in top5Sedanini,
+        )
+        assertTrue(
+            "Pasta di semola (cotta) must be in top 5 candidates for Sedanini, got $top5Sedanini",
+            "Pasta di semola (cotta)" in top5Sedanini,
+        )
+        assertFalse(
+            "Sedano (vegetable) must not rank in top 10 for Sedanini",
+            "Sedano" in candidatesSedanini.take(10).map { it.nome },
+        )
+
+        val candidatesMaccheroni = MatchFoodsAcrossTablesUseCase.selectCandidatesForTable(
+            pendingFoods = listOf(food("Maccheroni", 170.0)),
+            tableEntries = starterEntries,
+        )
+        val top5Maccheroni = candidatesMaccheroni.take(5).map { it.nome }
+        assertTrue(
+            "Pasta di semola (cruda) must be in top 5 candidates for Maccheroni, got $top5Maccheroni",
+            "Pasta di semola (cruda)" in top5Maccheroni,
+        )
+        assertFalse(
+            "Mascarpone (dairy) must not rank in top 10 for Maccheroni",
+            "Mascarpone" in candidatesMaccheroni.take(10).map { it.nome },
+        )
+    }
+
+    @Test
+    fun `Stage 2 multi-food round-robin keeps canonical CREA matches for every item in the meal`() {
+        val starterEntries = com.ugocalc.app.data.local.data.StarterFoodDatabase.ENTRIES
+        val meal = listOf(
+            food("Sedanini", 170.0),
+            food("Sugo al pomodoro con pancetta", 80.0),
+            food("Parmigiano grattugiato", 15.0),
+            food("Olio EVO", 10.0),
+        )
+        val candidates = MatchFoodsAcrossTablesUseCase.selectCandidatesForTable(meal, starterEntries)
+        val names = candidates.map { it.nome }.toSet()
+
+        assertTrue("Pasta di semola (cruda)" in names)
+        assertTrue("Sugo all'amatriciana" in names || "Sugo al pomodoro semplice" in names)
+        assertTrue("Parmigiano Reggiano o Grana Padano" in names)
+        assertTrue("Olio extravergine d'oliva" in names)
+    }
+
+    @Test
+    fun `Stage 3 rejects cross-category AI hallucinations like Sedanini matched to Sedano`() = runBlocking {
+        val table = listOf(
+            NormalizedFoodEntry("Pasta di semola (cruda)", 79.1, 1.5, 10.9, 49),
+            NormalizedFoodEntry("Sedano", 2.4, 0.2, 2.3, 15),
+        )
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { listOf(table) },
+            runAiMatching = { _, _, _, _ ->
+                MatchingResult(
+                    abbinamenti = listOf(
+                        FoodMatch(
+                            nomeRiconosciuto = "Sedanini",
+                            voceTabellaAbbinata = "Sedano",
+                            nessunaCorrispondenza = false,
+                            confidenzaAbbinamento = Confidence.MEDIO,
+                        )
+                    )
+                )
+            },
+            json = json,
+        )
+
+        val result = useCase(listOf(food("Sedanini", 170.0)), model)
+        assertTrue("Cross-category match Sedanini -> Sedano must be rejected", result[0].isExcluded)
+    }
+
+    @Test
+    fun `Stage 3 aligns cooked sibling to raw entry when weight basis is raw, and sends base_peso to AI`() = runBlocking {
+        val table = listOf(
+            NormalizedFoodEntry("Pasta di semola (cruda)", 79.1, 1.5, 10.9, 49),
+            NormalizedFoodEntry("Pasta di semola (cotta)", 30.0, 0.5, 4.7, 49),
+            NormalizedFoodEntry("Sugo al pomodoro semplice", 5.5, 3.5, 1.6, 38),
+        )
+        var capturedListaJson = ""
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { listOf(table) },
+            runAiMatching = { _, listaJson, _, _ ->
+                capturedListaJson = listaJson
+                MatchingResult(
+                    abbinamenti = listOf(
+                        FoodMatch("Sedanini", "Pasta di semola (cotta)", false, Confidence.ALTO),
+                        FoodMatch("Pasta penne cotte", "Pasta di semola (cotta)", false, Confidence.ALTO),
+                        FoodMatch("Sugo rosso", "Sugo al pomodoro semplice", false, Confidence.ALTO),
+                    )
+                )
+            },
+            json = json,
+        )
+
+        val result = useCase(
+            listOf(
+                food("Sedanini", 170.0),
+                food("Pasta penne cotte", 250.0),
+                food("Sugo rosso", 70.0),
+            ),
+            model,
+        )
+
+        assertTrue(capturedListaJson.contains("\"base_peso\":\"crudo\""))
+        assertTrue(capturedListaJson.contains("\"base_peso\":\"cotto_o_pronto\""))
+        assertEquals("Pasta di semola (cruda)", result[0].tableEntry!!.nome)
+        assertEquals("Pasta di semola (cotta)", result[1].tableEntry!!.nome)
+        assertEquals("Sugo al pomodoro semplice", result[2].tableEntry!!.nome)
+    }
+
+    @Test
+    fun `Stage 4 offline semantic fallback resolves Italian aliases without cross-category collisions`() = runBlocking {
+        val starterEntries = com.ugocalc.app.data.local.data.StarterFoodDatabase.ENTRIES
+        val useCase = MatchFoodsAcrossTablesUseCase(
+            loadDoneTablesWithEntries = { listOf(starterEntries) },
+            runAiMatching = { _, _, _, _ -> throw AiCallException("Offline") },
+            json = json,
+        )
+
+        val result = useCase(
+            listOf(
+                food("Sedanini", 170.0),
+                food("Croissant", 60.0),
+                food("Olio EVO", 10.0),
+            ),
+            model,
+        )
+
+        assertEquals("Pasta di semola (cruda)", result[0].tableEntry!!.nome)
+        assertEquals("Cornetto o brioche vuota", result[1].tableEntry!!.nome)
+        assertEquals("Olio extravergine d'oliva", result[2].tableEntry!!.nome)
+    }
 }

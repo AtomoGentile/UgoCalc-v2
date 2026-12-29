@@ -114,4 +114,34 @@ class TableSearchNormalizationTest {
         assertEquals(60, ranked.size)
         assertEquals(999L, ranked.first().entryId)
     }
+
+    @Test
+    fun `semantic Italian aliases find canonical CREA entries for pasta shapes, pastries, and oils`() {
+        val starterCandidates = StarterFoodDatabase.ENTRIES.mapIndexed { idx, entry ->
+            RankedFoodCandidate(
+                result = FoodSearchResult(
+                    entryId = idx.toLong() + 1,
+                    entry = entry,
+                    tableDisplayName = StarterFoodDatabase.STARTER_TABLE_DISPLAY_NAME,
+                ),
+                tablePriority = 0,
+            )
+        }
+
+        val sedanini = rankFoodSearchCandidates("sedanini", starterCandidates)
+        assertTrue(sedanini.isNotEmpty())
+        assertEquals("Pasta di semola (cruda)", sedanini.first().entry.nome)
+        assertTrue(sedanini.any { it.entry.nome == "Pasta di semola (cotta)" })
+        assertTrue(sedanini.none { it.entry.nome == "Sedano" })
+
+        val maccheroni = rankFoodSearchCandidates("maccheroni", starterCandidates)
+        assertTrue(maccheroni.isNotEmpty())
+        assertEquals("Pasta di semola (cruda)", maccheroni.first().entry.nome)
+
+        val croissant = rankFoodSearchCandidates("croissant", starterCandidates)
+        assertTrue(croissant.any { it.entry.nome == "Cornetto o brioche vuota" })
+
+        val olioEvo = rankFoodSearchCandidates("olio evo", starterCandidates)
+        assertTrue(olioEvo.any { it.entry.nome == "Olio extravergine d'oliva" })
+    }
 }

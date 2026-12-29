@@ -56,7 +56,9 @@ class ArbitrationPromptTest {
         val flaggati = listOf(FlaggedItem("riso in bianco", "dubbio", FlagType.VINCOLO_FISICO))
         val prompt = ArbitrationPrompt.build(scena, flaggati)
         assertTrue(prompt.contains("\"schema_version\": ${SceneGraph.SCHEMA_VERSION}"))
-        listOf("\"revisioni\"", "\"nome\"", "\"nome_confermato\"", "\"misure_grezze\"", "\"confidenza\"", "\"risolto\"")
-            .forEach { assertTrue("manca il campo $it", prompt.contains(it)) }
+        listOf(
+            "\"revisioni\"", "\"nome\"", "\"nome_confermato\"", "\"misure_grezze\"",
+            "\"profilo_cumulo\"", "\"capacita_contenitore_ml\"", "\"confidenza\"", "\"risolto\"",
+        ).forEach { assertTrue("manca il campo $it", prompt.contains(it)) }
     }
 }

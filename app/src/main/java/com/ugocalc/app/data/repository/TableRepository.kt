@@ -19,6 +19,7 @@ import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.DiscardedRow
 import com.ugocalc.app.domain.model.NormalizedFoodEntry
 import com.ugocalc.app.domain.model.OfficialFileType
+import com.ugocalc.app.domain.usecase.ItalianFoodTaxonomy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -712,6 +713,7 @@ internal fun computeFoodSearchRank(
 private data class ScoredFoodCandidate(
     val candidate: RankedFoodCandidate,
     val rank: Int,
+    val aliasOrder: Int,
     val normalizedName: String,
 )
 
@@ -725,23 +727,59 @@ internal fun rankFoodSearchCandidates(
     if (normalizedQuery.isEmpty()) return emptyList()
     val queryTokens = normalizedQuery.split(' ').filter { it.isNotEmpty() }
 
+    val aliasQueries = ItalianFoodTaxonomy.expandSemanticAliases(query)
+        .map { normalizeSearchText(it) }
+        .filter { it.isNotEmpty() && it != normalizedQuery }
+        .distinct()
+        .map { aliasNorm -> aliasNorm to aliasNorm.split(' ').filter { it.isNotEmpty() } }
+
     val scored = ArrayList<ScoredFoodCandidate>()
     for (candidate in candidates) {
-        val rank = computeFoodSearchRank(
+        val directRank = computeFoodSearchRank(
             candidateName = candidate.result.entry.nome,
             normalizedQuery = normalizedQuery,
             queryTokens = queryTokens,
-        ) ?: continue
-        scored += ScoredFoodCandidate(
-            candidate = candidate,
-            rank = rank,
-            normalizedName = normalizeSearchText(candidate.result.entry.nome),
         )
+        if (directRank != null) {
+            scored += ScoredFoodCandidate(
+                candidate = candidate,
+                rank = directRank,
+                aliasOrder = -1,
+                normalizedName = normalizeSearchText(candidate.result.entry.nome),
+            )
+            continue
+        }
+        if (aliasQueries.isEmpty()) continue
+        if (ItalianFoodTaxonomy.isIncompatibleCategoryPair(query, candidate.result.entry.nome)) continue
+
+        var bestAliasRank: Int? = null
+        var bestAliasOrder = Int.MAX_VALUE
+        for ((aliasIdx, pair) in aliasQueries.withIndex()) {
+            val (aliasNorm, aliasTokens) = pair
+            val r = computeFoodSearchRank(
+                candidateName = candidate.result.entry.nome,
+                normalizedQuery = aliasNorm,
+                queryTokens = aliasTokens,
+            ) ?: continue
+            if (bestAliasRank == null || r < bestAliasRank || (r == bestAliasRank && aliasIdx < bestAliasOrder)) {
+                bestAliasRank = r
+                bestAliasOrder = aliasIdx
+            }
+        }
+        if (bestAliasRank != null) {
+            scored += ScoredFoodCandidate(
+                candidate = candidate,
+                rank = 10 + bestAliasRank,
+                aliasOrder = bestAliasOrder,
+                normalizedName = normalizeSearchText(candidate.result.entry.nome),
+            )
+        }
     }
 
     scored.sortWith(
         compareBy<ScoredFoodCandidate>(
             { it.rank },
+            { it.aliasOrder },
             { it.candidate.tablePriority },
             { it.candidate.result.entry.nome.length },
             { it.normalizedName },

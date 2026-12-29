@@ -1,5 +1,6 @@
 package com.ugocalc.app.domain.usecase
 
+import com.ugocalc.app.data.local.data.StarterFoodDatabase
 import com.ugocalc.app.data.local.db.entity.NormalizationStatus
 import com.ugocalc.app.data.remote.ai.AiOrchestrator
 import com.ugocalc.app.data.remote.ai.client.AiCallException
@@ -7,6 +8,7 @@ import com.ugocalc.app.data.remote.ai.dto.MatchingInputFoodDto
 import com.ugocalc.app.data.remote.ai.dto.MatchingInputTableEntryDto
 import com.ugocalc.app.data.repository.TableRepository
 import com.ugocalc.app.data.repository.mapEntryToDomain
+import com.ugocalc.app.domain.inference.m7.CookingBasisResolver
 import com.ugocalc.app.domain.model.AiModel
 import com.ugocalc.app.domain.model.CalculatedFoodLine
 import com.ugocalc.app.domain.model.Confidence
@@ -19,6 +21,7 @@ import kotlinx.serialization.json.Json
 import java.text.Normalizer
 import java.util.Locale
 import javax.inject.Inject
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
@@ -26,14 +29,18 @@ import kotlin.math.min
  * Passaggio 3 (§5) con matching ibrido in 4 fasi:
  * 1. **Match locale istantaneo**: risolve subito senza chiamate AI le corrispondenze esatte
  *    normalizzate o con forte sovrapposizione lessicale (>= 0.88), rispettando la priorità
- *    tra le tabelle.
- * 2. **Match AI filtrato per candidati**: per gli alimenti residui invia al modello solo i top 60
- *    candidati per tabella (o l'intera tabella se ha <= 80 righe) così le tabelle grandi non
- *    superano mai il contesto né generano JSON troncati.
- * 3. **Riconciliazione tollerante**: riallinea `nomeRiconosciuto` e `voceTabellaAbbinata`
- *    ignorando accenti/maiuscole/punteggiatura e con fallback fuzzy (>= 0.80).
+ *    tra le tabelle, la coerenza crudo/cotto e bloccando collisioni tra categorie incompatibili.
+ * 2. **Match AI con candidati semantici e quota equa per alimento**: per gli alimenti residui
+ *    espande i sinonimi culinari italiani (es. "sedanini"/"maccheroni" -> "Pasta di semola") e la
+ *    categoria CREA, selezionando i migliori candidati in round-robin tra gli alimenti in sospeso
+ *    così le tabelle grandi (600+ voci) includono sempre le voci pertinenti senza mai saturare il
+ *    contesto né affamare gli altri alimenti del piatto.
+ * 3. **Riconciliazione tollerante + guardia semantica**: riallinea `nomeRiconosciuto` e
+ *    `voceTabellaAbbinata` ignorando accenti/maiuscole/punteggiatura, scarta eventuali allucinazioni
+ *    tra categorie incompatibili (es. "Sedanini" -> "Sedano") e allinea le varianti `(cotta)`/`(cruda)`
+ *    quando il peso è espresso a crudo ed esiste la variante cruda nella stessa tabella.
  * 4. **Fallback locale resiliente**: se una chiamata AI fallisce ([AiCallException]), recupera il
- *    miglior match fuzzy locale fra tutte le tabelle (>= 0.65: `MEDIO` se >= 0.78, altrimenti `BASSO`).
+ *    miglior match semantico/fuzzy locale fra tutte le tabelle (>= 0.65: `MEDIO` se >= 0.78, altrimenti `BASSO`).
  */
 class MatchFoodsAcrossTablesUseCase internal constructor(
     private val loadDoneTablesWithEntries: suspend () -> List<List<NormalizedFoodEntry>>,
@@ -98,7 +105,7 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         pendingIndices.clear()
         pendingIndices += stillPendingAfterLocal
 
-        // ── Fase 2 & 3: Match AI con filtro candidati + riconciliazione tollerante ─
+        // ── Fase 2 & 3: Match AI con filtro candidati semantico + riconciliazione ─
         var anyAiCallFailed = false
         for (tableEntries in tables) {
             if (pendingIndices.isEmpty()) break
@@ -107,7 +114,13 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
             val candidates = selectCandidatesForTable(pendingFoods, tableEntries)
 
             val listaAlimentiJson = json.encodeToString(
-                pendingFoods.map { MatchingInputFoodDto(it.nome, it.pesoStimatoG) }
+                pendingFoods.map {
+                    MatchingInputFoodDto(
+                        nome = it.nome,
+                        pesoStimatoG = it.pesoStimatoG,
+                        basePeso = ItalianFoodTaxonomy.inferWeightBasis(it.nome).wireValue,
+                    )
+                }
             )
             val tabellaJson = json.encodeToString(
                 candidates.map { MatchingInputTableEntryDto(it.nome, it.choPer100g, it.grassiPer100g, it.proteinePer100g) }
@@ -128,21 +141,23 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
                     nextPending += idx
                     continue
                 }
-                val entry = findBestTableEntry(aiMatch.voceTabellaAbbinata, tableEntries)
-                if (entry == null) {
+                val rawEntry = findBestTableEntry(aiMatch.voceTabellaAbbinata, candidates)
+                    ?: findBestTableEntry(aiMatch.voceTabellaAbbinata, tableEntries)
+                if (rawEntry == null || ItalianFoodTaxonomy.isIncompatibleCategoryPair(food.nome, rawEntry.nome)) {
                     nextPending += idx
                 } else {
+                    val alignedEntry = alignCookingBasisIfNeeded(food.nome, rawEntry, tableEntries)
                     resolved[idx] = aiMatch.copy(
                         nomeRiconosciuto = food.nome,
-                        voceTabellaAbbinata = entry.nome,
-                    ) to entry
+                        voceTabellaAbbinata = alignedEntry.nome,
+                    ) to alignedEntry
                 }
             }
             pendingIndices.clear()
             pendingIndices += nextPending
         }
 
-        // ── Fase 4: Fallback fuzzy locale se almeno una chiamata AI è fallita ──
+        // ── Fase 4: Fallback semantico/fuzzy locale se almeno una chiamata AI è fallita ──
         if (anyAiCallFailed && pendingIndices.isNotEmpty()) {
             val remaining = mutableListOf<Int>()
             for (idx in pendingIndices) {
@@ -179,15 +194,27 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         foodName: String,
         tables: List<List<NormalizedFoodEntry>>,
     ): NormalizedFoodEntry? {
+        val expectedBasis = ItalianFoodTaxonomy.inferWeightBasis(foodName)
         for (tableEntries in tables) {
             var bestEntry: NormalizedFoodEntry? = null
             var bestScore = 0.0
+            var bestBasisMatches = false
             for (entry in tableEntries) {
+                if (ItalianFoodTaxonomy.isIncompatibleCategoryPair(foodName, entry.nome)) continue
                 val score = similarity(foodName, entry.nome)
-                if (score >= INSTANT_LOCAL_THRESHOLD && score > bestScore) {
+                if (score < INSTANT_LOCAL_THRESHOLD) continue
+                val basisMatches = matchesExpectedBasis(entry, expectedBasis)
+                val isBetter = when {
+                    bestEntry == null -> true
+                    score > bestScore + BASIS_TIE_EPSILON -> true
+                    abs(score - bestScore) <= BASIS_TIE_EPSILON && basisMatches && !bestBasisMatches -> true
+                    else -> false
+                }
+                if (isBetter) {
                     bestScore = score
                     bestEntry = entry
-                    if (score >= 1.0) break
+                    bestBasisMatches = basisMatches
+                    if (score >= 1.0 && basisMatches) break
                 }
             }
             if (bestEntry != null) return bestEntry
@@ -242,18 +269,61 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         foodName: String,
         tables: List<List<NormalizedFoodEntry>>,
     ): Pair<NormalizedFoodEntry, Double>? {
+        val expectedBasis = ItalianFoodTaxonomy.inferWeightBasis(foodName)
         var bestEntry: NormalizedFoodEntry? = null
         var bestScore = 0.0
+        var bestBasisMatches = false
         for (tableEntries in tables) {
             for (entry in tableEntries) {
-                val score = similarity(foodName, entry.nome)
-                if (score >= FALLBACK_MIN_THRESHOLD && score > bestScore) {
+                val score = semanticSimilarity(foodName, entry.nome)
+                if (score < FALLBACK_MIN_THRESHOLD) continue
+                val basisMatches = matchesExpectedBasis(entry, expectedBasis)
+                val isBetter = when {
+                    bestEntry == null -> true
+                    score > bestScore + BASIS_TIE_EPSILON -> true
+                    abs(score - bestScore) <= BASIS_TIE_EPSILON && basisMatches && !bestBasisMatches -> true
+                    else -> false
+                }
+                if (isBetter) {
                     bestScore = score
                     bestEntry = entry
+                    bestBasisMatches = basisMatches
                 }
             }
         }
         return bestEntry?.let { it to bestScore }
+    }
+
+    private fun alignCookingBasisIfNeeded(
+        foodName: String,
+        matchedEntry: NormalizedFoodEntry,
+        tableEntries: List<NormalizedFoodEntry>,
+    ): NormalizedFoodEntry {
+        val expectedBasis = ItalianFoodTaxonomy.inferWeightBasis(foodName)
+        if (expectedBasis != ItalianFoodTaxonomy.WeightBasis.RAW) return matchedEntry
+        if (CookingBasisResolver.isEntryCooked(matchedEntry) != true) return matchedEntry
+        return findRawSiblingEntry(matchedEntry, tableEntries) ?: matchedEntry
+    }
+
+    private fun findRawSiblingEntry(
+        cookedEntry: NormalizedFoodEntry,
+        tableEntries: List<NormalizedFoodEntry>,
+    ): NormalizedFoodEntry? {
+        val cookedBase = stripCookingStateTokens(cookedEntry.nome)
+        if (cookedBase.isEmpty()) return null
+        return tableEntries.firstOrNull { candidate ->
+            candidate !== cookedEntry &&
+                CookingBasisResolver.isEntryCooked(candidate) == false &&
+                stripCookingStateTokens(candidate.nome) == cookedBase
+        }
+    }
+
+    private fun matchesExpectedBasis(
+        entry: NormalizedFoodEntry,
+        expectedBasis: ItalianFoodTaxonomy.WeightBasis,
+    ): Boolean = when (expectedBasis) {
+        ItalianFoodTaxonomy.WeightBasis.RAW -> CookingBasisResolver.isEntryCooked(entry) == false
+        ItalianFoodTaxonomy.WeightBasis.COOKED_OR_READY -> CookingBasisResolver.isEntryCooked(entry) != false
     }
 
     private fun noMatchPlaceholder(food: RecognizedFood) = FoodMatch(
@@ -267,9 +337,15 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
         const val INSTANT_LOCAL_THRESHOLD = 0.88
         const val FULL_TABLE_THRESHOLD = 80
         const val MAX_AI_CANDIDATES = 60
+        const val PER_FOOD_AI_CANDIDATES = 25
+        const val MAX_MULTI_FOOD_AI_CANDIDATES = 140
         const val RECONCILIATION_THRESHOLD = 0.80
         const val FALLBACK_MEDIUM_THRESHOLD = 0.78
         const val FALLBACK_MIN_THRESHOLD = 0.65
+        private const val BASIS_TIE_EPSILON = 0.02
+        private const val ALIAS_SCORE_FACTOR = 0.96
+        private const val CATEGORY_BOOST = 0.15
+        private const val BASIS_BONUS = 0.02
 
         private val COMBINING_DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
         private val NON_ALNUM_REGEX = Regex("[^a-z0-9]+")
@@ -398,24 +474,139 @@ class MatchFoodsAcrossTablesUseCase internal constructor(
             }
         }
 
+        private val COOKING_STATE_TOKENS = setOf(
+            "cruda", "crudo", "crude", "crudi",
+            "secca", "secco", "secche", "secchi",
+            "cotta", "cotto", "cotte", "cotti",
+            "bollita", "bollito", "bollite", "bolliti",
+            "lessa", "lesso", "lesse", "lessi",
+            "lessata", "lessato", "lessate", "lessati",
+        )
+
+        internal fun stripCookingStateTokens(value: String): String =
+            normalizeRaw(value)
+                .split(' ')
+                .filter { it.isNotEmpty() && it !in COOKING_STATE_TOKENS }
+                .joinToString(" ")
+
         /**
-         * Seleziona al massimo [MAX_AI_CANDIDATES] (60) candidati per tabella se la tabella ha più
-         * di [FULL_TABLE_THRESHOLD] (80) righe, ordinandoli per miglior similarità lessicale verso
-         * almeno uno degli alimenti ancora in sospeso.
+         * Similarità semantica in `[0.0, 1.0]` tra un alimento riconosciuto e una voce di tabella:
+         * - restituisce `0.0` per coppie di categorie palesemente incompatibili (es. "Sedanini" vs "Sedano");
+         * - combina la similarità lessicale diretta con quella degli alias culinari italiani
+         *   (es. "Sedanini" / "Maccheroni" -> "Pasta di semola (cruda)").
+         */
+        internal fun semanticSimilarity(foodName: String, entryName: String): Double {
+            if (ItalianFoodTaxonomy.isIncompatibleCategoryPair(foodName, entryName)) return 0.0
+            val direct = similarity(foodName, entryName)
+            val aliases = ItalianFoodTaxonomy.expandSemanticAliases(foodName)
+            if (aliases.isEmpty()) return direct
+            val bestAlias = aliases.mapIndexed { idx, alias ->
+                val factor = (ALIAS_SCORE_FACTOR - idx * 0.005).coerceAtLeast(0.85)
+                similarity(alias, entryName) * factor
+            }.maxOrNull() ?: 0.0
+            return max(direct, bestAlias).coerceIn(0.0, 1.0)
+        }
+
+        /**
+         * Seleziona i candidati più rilevanti per tabella quando la tabella supera [FULL_TABLE_THRESHOLD]
+         * (80) righe:
+         * - calcola per ciascun alimento in sospeso uno score semantico (lessicale + alias culinari
+         *   italiani + affinità di categoria CREA + preferenza base cruda/cotta), escludendo collisioni
+         *   tra categorie incompatibili;
+         * - fonde i ranking per alimento in round-robin così nessun alimento satura la quota a danno
+         *   degli altri;
+         * - mantiene il tetto a [MAX_AI_CANDIDATES] (60) per un singolo alimento e scala fino a
+         *   [MAX_MULTI_FOOD_AI_CANDIDATES] (140) per pasti multi-alimento.
          */
         internal fun selectCandidatesForTable(
             pendingFoods: List<RecognizedFood>,
             tableEntries: List<NormalizedFoodEntry>,
         ): List<NormalizedFoodEntry> {
             if (tableEntries.size <= FULL_TABLE_THRESHOLD) return tableEntries
-            return tableEntries
-                .mapIndexed { index, entry ->
-                    val bestScore = pendingFoods.maxOfOrNull { similarity(it.nome, entry.nome) } ?: 0.0
-                    Triple(entry, bestScore, index)
+            if (pendingFoods.isEmpty()) return tableEntries.take(MAX_AI_CANDIDATES)
+
+            val candidateLimit = max(
+                MAX_AI_CANDIDATES,
+                pendingFoods.size * PER_FOOD_AI_CANDIDATES,
+            ).coerceAtMost(min(tableEntries.size, MAX_MULTI_FOOD_AI_CANDIDATES))
+
+            val entryCategories = tableEntries.map { StarterFoodDatabase.categoryForFoodName(it.nome) }
+            val entryCookedFlags = tableEntries.map { CookingBasisResolver.isEntryCooked(it) }
+
+            val rankedPerFood: List<List<Int>> = pendingFoods.map { food ->
+                val aliases = ItalianFoodTaxonomy.expandSemanticAliases(food.nome)
+                val relevantCategories = ItalianFoodTaxonomy.relevantCategories(food.nome)
+                val expectedBasis = ItalianFoodTaxonomy.inferWeightBasis(food.nome)
+
+                tableEntries.indices
+                    .map { idx ->
+                        val entry = tableEntries[idx]
+                        val score = candidateRelevanceScore(
+                            foodName = food.nome,
+                            aliases = aliases,
+                            relevantCategories = relevantCategories,
+                            expectedBasis = expectedBasis,
+                            entry = entry,
+                            entryCategory = entryCategories[idx],
+                            entryCooked = entryCookedFlags[idx],
+                        )
+                        idx to score
+                    }
+                    .sortedWith(compareByDescending<Pair<Int, Double>> { it.second }.thenBy { it.first })
+                    .map { it.first }
+            }
+
+            // Fusione equa in round-robin fra tutti gli alimenti in sospeso
+            val selectedIndices = LinkedHashSet<Int>(candidateLimit)
+            val cursors = IntArray(rankedPerFood.size)
+            while (selectedIndices.size < candidateLimit) {
+                var progressed = false
+                for (foodIdx in rankedPerFood.indices) {
+                    if (selectedIndices.size >= candidateLimit) break
+                    val ranked = rankedPerFood[foodIdx]
+                    while (cursors[foodIdx] < ranked.size) {
+                        val candidateIdx = ranked[cursors[foodIdx]++]
+                        if (selectedIndices.add(candidateIdx)) {
+                            progressed = true
+                            break
+                        }
+                    }
                 }
-                .sortedWith(compareByDescending<Triple<NormalizedFoodEntry, Double, Int>> { it.second }.thenBy { it.third })
-                .take(MAX_AI_CANDIDATES)
-                .map { it.first }
+                if (!progressed) break
+            }
+
+            return selectedIndices.map { tableEntries[it] }
+        }
+
+        private fun candidateRelevanceScore(
+            foodName: String,
+            aliases: List<String>,
+            relevantCategories: Set<StarterFoodDatabase.ItalianFoodCategory>,
+            expectedBasis: ItalianFoodTaxonomy.WeightBasis,
+            entry: NormalizedFoodEntry,
+            entryCategory: StarterFoodDatabase.ItalianFoodCategory?,
+            entryCooked: Boolean?,
+        ): Double {
+            if (ItalianFoodTaxonomy.isIncompatibleCategoryPair(foodName, entry.nome)) return 0.0
+            val direct = similarity(foodName, entry.nome)
+            val aliasBest = if (aliases.isEmpty()) 0.0 else {
+                aliases.mapIndexed { idx, alias ->
+                    val factor = (ALIAS_SCORE_FACTOR - idx * 0.005).coerceAtLeast(0.85)
+                    similarity(alias, entry.nome) * factor
+                }.maxOrNull() ?: 0.0
+            }
+            var score = max(direct, aliasBest)
+            if (entryCategory != null && entryCategory in relevantCategories) {
+                score = max(score, min(0.75, score + CATEGORY_BOOST))
+            }
+            val basisAligned = when (expectedBasis) {
+                ItalianFoodTaxonomy.WeightBasis.RAW -> entryCooked == false
+                ItalianFoodTaxonomy.WeightBasis.COOKED_OR_READY -> entryCooked == true
+            }
+            if (basisAligned && score > 0.0) {
+                score = min(1.0, score + BASIS_BONUS)
+            }
+            return score.coerceIn(0.0, 1.0)
         }
 
         internal fun levenshteinSimilarity(s1: String, s2: String): Double {

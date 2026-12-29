@@ -377,10 +377,14 @@ class V2AnalysisPipeline(
         return scene.copy(
             alimenti = scene.alimenti.map { food ->
                 val revisione = revisioneByNome[food.nome] ?: return@map food
+                val misureRiviste = revisione.misureGrezze != null
                 food.copy(
                     nome = revisione.nomeConfermato ?: food.nome,
                     alternativeIdentificazione = if (revisione.risolto) emptyList() else food.alternativeIdentificazione,
                     misureGrezze = revisione.misureGrezze ?: food.misureGrezze,
+                    // Se M5 ha riosservato le foto e confermato nuove misure grezze (risolto=true),
+                    // i limiti intuitivi iniziali di M1 sono superati e non devono ri-tagliare la stima.
+                    limitiBuonSenso = if (revisione.risolto && misureRiviste) null else food.limitiBuonSenso,
                     confidenza = revisione.confidenza,
                 )
             },

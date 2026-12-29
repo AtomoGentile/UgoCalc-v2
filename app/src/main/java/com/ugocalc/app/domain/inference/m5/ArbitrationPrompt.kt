@@ -34,9 +34,15 @@ object ArbitrationPrompt {
             miglior stima con "risolto": false — non inventare certezza che non hai.
 
             Le stesse regole di M1 restano valide: NON stimare mai un peso in grammi, quello è
-            compito di un motore di calcolo deterministico a valle. Le misure grezze seguono lo
-            stesso formato già usato (frazione_piatto, altezza_cm, riempimento, conteggio,
-            contenitore, frazione_riempimento, forma, lunghezza_cm, larghezza_cm, diametro_cm).
+            compito di un motore di calcolo deterministico a valle. Ricalcola sempre le misure per
+            proporzione visiva rispetto alle ancore (es. forchetta/cucchiaio ≈ 20 cm) e verifica se
+            il contenitore è un piatto fondo o una ciotola profonda (in quel caso "altezza_cm" è la
+            profondità totale dal fondo fino alla cima del cibo e "profilo_cumulo" è "piatto" se il
+            cibo riempie in modo uniforme le pareti della ciotola, NON "cupola"). NON ridurre le
+            misure solo per avvicinarti a una "porzione media". Le misure grezze seguono lo stesso
+            formato già usato (frazione_piatto, altezza_cm, riempimento, profilo_cumulo, conteggio,
+            contenitore, frazione_riempimento, capacita_contenitore_ml, forma, lunghezza_cm,
+            larghezza_cm, diametro_cm).
 
             Rispondi ESCLUSIVAMENTE in formato JSON, senza testo aggiuntivo, con ESATTAMENTE questa
             struttura:
@@ -52,8 +58,10 @@ object ArbitrationPrompt {
                     "frazione_piatto": number (opzionale),
                     "altezza_cm": number (opzionale),
                     "riempimento": number (opzionale),
+                    "profilo_cumulo": "piatto" | "cupola" | "cono" (opzionale),
                     "contenitore": "string" (opzionale),
                     "frazione_riempimento": number (opzionale),
+                    "capacita_contenitore_ml": number (opzionale),
                     "forma": "string" (opzionale),
                     "lunghezza_cm": number (opzionale),
                     "larghezza_cm": number (opzionale),
