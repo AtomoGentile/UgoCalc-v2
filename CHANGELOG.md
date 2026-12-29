@@ -2,6 +2,17 @@
 
 Tutte le modifiche rilevanti di **UgoCalc** a partire dal nuovo ciclo **1.0 Beta** sono documentate in questo file.
 
+## [1.0.0-beta.11] - 2026-12-29
+
+### Fixed & Improved
+- **Stima porzioni più accurata (ciotole, piatti fondi e formati pasta)**:
+  - Nuovo protocollo volumetrico in V1 (`VISION_PROMPT`) con ancoraggio scala da posate/bicchieri/telemetria, calcolo della profondità reale di ciotole e piatti fondi, regola anti-ancoraggio (basta appiattire porzioni abbondanti su 70–90 g), gestione foto da galleria in qualsiasi ordine e separazione pulita pasta/condimento.
+  - Motore V2 potenziato: rimosso l'ancoraggio hardcoded `70–120 g crudo` da `PerceptionPrompt`, aggiunti tutti i formati di pasta italiani (`sedanini`, `tortiglioni`, `bucatini`, `paccheri`, `orecchiette`, ecc.) a densità/rese/strategie, risolto il bug di `PhysicsEngine.composite()` che ripiegava su un blocco da 200 cm³ per piatti composti distesi, e preservate le misure confermate dall'arbitrato M5 (con `profilo_cumulo` e `capacita_contenitore_ml`).
+- **Abbinamento al database alimentare (corrispondenze) molto più affidabile**:
+  - Nuova tassonomia culinaria italiana (`ItalianFoodTaxonomy`) per espandere formati di pasta (`sedanini`, `maccheroni`, `penne`, `rigatoni`, ecc.), salse, oli (`olio EVO`), forno (`croissant`, `pane casereccio`), formaggi, carni/pesce e bevande verso le voci canoniche CREA.
+  - Selezione candidati semantica + categoria con quota equa in round-robin per pasto multi-alimento (fino a 140 candidati), invio esplicito di `base_peso` (`crudo` vs `cotto_o_pronto`), allineamento automatico `(cotta)` → `(cruda)` per pesi a crudo e guardia anti-allucinazione tra categorie incompatibili (es. `Sedanini` ≠ `Sedano`).
+  - Supporto alias italiani esteso anche alla ricerca manuale del database e al ri-abbinamento automatico dopo modifica.
+
 ## [1.0.0-beta.10] - 2026-12-26
 
 ### Fixed

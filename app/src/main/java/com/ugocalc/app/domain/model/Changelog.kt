@@ -31,6 +31,23 @@ data class ChangelogEntry(
 object Changelog {
     val ENTRIES = listOf(
         ChangelogEntry(
+            version = "1.0.0-beta.11",
+            categories = listOf("Stima Porzioni", "Abbinamento Database"),
+            highlights = listOf(
+                "Stime volumetriche molto più realistiche per ciotole, piatti fondi e porzioni abbondanti: rimosso l'ancoraggio a porzioni standard (70–120 g), introdotto calcolo scala/profondità in V1 e V2, aggiunti tutti i formati di pasta italiani (inclusi i sedanini) e corretto il fallback da 200 cm³ sui piatti composti distesi.",
+                "Abbinamento al database alimentare (corrispondenze) completamente rivisto: riconoscimento semantico dei formati di pasta, salse, oli e sinonimi italiani anche su tabelle da 600+ voci, selezione equa dei candidati per pasto multi-alimento, coerenza peso crudo/cotto e blocco dei falsi abbinamenti per assonanza (es. Sedanini ≠ Sedano).",
+                "Ricerca manuale nel database e ri-abbinamento dopo modifica ora riconoscono direttamente anche formati e sinonimi comuni come sedanini, maccheroni, croissant e olio EVO.",
+            ),
+            moduleVersions = ModuleVersions(
+                inferenceEngine = "2.6.0",
+                perceptionPrompt = "1.4.0",
+                physicalData = "1.4.0",
+                biasCalculator = "1.3.1",
+                ambiguityResolver = "1.0.1",
+                matchStep = "1.3.0",
+            ),
+        ),
+        ChangelogEntry(
             version = "1.0.0-beta.10",
             categories = listOf("Fix Effort"),
             highlights = listOf(
